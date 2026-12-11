@@ -40,7 +40,7 @@ import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 import { diskView } from "./host/disk-view.io.js";
 
 /**
- * The measurement cores on a fake runner. vigiles cannot confine a runner
+ * The measurement cores on a fake runner. testbud cannot confine a runner
  * passed in, so it runs only on the caller's opt-out; each test here is about
  * what a measurement does with the runs, not where they run.
  */

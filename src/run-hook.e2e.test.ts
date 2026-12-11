@@ -10,7 +10,7 @@
  * 🔴 EGRESS THAT DOES NOT ROUTE IS A DECLARED SKIP, NEVER A PASS. `egressProbe()`
  * runs one allowlisted request first; where it does not get out, each test is
  * skipped BY NAME with the step that stopped it (the sandbox, the proxy, or the
- * host). Under `VIGILES_EGRESS_E2E_STRICT=1` it FAILS with that step instead: the
+ * host). Under `TESTBUD_EGRESS_E2E_STRICT=1` it FAILS with that step instead: the
  * one CI job set up for these tests (`e2e` in ci.yml) sets it, because there a
  * probe that does not route is a broken environment. Not keyed on `CI=true`, so a
  * local run without a sandbox or a network still skips loudly.
@@ -25,7 +25,7 @@ import { runHook } from "./run-hook.js";
 import { egressProbe, egressProbeLine } from "./egress-probe.js";
 
 /** Where the environment promises egress, a probe that does not route fails. */
-const STRICT = process.env.VIGILES_EGRESS_E2E_STRICT === "1";
+const STRICT = process.env.TESTBUD_EGRESS_E2E_STRICT === "1";
 
 /**
  * Go on only where egress routes. Elsewhere the running test stops here:
@@ -37,7 +37,7 @@ function requireEgress(ctx: Readonly<TestContext>): void {
   if (p.kind === "routes") return;
   const line = `NOT MEASURED: ${egressProbeLine(p)}`;
   if (STRICT)
-    throw new Error(`${line} (strict mode: VIGILES_EGRESS_E2E_STRICT=1)`);
+    throw new Error(`${line} (strict mode: TESTBUD_EGRESS_E2E_STRICT=1)`);
   ctx.skip(line);
 }
 

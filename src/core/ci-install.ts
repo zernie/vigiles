@@ -1,5 +1,5 @@
 /**
- * How the CI workflow `vigiles init` writes installs the repo's dependencies
+ * How the CI workflow `testbud init` writes installs the repo's dependencies
  * (#753): the repo's own package manager, with a frozen lockfile, so CI
  * installs what `pnpm-lock.yaml` / `yarn.lock` / `bun.lock` pins instead of
  * what `npm` would resolve ignoring them.

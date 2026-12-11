@@ -1,9 +1,9 @@
 /**
- * vigiles — YAML frontmatter rule mode.
+ * testbud — YAML frontmatter rule mode.
  *
- * Parses a `vigiles.enforce` block out of a markdown file's YAML
+ * Parses a `testbud.enforce` block out of a markdown file's YAML
  * frontmatter, so a project can declare enforce rules in structured YAML
- * instead of `<!-- vigiles:enforce ... -->` inline HTML comments or a typed
+ * instead of `<!-- testbud:enforce ... -->` inline HTML comments or a typed
  * `.spec.ts`. Every frontmatter rule goes through the same `checkLinterRule`
  * verification as inline and spec rules.
  *
@@ -11,8 +11,8 @@
  * YAML LSP autocompletes and squiggles on typo):
  *
  *   ---
- *   # yaml-language-server: $schema=./.vigiles/schema.json
- *   vigiles:
+ *   # yaml-language-server: $schema=./.testbud/schema.json
+ *   testbud:
  *     enforce:
  *       - rule: "@typescript-eslint/no-explicit-any"
  *         why: "Use unknown"
@@ -35,7 +35,7 @@ export interface FrontmatterRule {
   line: number;
 }
 
-/** A `vigiles.files` entry (verified to exist). */
+/** A `testbud.files` entry (verified to exist). */
 export interface FrontmatterFileRef {
   /** Project-relative path to verify exists. */
   path: string;
@@ -43,7 +43,7 @@ export interface FrontmatterFileRef {
   line: number;
 }
 
-/** A `vigiles.commands` entry (npm scripts verified against package.json). */
+/** A `testbud.commands` entry (npm scripts verified against package.json). */
 export interface FrontmatterCmdRef {
   /** Command to verify. */
   command: string;
@@ -55,7 +55,7 @@ export interface FrontmatterParseResult {
   rules: FrontmatterRule[];
   files: FrontmatterFileRef[];
   commands: FrontmatterCmdRef[];
-  /** Frontmatter that looks like a vigiles block but failed to parse. */
+  /** Frontmatter that looks like a testbud block but failed to parse. */
   errors: { line: number; message: string }[];
 }
 
@@ -95,82 +95,82 @@ function findLine(lines: string[], needle: string, fromIndex: number): number {
 
 type FrontmatterError = { line: number; message: string };
 
-/** Result of locating the `vigiles` mapping within a parsed document. */
-type VigilesLookup = Result.Result<
-  { kind: "none" } | { kind: "map"; vigiles: Record<string, unknown> },
+/** Result of locating the `testbud` mapping within a parsed document. */
+type TestbudLookup = Result.Result<
+  { kind: "none" } | { kind: "map"; testbud: Record<string, unknown> },
   FrontmatterError
 >;
 
 /**
- * Navigate a parsed frontmatter document to its `vigiles` mapping. Returns
- * "none" when there's nothing for vigiles to check, "error" when the
- * `vigiles` key is present but not a mapping, or the mapping itself.
+ * Navigate a parsed frontmatter document to its `testbud` mapping. Returns
+ * "none" when there's nothing for testbud to check, "error" when the
+ * `testbud` key is present but not a mapping, or the mapping itself.
  */
-function getVigiles(
+function getTestbud(
   doc: unknown,
   lines: string[],
   startLine: number,
-): VigilesLookup {
+): TestbudLookup {
   if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
     return Result.succeed({ kind: "none" });
   }
-  const vigiles = (doc as Record<string, unknown>).vigiles;
-  if (vigiles === undefined) return Result.succeed({ kind: "none" });
+  const testbud = (doc as Record<string, unknown>).testbud;
+  if (testbud === undefined) return Result.succeed({ kind: "none" });
   if (
-    vigiles === null ||
-    typeof vigiles !== "object" ||
-    Array.isArray(vigiles)
+    testbud === null ||
+    typeof testbud !== "object" ||
+    Array.isArray(testbud)
   ) {
     return Result.fail({
-      line: findLine(lines, "vigiles:", startLine - 1),
-      message: "`vigiles` frontmatter key must be a mapping.",
+      line: findLine(lines, "testbud:", startLine - 1),
+      message: "`testbud` frontmatter key must be a mapping.",
     });
   }
   return Result.succeed({
     kind: "map",
-    vigiles: vigiles as Record<string, unknown>,
+    testbud: testbud as Record<string, unknown>,
   });
 }
 
-/** Result of locating the `vigiles.enforce` list within the mapping. */
+/** Result of locating the `testbud.enforce` list within the mapping. */
 type EnforceLookup = Result.Result<
   { kind: "none" } | { kind: "list"; enforce: unknown[]; enforceLine: number },
   FrontmatterError
 >;
 
 /**
- * Locate the `vigiles.enforce` list. Returns "none" when absent, "error" when
+ * Locate the `testbud.enforce` list. Returns "none" when absent, "error" when
  * present but not a list, or the list with its source line.
  */
 function lookupEnforce(
-  vigiles: Record<string, unknown>,
+  testbud: Record<string, unknown>,
   lines: string[],
   startLine: number,
 ): EnforceLookup {
-  const enforce = vigiles.enforce;
+  const enforce = testbud.enforce;
   if (enforce === undefined) return Result.succeed({ kind: "none" });
   const enforceLine = findLine(lines, "enforce:", startLine - 1);
   if (!Array.isArray(enforce)) {
     return Result.fail({
       line: enforceLine,
-      message: "`vigiles.enforce` must be a list of { rule, why } entries.",
+      message: "`testbud.enforce` must be a list of { rule, why } entries.",
     });
   }
   return Result.succeed({ kind: "list", enforce, enforceLine });
 }
 
 /**
- * Parse a `vigiles.<key>` list of plain strings (used for `files` and
+ * Parse a `testbud.<key>` list of plain strings (used for `files` and
  * `commands`). Returns located items plus error findings for the wrong shape
  * or non-string entries; an absent key yields empty results.
  */
 function parseStringList(
-  vigiles: Record<string, unknown>,
+  testbud: Record<string, unknown>,
   key: "files" | "commands",
   lines: string[],
   startLine: number,
 ): { items: { value: string; line: number }[]; errors: FrontmatterError[] } {
-  const raw = vigiles[key];
+  const raw = testbud[key];
   if (raw === undefined) return { items: [], errors: [] };
   const keyLine = findLine(lines, `${key}:`, startLine - 1);
   if (!Array.isArray(raw)) {
@@ -179,7 +179,7 @@ function parseStringList(
       errors: [
         {
           line: keyLine,
-          message: `\`vigiles.${key}\` must be a list of strings.`,
+          message: `\`testbud.${key}\` must be a list of strings.`,
         },
       ],
     };
@@ -192,7 +192,7 @@ function parseStringList(
     if (typeof v !== "string" || v.trim() === "") {
       errors.push({
         line: keyLine,
-        message: `vigiles.${key}[${String(i)}] must be a non-empty string.`,
+        message: `testbud.${key}[${String(i)}] must be a non-empty string.`,
       });
       continue;
     }
@@ -210,7 +210,7 @@ interface EntryContext {
   cursor: number;
 }
 
-/** Parse one `vigiles.enforce` entry into a rule or an error finding. */
+/** Parse one `testbud.enforce` entry into a rule or an error finding. */
 function parseEntry(
   entry: unknown,
   index: number,
@@ -220,7 +220,7 @@ function parseEntry(
     return {
       error: {
         line: ctx.enforceLine,
-        message: `vigiles.enforce[${String(index)}] must be a mapping with \`rule\` and \`why\`.`,
+        message: `testbud.enforce[${String(index)}] must be a mapping with \`rule\` and \`why\`.`,
       },
       nextCursor: ctx.cursor,
     };
@@ -230,7 +230,7 @@ function parseEntry(
     return {
       error: {
         line: ctx.enforceLine,
-        message: `vigiles.enforce[${String(index)}] is missing a string \`rule\`.`,
+        message: `testbud.enforce[${String(index)}] is missing a string \`rule\`.`,
       },
       nextCursor: ctx.cursor,
     };
@@ -240,7 +240,7 @@ function parseEntry(
     return {
       error: {
         line,
-        message: `vigiles.enforce[${String(index)}] (rule "${rule}") is missing a string \`why\`.`,
+        message: `testbud.enforce[${String(index)}] (rule "${rule}") is missing a string \`why\`.`,
       },
       nextCursor: line,
     };
@@ -254,13 +254,13 @@ function emptyResult(): FrontmatterParseResult {
 }
 
 /**
- * Parse `vigiles.enforce` rules, `vigiles.files`, and `vigiles.commands` out
+ * Parse `testbud.enforce` rules, `testbud.files`, and `testbud.commands` out
  * of a markdown file's YAML frontmatter. Does not touch the filesystem and
  * does not verify references — callers feed rules into `checkLinterRule` and
  * file/command refs into `validateFileRef` / `validateCommandRef`.
  *
- * A file with no frontmatter, or frontmatter with no `vigiles` key, yields
- * empty results with no errors. Malformed YAML or a malformed `vigiles`
+ * A file with no frontmatter, or frontmatter with no `testbud` key, yields
+ * empty results with no errors. Malformed YAML or a malformed `testbud`
  * block yields error findings (never throws).
  */
 export function parseFrontmatterRules(content: string): FrontmatterParseResult {
@@ -288,7 +288,7 @@ export function parseFrontmatterRules(content: string): FrontmatterParseResult {
     };
   }
 
-  const lookup = getVigiles(doc, lines, fm.startLine);
+  const lookup = getTestbud(doc, lines, fm.startLine);
   if (Result.isFailure(lookup))
     return { rules: [], files: [], commands: [], errors: [lookup.failure] };
   const vig = lookup.success;
@@ -297,7 +297,7 @@ export function parseFrontmatterRules(content: string): FrontmatterParseResult {
   const rules: FrontmatterRule[] = [];
   const errors: FrontmatterError[] = [];
 
-  const found = lookupEnforce(vig.vigiles, lines, fm.startLine);
+  const found = lookupEnforce(vig.testbud, lines, fm.startLine);
   const enforceLookup = Result.isSuccess(found) ? found.success : undefined;
   if (Result.isFailure(found)) {
     errors.push(found.failure);
@@ -315,14 +315,14 @@ export function parseFrontmatterRules(content: string): FrontmatterParseResult {
     }
   }
 
-  const fileList = parseStringList(vig.vigiles, "files", lines, fm.startLine);
+  const fileList = parseStringList(vig.testbud, "files", lines, fm.startLine);
   errors.push(...fileList.errors);
   const files: FrontmatterFileRef[] = fileList.items.map((it) => ({
     path: it.value,
     line: it.line,
   }));
 
-  const cmdList = parseStringList(vig.vigiles, "commands", lines, fm.startLine);
+  const cmdList = parseStringList(vig.testbud, "commands", lines, fm.startLine);
   errors.push(...cmdList.errors);
   const commands: FrontmatterCmdRef[] = cmdList.items.map((it) => ({
     command: it.value,
@@ -333,7 +333,7 @@ export function parseFrontmatterRules(content: string): FrontmatterParseResult {
 }
 
 /**
- * True if the content has at least one parseable `vigiles` reference in its
+ * True if the content has at least one parseable `testbud` reference in its
  * frontmatter — an `enforce` rule, a `files` entry, or a `commands` entry. A
  * utility for detecting frontmatter (Level-1) mode, mirroring `hasInlineRules`.
  * (Note `require-instructions-spec` is narrow — only a `.spec.ts` satisfies it —

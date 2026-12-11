@@ -1,6 +1,6 @@
 /**
- * One container ATTEMPT of `env: { kind: "docker" }` (vigiles#599):
- * its mounts, how a command the eval writes calls back into vigiles inside the
+ * One container ATTEMPT of `env: { kind: "docker" }` (testbud#599):
+ * its mounts, how a command the eval writes calls back into testbud inside the
  * image, the runner that is one `ContainerHost.run`, and what the attempt adds
  * to the cache key, the lock and the report. Deciding a run can be a container
  * run, and the checks before trial 1, are in `./eval-container.ts`.
@@ -9,7 +9,7 @@
  * `./eval.ts` hands it in.
  */
 import {
-  CONTAINER_VIGILES_CLI,
+  CONTAINER_TESTBUD_CLI,
   type ContainerAttempt,
   type Mount,
 } from "./core/container.js";
@@ -59,9 +59,9 @@ export function attemptMounts(dirs: AttemptDirs): readonly Mount[] {
 }
 
 /**
- * How a command the eval writes for the agent calls back into vigiles: on the
+ * How a command the eval writes for the agent calls back into testbud: on the
  * host, this node and this package's `cli.js` (as before); in a container, the
- * image's `node` and the vigiles the image carries.
+ * image's `node` and the testbud the image carries.
  */
 export function launcherFor(
   ex: TrialExecution,
@@ -69,7 +69,7 @@ export function launcherFor(
 ): StubLauncher {
   // A sandboxed attempt runs on the host's own files: this node and CLI.
   return ex.kind === "container"
-    ? { node: "node", cli: CONTAINER_VIGILES_CLI }
+    ? { node: "node", cli: CONTAINER_TESTBUD_CLI }
     : host;
 }
 
@@ -157,9 +157,9 @@ function scoredOut(
 /**
  * What a container run adds to its LOCK inputs; undefined for a host run (its
  * bytes unchanged). Only what the author declared: the kind, the options, and
- * the image they named or the binary vigiles builds one for. Like a host lock,
+ * the image they named or the binary testbud builds one for. Like a host lock,
  * it leaves out the harness version (so `--check` needs no harness binary) and
- * which vigiles the built image carries (so upgrading vigiles, or any change to
+ * which testbud the built image carries (so upgrading testbud, or any change to
  * it, does not make every container lock stale).
  */
 export function executionLockView(plan: ExecutionPlan): unknown {
@@ -175,7 +175,7 @@ export function executionLockView(plan: ExecutionPlan): unknown {
  * What a container or sandboxed attempt adds to its CACHE key; undefined for
  * an unconfined host run, so its key is the one it always was.
  * The cache is local, so it pins more than the lock: the host binary's version
- * (the recipe) and the vigiles the image carries (the engine), and a cached
+ * (the recipe) and the testbud the image carries (the engine), and a cached
  * attempt never replays under another build.
  */
 export function executionCacheView(ex: TrialExecution): unknown {

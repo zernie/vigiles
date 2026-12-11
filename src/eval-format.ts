@@ -1,6 +1,6 @@
 /**
  * Console rendering of an eval report and a trigger-rate report. Pure: the run
- * pipeline in `src/eval.ts` produces the reports, `vigiles eval` prints them
+ * pipeline in `src/eval.ts` produces the reports, `testbud eval` prints them
  * through these.
  */
 import type {
@@ -70,7 +70,7 @@ function verdictLines(
  * The header's cost: the reported total, and — when a run reported none (killed
  * by the timeout) — what was charged against the budget for it, named as a
  * charge: a killed run's cap is the most it could have spent, not what it did
- * spend, so it is never printed as a floor on spend (vigiles#416).
+ * spend, so it is never printed as a floor on spend (testbud#416).
  */
 function costLabel(report: EvalReport): string {
   const unknown = report.unknownCostRuns ?? 0;

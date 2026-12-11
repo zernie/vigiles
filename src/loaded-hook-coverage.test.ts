@@ -63,8 +63,8 @@ let dir: string;
 /** Write a hook under a tmp cwd and hand back the repo-relative path. */
 function fixture(name: string, body: string): string {
   dir = makeTmpDir("loaded-hook-cov");
-  mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
-  const rel = `.vigiles/hooks/${name}`;
+  mkdirSync(join(dir, ".testbud", "hooks"), { recursive: true });
+  const rel = `.testbud/hooks/${name}`;
   writeFileSync(join(dir, rel), body);
   process.chdir(dir);
   return rel;
@@ -159,7 +159,7 @@ test("QUIET: the PURE evaluator attributes nothing — production must not recor
   // The core evaluator is what the CLI's `hook-runtime run-program` calls on
   // every live event. Recording there would make the pure decision impure and
   // fire outside any test; only the testing runner (`runHookProgram` on
-  // `vigiles/hook/testing`) records.
+  // `testbud/hook/testing`) records.
   const rel = fixture("guard.mjs", GATE);
   const hook = await loadHook(rel);
   evaluateHookProgram(hook, bash("git push --force"));

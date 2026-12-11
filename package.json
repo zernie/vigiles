@@ -1,5 +1,5 @@
 {
-  "name": "vigiles",
+  "name": "testbud",
   "version": "0.0.0-semantically-released",
   "type": "module",
   "description": "Audit, test and measure the harness your AI agent runs on — grade your CLAUDE.md / AGENTS.md, skills, subagents and hooks, run them against a scripted model, and measure whether they actually fire.",
@@ -19,13 +19,13 @@
     "testing",
     "linter"
   ],
-  "homepage": "https://github.com/zernie/vigiles#readme",
+  "homepage": "https://github.com/zernie/testbud#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zernie/vigiles.git"
+    "url": "git+https://github.com/zernie/testbud.git"
   },
   "bugs": {
-    "url": "https://github.com/zernie/vigiles/issues"
+    "url": "https://github.com/zernie/testbud/issues"
   },
   "license": "MIT",
   "workspaces": [
@@ -34,7 +34,7 @@
     "site"
   ],
   "bin": {
-    "vigiles": "dist/cli.js"
+    "testbud": "dist/cli.js"
   },
   "main": "./dist/entries/index.js",
   "types": "./dist/entries/index.d.ts",
@@ -106,7 +106,7 @@
     "dist/**/*.d.ts",
     "dist/**/*.d.mts",
     "dist/audit-report.template.html",
-    "dist/vigilesrc.schema.json",
+    "dist/testbudrc.schema.json",
     "!dist/**/*.test.js",
     "!dist/**/*.test.d.ts",
     "!dist/**/*.test-support.*",

@@ -1,5 +1,5 @@
 /**
- * Every machine port an eval reads, as one type (vigiles#416): the repository
+ * Every machine port an eval reads, as one type (testbud#416): the repository
  * copy (`experimental_workspace`), the scoring of a case's tree, the reads a
  * case's world is built from, and the facts a case's lock is keyed by. A
  * root wires one value (`src/host/workspace-host.io.ts`).

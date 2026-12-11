@@ -3,7 +3,7 @@ import { Term } from "@/components/Term";
 import hookTestSnippet from "@/snippets/hook-test.ts?raw";
 import lock from "./__fixtures__/tdd-trigger-rate.json";
 
-const DOCS = "https://github.com/zernie/vigiles/blob/main/docs";
+const DOCS = "https://github.com/zernie/testbud/blob/main/docs";
 
 // The failure line is the message `check.hook(..., { blocked: true })` builds in
 // src/check.ts (`firedAlone`); `assertChecks` prefixes "  ✗ ", and the summary
@@ -15,7 +15,7 @@ const TEST_OUTPUT = `  ✗ expected the hook to block PreToolUse, but it allowed
 // Real API: `defineEval({ measureTriggerRate })` — see
 // examples/harness/skill-trigger-rate.eval.mjs (pluginDir, stubSkillBodies,
 // prompts, fired, trials).
-const EVAL_SNIPPET = `import { defineEval, check } from "vigiles";
+const EVAL_SNIPPET = `import { defineEval, check } from "testbud";
 
 // Asked for test-first work, does
 // the model pick the TDD skill?
@@ -47,7 +47,7 @@ const fmtK = (n: number) =>
 
 /**
  * The eval output block, derived from the committed fixture (the lock written
- * by `vigiles eval --update`). Mirrors `formatTriggerRateReport`
+ * by `testbud eval --update`). Mirrors `formatTriggerRateReport`
  * (src/eval-format.ts) and `formatCostSummary` (src/eval-cost.ts); only the
  * misses are listed — the prompts that always fire would just be noise.
  */
@@ -90,8 +90,8 @@ function DocLink({ href, children }: { href: string; children: string }) {
 }
 
 export function TestsEvals() {
-  const testCmd = "npx vigiles test hook.test.mjs";
-  const evalCmd = "npx vigiles eval tdd.eval.mjs";
+  const testCmd = "npx testbud test hook.test.mjs";
+  const evalCmd = "npx testbud eval tdd.eval.mjs";
   return (
     <section
       id="tests"

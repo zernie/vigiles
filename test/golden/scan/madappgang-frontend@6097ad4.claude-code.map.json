@@ -1,6 +1,6 @@
 {
   "scan": {
-    "dir": "/__vigiles_repo__",
+    "dir": "/__testbud_repo__",
     "instructions": null,
     "ownTestSignal": false,
     "skills": [],
@@ -73,7 +73,7 @@
             "suggestion": null,
             "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
             "severity": "advisory",
-            "message": "Tool \"TaskCreate\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+            "message": "Tool \"TaskCreate\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. testbud cannot see that condition from the file, so this is a note, not a defect."
           },
           {
             "tool": "TaskUpdate",
@@ -82,7 +82,7 @@
             "suggestion": null,
             "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
             "severity": "advisory",
-            "message": "Tool \"TaskUpdate\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+            "message": "Tool \"TaskUpdate\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. testbud cannot see that condition from the file, so this is a note, not a defect."
           },
           {
             "tool": "TaskList",
@@ -91,7 +91,7 @@
             "suggestion": null,
             "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
             "severity": "advisory",
-            "message": "Tool \"TaskList\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+            "message": "Tool \"TaskList\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. testbud cannot see that condition from the file, so this is a note, not a defect."
           },
           {
             "tool": "TaskGet",
@@ -100,7 +100,7 @@
             "suggestion": null,
             "condition": "from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1",
             "severity": "advisory",
-            "message": "Tool \"TaskGet\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+            "message": "Tool \"TaskGet\" is available to a subagent, but the platform removes it from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. testbud cannot see that condition from the file, so this is a note, not a defect."
           },
           {
             "tool": "BashOutput",
@@ -116,7 +116,7 @@
             "kind": "unknown",
             "suggestion": null,
             "severity": "advisory",
-            "message": "Tool \"KillShell\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+            "message": "Tool \"KillShell\" is not in testbud's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, testbud is out of date — not your config. If it is a typo, the subagent never gets it."
           },
           {
             "tool": "SlashCommand",
@@ -124,7 +124,7 @@
             "kind": "unknown",
             "suggestion": null,
             "severity": "advisory",
-            "message": "Tool \"SlashCommand\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+            "message": "Tool \"SlashCommand\" is not in testbud's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, testbud is out of date — not your config. If it is a typo, the subagent never gets it."
           }
         ],
         "mcpToolIssues": [],
@@ -227,15 +227,15 @@
       },
       {
         "where": "agents/tester.md",
-        "message": "Tool \"KillShell\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+        "message": "Tool \"KillShell\" is not in testbud's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, testbud is out of date — not your config. If it is a typo, the subagent never gets it."
       },
       {
         "where": "agents/tester.md",
-        "message": "Tool \"SlashCommand\" is not in vigiles's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, vigiles is out of date — not your config. If it is a typo, the subagent never gets it."
+        "message": "Tool \"SlashCommand\" is not in testbud's claude-code subagent tool catalog (captured from code.claude.com/docs (claude-code 2.1.233, read 2026-08-17) § sub-agents / Available tools). If it is newer than that capture, or custom to your harness, testbud is out of date — not your config. If it is a typo, the subagent never gets it."
       },
       {
         "where": "agents/tester.md",
-        "message": "TaskCreate, TaskUpdate, TaskList, TaskGet are real tools, but the platform removes them from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. vigiles cannot see that condition from the file, so this is a note, not a defect."
+        "message": "TaskCreate, TaskUpdate, TaskList, TaskGet are real tools, but the platform removes them from a background subagent (the default) — a foreground subagent or a fork keeps it; also withheld from Opus 4.8 / Sonnet 5 / Fable 5 / Mythos 5 and later unless CLAUDE_CODE_ENABLE_TODO_TOOLS=1. testbud cannot see that condition from the file, so this is a note, not a defect."
       }
     ],
     "frontmatterIssues": [],
@@ -340,12 +340,12 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 6,
-      "tool": "vigiles",
+      "schemaVersion": 7,
+      "tool": "testbud",
       "kind": "audit",
-      "vigilesVersion": "0.0.0-scan-golden",
+      "testbudVersion": "0.0.0-scan-golden",
       "harness": "claude-code",
-      "dir": "/__vigiles_repo__"
+      "dir": "/__testbud_repo__"
     },
     "score": {
       "overall": 82,
@@ -388,7 +388,7 @@
           "weight": 1,
           "advisory": true,
           "findings": [
-            "1 surface with no vigiles harness (deterministic, free)"
+            "1 surface with no testbud harness (deterministic, free)"
           ]
         },
         {
@@ -399,7 +399,7 @@
           "notMeasured": true,
           "findings": [
             "1 surface never measured with a real model",
-            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+            "not measured — run `npx testbud audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, testbud)"
           ]
         }
       ],

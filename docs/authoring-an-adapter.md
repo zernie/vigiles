@@ -1,13 +1,13 @@
 # Authoring a harness adapter
 
-vigiles ships an adapter for **Claude Code**. Teaching it a new harness — Codex,
+testbud ships an adapter for **Claude Code**. Teaching it a new harness — Codex,
 Gemini CLI, OpenCode, or your own in-house agent runner — is **writing one
 object** against five small port interfaces, then registering it. The core never
 changes; the architecture boundary (`core ⊄ adapter`) guarantees it.
 
 Everything you need is one import:
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
 import {
@@ -18,11 +18,11 @@ import {
   type HookProtocol,
   type ModelMock,
   conformance,
-} from "vigiles/harness/kit";
+} from "testbud/harness/kit";
 ```
 
-The built-in adapters are held to the same import: vigiles's own lint lets an
-adapter in its tree reach vigiles only through this kit. So the kit is the
+The built-in adapters are held to the same import: testbud's own lint lets an
+adapter in its tree reach testbud only through this kit. So the kit is the
 whole API. If you need something it lacks, so did we, and it belongs in the kit.
 
 ## The five ports
@@ -55,7 +55,7 @@ CI type-checks this adapter against the current kit on every change. It has
 shell hooks and no test tier yet, the smallest shape that still runs your
 users' hooks:
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
 import {
@@ -66,7 +66,7 @@ import {
   type HookProtocol,
   type InstructionChain,
   type PluginLayout,
-} from "vigiles/harness/kit";
+} from "testbud/harness/kit";
 
 const dialect: HarnessDialect = {
   name: "my-harness",
@@ -100,7 +100,7 @@ const layout: PluginLayout = {
     agent: ".myagent/agents",
     command: ".myagent/commands", // <dir>/<name>.md
   },
-  // Which of the instruction files vigiles found your harness loads, in load
+  // Which of the instruction files testbud found your harness loads, in load
   // order. `files` maps each repo-relative path to its text. A harness that
   // reads only its root AGENTS.md answers like this; the API reference covers
   // the `unloaded`, `imports` and `patterns` lists.
@@ -170,7 +170,7 @@ export const myHarnessAdapter = {
   layout,
   hookProtocol,
   // detect gets an `exists` predicate, never a root: it may only ask about
-  // paths, so registering your adapter cannot widen what vigiles reads. It
+  // paths, so registering your adapter cannot widen what testbud reads. It
   // returns a *specificity score* (0 = not this harness; higher wins) and
   // which kind of marker matched. A strong signal (your own config file)
   // should outscore a weak one (a shared AGENTS.md).
@@ -198,7 +198,7 @@ export const myHarnessAdapter = {
 
 ### Optional: the test tier
 
-Set `harnessTesting: true` once vigiles can spawn your binary against a mock
+Set `harnessTesting: true` once testbud can spawn your binary against a mock
 model. The type then requires five more fields on the adapter: `runtime` and
 `modelMock` (below), the `harnessTest` record of what one run can be asked for
 (see [Prove what your `harnessTest` record declares](#prove-what-your-harnesstest-record-declares)),
@@ -206,10 +206,10 @@ and two async thunks, `harnessTestDriver` and `liveDriver`, returning a
 `HarnessTestDriver` and a `HarnessLiveDriver`. The drivers are documented in
 [the kit reference](api/harness-kit.md#drivers).
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import type { HarnessRuntime, ModelMock } from "vigiles/harness/kit";
+import type { HarnessRuntime, ModelMock } from "testbud/harness/kit";
 
 export const runtime: HarnessRuntime = {
   name: "my-harness",
@@ -274,7 +274,7 @@ If your harness lists skills to the model at session start, give the dialect a
 `skillListing` — `entry(skill, settings)` returns one listed skill exactly as
 the harness renders it (or `null` when it hides that skill) — and if it has
 output styles, give `layout.outputStyles` a `selected(settings)` that reads
-which style a settings object switches on. `vigiles audit` then prints both
+which style a settings object switches on. `testbud audit` then prints both
 under the instruction weight, and the `context-creep` rule counts them. If
 your harness drops descriptions past a size for the whole listing, give
 `skillListing` a `budget` too — `limit(settings)` returns that size in your
@@ -300,7 +300,7 @@ tools of its own. A file edit belongs only in the first: its name says what it
 touches. Every `unboundedTools` entry must also be in `sideEffectingTools`; the
 conformance kit fails the adapter otherwise.
 Leave `unboundedTools` out only when your harness has no such tool: without it,
-vigiles reads every side-effecting tool as bounded, a shell included.
+testbud reads every side-effecting tool as bounded, a shell included.
 
 ### Optional: pure skills
 
@@ -325,7 +325,7 @@ trap) fails loudly instead of silently running zero hooks:
 
 ```ts
 import { test } from "vitest";
-import { conformance } from "vigiles/harness/kit";
+import { conformance } from "testbud/harness/kit";
 import { myHarnessAdapter } from "./my-harness-adapter.js";
 
 test("my adapter conforms", () => {
@@ -347,8 +347,8 @@ or, for `replies: false`, the reply check must answer "cannot tell … on
 
 ```ts
 import { test, expect } from "vitest";
-import { runHarnessTest } from "vigiles";
-import { experimental_runCapabilityProbe } from "vigiles/harness/kit";
+import { runHarnessTest } from "testbud";
+import { experimental_runCapabilityProbe } from "testbud/harness/kit";
 import { myHarnessAdapter } from "./my-harness-adapter.js";
 
 for (const key of [
@@ -395,10 +395,10 @@ suite, gated/skipped loudly when the binary isn't on PATH.)
 
 - **Library use:** validate it with `conformance.assert(myHarnessAdapter)`
   and pass its layout to the loader — `loadPlugin(path, myHarnessAdapter.layout)`
-  from `vigiles/harness/claude-code`, whose second argument takes any layout.
-  Compiling specs goes through the CLI (`vigiles compile`), not a library call.
+  from `testbud/harness/claude-code`, whose second argument takes any layout.
+  Compiling specs goes through the CLI (`testbud compile`), not a library call.
 - **CLI auto-detection:** add it to the registry (`src/adapter-registry.ts`
-  `ADAPTERS`) so `vigiles compile|scan|lint` detect it from a repo's layout
+  `ADAPTERS`) so `testbud compile|scan|lint` detect it from a repo's layout
   (highest `detect` specificity wins). Claude Code stays the default, so nothing
   existing breaks. Users force a harness with `--harness <name>` when a repo
   matches more than one.

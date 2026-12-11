@@ -14,7 +14,7 @@
  * Also left out: what a build or a package manager writes, a vendored or
  * fixture tree (its files are another repository's, and would satisfy a
  * suffix match a reader of THIS repository cannot follow), and whatever the
- * caller's `skip` names — `.vigilesrc.json#exclude` and the `.gitignore`.
+ * caller's `skip` names — `.testbudrc.json#exclude` and the `.gitignore`.
  */
 import type { DirEntry, DirListing } from "./instruction-imports.js";
 import { OUTPUT_DIRS } from "./reference-shape.js";

@@ -56,7 +56,7 @@ export function checkDeprecatedKeyFiles(opts: {
   /** Whether the rule can fire anywhere; `false` skips the walk. */
   readonly severity: RuleSeverity;
   /**
-   * The severity at one spec's path — `.vigilesrc.json#overrides` applied.
+   * The severity at one spec's path — `.testbudrc.json#overrides` applied.
    * Omitted: `severity` everywhere.
    */
   readonly severityAt?: (path: string) => RuleSeverity;

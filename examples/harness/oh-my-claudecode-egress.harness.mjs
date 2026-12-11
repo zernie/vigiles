@@ -9,13 +9,13 @@
  * Here we run OMC's REAL, vendored `keyword-detector` hook under `recordEgress`
  * and assert it reaches out to NOTHING — while still doing its job.
  *
- *   npx vigiles test examples/harness/oh-my-claudecode-egress.harness.mjs
+ *   npx testbud test examples/harness/oh-my-claudecode-egress.harness.mjs
  *   node examples/harness/oh-my-claudecode-egress.harness.mjs        # standalone
  *
  * Needs the sandbox (`@anthropic-ai/sandbox-runtime`: Seatbelt on macOS, bubblewrap,
  * socat and ripgrep on Linux). Self-skips otherwise —
  * you can't record egress where you can't confine. External users import from the
- * package: `from "vigiles"`.
+ * package: `from "testbud"`.
  */
 import { join } from "node:path";
 import { tmpdir } from "node:os";

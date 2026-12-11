@@ -24,7 +24,7 @@
  *   paper-status-gates    reads status lines                     writes —
  *   retro-nudge           reads clock + git log                  writes stamp
  *   scratchpad-guard      reads artifact mtimes                  writes stamp
- *   vigiles-check         reads last report                      writes report + stamp
+ *   testbud-check         reads last report                      writes report + stamp
  *
  * The vocabulary could express the READ (`needs` → `e.ctx`) and could express a
  * WRITE only by shelling out through a react's `run()` — which hands the hook a
@@ -39,7 +39,7 @@
  * Gone by construction — a hook CANNOT:
  *   - touch the filesystem. `record()` returns a VALUE. The hook's return type is
  *     data; the trusted runtime performs the write. `checkHookImports` still
- *     rejects every import but `vigiles/hook`, and this API hands out no writer.
+ *     rejects every import but `testbud/hook`, and this API hands out no writer.
  *   - name another owner's state. Namespaces are not in the vocabulary at all —
  *     {@link StateWrite} and {@link StateNeed} carry a KEY and nothing else, and
  *     the runtime derives the namespace from the hook's own path. There is no
@@ -122,7 +122,7 @@
  *   read it, so `needs` is now uniform across roles — one fewer special case
  *   rather than one more.
  *
- * It does NOT retire the `observe`-mode record (`.vigiles/hook-observations.jsonl`):
+ * It does NOT retire the `observe`-mode record (`.testbud/hook-observations.jsonl`):
  * that is an append-only audit log of what a gate WOULD have blocked, a different
  * shape (many rows, never read back by a hook) from a named current-value fact.
  *
@@ -134,7 +134,7 @@
  *   `record` too eagerly        → the reader goes QUIET. This is the dangerous
  *                                 direction and the design does not make it
  *                                 impossible; it makes it locatable. Every entry
- *                                 carries `by`, so `cat .vigiles/state/**` names
+ *                                 carries `by`, so `cat .testbud/state/**` names
  *                                 the hook that claimed the fact.
  *   invalid key                 → {@link record} throws, in-process, in the hook's
  *                                 own unit test — the tier this product exists to
@@ -177,7 +177,7 @@
  * ## Storage, scope and concurrency
  *
  * One file per key, under a directory the runtime derives from the hook's own
- * location: `.vigiles/state/<hook's dir>/<key>.json`. The layout mirrors the
+ * location: `.testbud/state/<hook's dir>/<key>.json`. The layout mirrors the
  * directory rather than slugging it, so it is injective and a human debugging a
  * hook can find the fact by walking the path they already know.
  *

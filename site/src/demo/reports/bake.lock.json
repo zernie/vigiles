@@ -3,24 +3,24 @@
     "tree": "github.com/davila7/claude-code-templates@77e05e435a9c49f3e7825eca64cb207d3e38c827",
     "name": "claude-code-templates",
     "harness": "claude-code",
-    "sha256": "3f0d22706ab39512c6509f3e595c55daf07ae8fc4e66fb1474dc0038c5b6e3f8"
+    "sha256": "daa7856798dff5a3fc93698efeed375451f0237bcccc9d5c1c8d654cfa925e79"
   },
   "disler-hooks-mastery.json": {
     "tree": "github.com/disler/claude-code-hooks-mastery@052ad1cbd5aeb1ec4a1def22012d1293c6225625",
     "name": "claude-code-hooks-mastery",
     "harness": "claude-code",
-    "sha256": "01e4f8e04bc0823bcef90cbec1487a03a76e01feb03304371616733bf6801b90"
+    "sha256": "02a4cc8934089fe0285d5981058e34178ee95c0d7a2dbefea06f8c54430fb6d4"
   },
   "madappgang-frontend.json": {
     "tree": "test/dogfood/madappgang-frontend@6097ad4",
     "name": "frontend",
     "harness": "claude-code",
-    "sha256": "d42d9c29be12b5761735968fbcf74f2247b4a2724bff35b9562786f33de713ec"
+    "sha256": "c9f78f7b9f99f703287bb6b8ca46ef1cf9abb56c5650a295c8ff983f5657115e"
   },
   "superpowers.json": {
     "tree": "test/dogfood/superpowers@6fd4507",
     "name": "superpowers",
     "harness": "claude-code",
-    "sha256": "59b4e082bfd8f943c1ff6b16307335ed305f2a8e01fdc055ff3776c8dfa10b9a"
+    "sha256": "1f643dabd12ccb761ee4d47653000ef049617679cdbfc11cf55680f53a941201"
   }
 }

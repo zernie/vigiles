@@ -9,13 +9,13 @@
  * ("Verify that a change really works before you claim completion") fires on
  * prompts that are about exactly that.
  *
- *   npx vigiles eval examples/harness/oh-my-claudecode-eval.eval.mjs
- *   npx vigiles eval --trials=3 examples/harness/oh-my-claudecode-eval.eval.mjs
+ *   npx testbud eval examples/harness/oh-my-claudecode-eval.eval.mjs
+ *   npx testbud eval --trials=3 examples/harness/oh-my-claudecode-eval.eval.mjs
  *
  * Real model → real cost. This is the ONE tier that needs model auth, so it is
  * NOT run in CI (unlike the unit/deterministic tiers above). External users
- * import from the package: `from "vigiles/eval"` (the paid runners) and
- * `from "vigiles"` (the free checks).
+ * import from the package: `from "testbud/eval"` (the paid runners) and
+ * `from "testbud"` (the free checks).
  */
 import { fileURLToPath } from "node:url";
 
@@ -44,7 +44,7 @@ export default defineEval({
   },
   assert: (report) => {
     // A trigger-rate eval is a measurement; gate it in CI (where auth exists) with
-    // assertRates(report, { min: 0.6 }) from vigiles/eval.
+    // assertRates(report, { min: 0.6 }) from testbud/eval.
     console.log(`\n✓ measured ${report.n} run(s).`);
   },
 });

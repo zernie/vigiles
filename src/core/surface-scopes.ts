@@ -10,7 +10,7 @@
  * 2026-08-18 on `nyldn/claude-octopus` (pinned corpus): **50 skill names exist in
  * both `skills/` and `.claude/skills/`, and all 50 pairs differ** — the `.claude/`
  * copies carry multi-line unquoted `description:` blocks that a strict YAML
- * loader rejects. vigiles reported those fifty skills as clean without ever
+ * loader rejects. testbud reported those fifty skills as clean without ever
  * having opened the files it named.
  *
  * The vendor settles it — Claude Code loads BOTH, in two namespaces:
@@ -49,7 +49,7 @@ export interface SurfaceScope {
   readonly label: string;
   /**
    * This scope exists only because the REPO OWNER named its base in
-   * `.vigilesrc.json#harnesses["<name>"].roots` — it is not a location the harness itself
+   * `.testbudrc.json#harnesses["<name>"].roots` — it is not a location the harness itself
    * reads. Marked so {@link multiScopeWarning} can stay about the ambiguity it
    * describes (plugin-vs-project, both of which a real session loads) instead of
    * claiming the harness loads a declared root too.
@@ -105,7 +105,7 @@ export interface SurfaceProbe {
 }
 
 /**
- * The repo owner's `.vigilesrc.json#harnesses["<name>"].roots`, normalized — or
+ * The repo owner's `.testbudrc.json#harnesses["<name>"].roots`, normalized — or
  * dropped. (The flat top-level `surfaceRoots` key this once read was removed in
  * the same change that nested it under a harness name.)
  *
@@ -276,7 +276,7 @@ export function multiScopeWarning(
 ): string | undefined {
   // Declared roots are excluded, and not for tidiness: every sentence below is
   // about what a REAL SESSION loads under two names. A harness does not load a
-  // declared root at all — vigiles reads it because the repo owner said to — so
+  // declared root at all — testbud reads it because the repo owner said to — so
   // including one here would make the warning state a falsehood about the
   // harness the moment someone declares `harnesses.<name>.roots`.
   const scopes = allScopes.filter((s) => s.declared !== true);

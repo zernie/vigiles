@@ -52,7 +52,7 @@ test("detectSyncTools: .rulesync/ dir → rulesync with rules source slot", () =
     const tools = detectSyncTools(dir);
     assert.equal(tools.length, 1);
     assert.equal(tools[0].name, "rulesync");
-    assert.equal(tools[0].sourceSlot, join(".rulesync", "rules", "vigiles.md"));
+    assert.equal(tools[0].sourceSlot, join(".rulesync", "rules", "testbud.md"));
   });
 });
 

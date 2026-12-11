@@ -1,5 +1,5 @@
 /**
- * vigiles — a scripted, deterministic Anthropic Messages API mock.
+ * testbud — a scripted, deterministic Anthropic Messages API mock.
  *
  * Point a Claude Code client at it with `ANTHROPIC_BASE_URL` (and any dummy
  * `ANTHROPIC_API_KEY`) and it serves a fixed *script* of model turns in order —
@@ -26,8 +26,8 @@ import type { AddressInfo } from "node:net";
 
 // The trace shapes are defined in core (`src/core/harness-driver.ts`) so the
 // harness-agnostic runner + every adapter can reference them without a
-// cross-adapter import. Re-exported here so `vigiles/harness/claude-code` and the
-// granular `vigiles/mock-model` path keep exporting `ModelTurn`/`ModelRequest`.
+// cross-adapter import. Re-exported here so `testbud/harness/claude-code` and the
+// granular `testbud/mock-model` path keep exporting `ModelTurn`/`ModelRequest`.
 import type { ModelTurn, ModelRequest } from "./core/harness-driver.js";
 import { scriptOverrunMessage } from "./core/script-overrun.js";
 export type { ModelTurn, ModelRequest } from "./core/harness-driver.js";
@@ -273,7 +273,7 @@ export function scriptUnconsumedWarning(
 ): string | undefined {
   if (count > 0 || sideChannelCount === 0) return undefined;
   return (
-    `vigiles: the scripted mock served ${String(sideChannelCount)} side-channel ` +
+    `testbud: the scripted mock served ${String(sideChannelCount)} side-channel ` +
     `request(s) and ZERO script turns. Every request the agent CLI made declared ` +
     `no tools, so none of them looked like an agent turn (see isMainLoopRequest) ` +
     `— the script was never consumed and the run decided on nothing. If the CLI ` +
@@ -296,7 +296,7 @@ export function scriptUnconsumedWarning(
  * 2026-08-11) it arrives appended to the `tool_result` block's `content`, inside
  * a `<system-reminder>`. Nothing broke: the model received the payload on both
  * versions. Our probe went blind, every test above reported "not delivered", and
- * that false reading was written up as zernie/vigiles#231 and very nearly filed
+ * that false reading was written up as zernie/testbud#231 and very nearly filed
  * upstream as a regression in somebody else's product. MEASURED both ways on one
  * machine, claude 2.1.267, changing only this function: blind = "landed=false",
  * typed = "landed=true".
@@ -383,7 +383,7 @@ function flattenBlock(b: ContentBlockParam): string {
  * `tool_search_tool_result` — so they still flattened to "". The grouping was
  * made on the field's NAME while the defect lives in its TYPE, which is the
  * same mistake, one level up, as the `.text`-only read it replaced. Found by
- * review on this PR, not by a run (zernie/vigiles#233).
+ * review on this PR, not by a run (zernie/testbud#233).
  *
  * And no single field would have fixed it: the payload's text sits at a
  * different key in each shape — `stdout`/`stderr` on a bash result, a nested

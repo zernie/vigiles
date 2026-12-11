@@ -1,5 +1,5 @@
 /**
- * Tests for the `vigiles test` / `vigiles eval` script runner (src/run-scripts.ts).
+ * Tests for the `testbud test` / `testbud eval` script runner (src/run-scripts.ts).
  * Discovery and formatting are pure-ish; `runScripts` spawns trivial node
  * scripts in a temp dir, so the whole suite stays fast and model-free.
  */
@@ -44,7 +44,7 @@ test("discoverScripts expands the default glob, deduped and sorted", () => {
 });
 
 // 🔴 The regression this exists for: a harness under `.claude/` was invisible to
-// `vigiles test` and `vigiles eval`, in a tool whose whole subject is Claude Code
+// `testbud test` and `testbud eval`, in a tool whose whole subject is Claude Code
 // harnesses — `.claude/` is where one lives by definition. The symptom was "no files
 // found" printed at a repository holding two of them, and a `Tested` score reporting
 // visibility rather than coverage. `node_modules` must stay excluded, so this asserts
@@ -135,11 +135,11 @@ test("runScripts reports per-file exit codes and forwards env", async () => {
     writeFileSync(join(dir, "bad.mjs"), "process.exit(3);\n");
     writeFileSync(
       join(dir, "env.mjs"),
-      "process.exit(process.env.VIGILES_TRIALS === '7' ? 0 : 9);\n",
+      "process.exit(process.env.TESTBUD_TRIALS === '7' ? 0 : 9);\n",
     );
 
     const results = await runScripts(["ok.mjs", "bad.mjs", "env.mjs"], dir, {
-      VIGILES_TRIALS: "7",
+      TESTBUD_TRIALS: "7",
     });
     assert.deepEqual(
       results.map((r) => r.code),
@@ -194,7 +194,7 @@ test("interpreterArgs prefers tsx for TS, else native strip-types", () => {
 });
 
 test("interpreterArgs interposes an ENTRY, keeping the loader flags for the SCRIPT's language", () => {
-  // `vigiles eval` passes an entry because an eval file describes its eval
+  // `testbud eval` passes an entry because an eval file describes its eval
   // instead of being a program. The subtle half: a JavaScript entry importing a
   // TypeScript eval still needs tsx installed, so the flags are chosen from the
   // SCRIPT's extension, not the entry's.
@@ -404,7 +404,7 @@ test("runScripts reports 0 checks for a script that loads the API and runs nothi
       join(dir, "real.harness.mjs"),
       `import { recordCheck } from ${mod};\nrecordCheck();\nrecordCheck();\n`,
     );
-    // The legacy shape: never touches vigiles, so it cannot report. Unchanged.
+    // The legacy shape: never touches testbud, so it cannot report. Unchanged.
     writeFileSync(join(dir, "legacy.harness.mjs"), "process.exit(0);\n");
     // An eval with no `assert` (#422): it ran, and says nothing could fail it.
     writeFileSync(
@@ -451,7 +451,7 @@ test("a script's spawned CHILD does not inherit the report path", async () => {
       `import { recordCheck } from ${mod};\n` +
         `import { spawnSync } from "node:child_process";\n` +
         `recordCheck(4);\n` +
-        `const probe = "process.exit(process.env.VIGILES_CHECK_COUNT_FILE ? 3 : 0)";\n` +
+        `const probe = "process.exit(process.env.TESTBUD_CHECK_COUNT_FILE ? 3 : 0)";\n` +
         `const r = spawnSync(process.execPath, ["-e", probe]);\n` +
         `if (r.status !== 0) process.exit(9); // the child could see the path\n`,
     );

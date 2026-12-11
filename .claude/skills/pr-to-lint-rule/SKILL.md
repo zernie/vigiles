@@ -2,14 +2,14 @@
 name: pr-to-lint-rule
 description: Synthesize a recurring code-review rule into a custom lint rule — gated by an independent soundness test that abstains rather than ship a checker it can't prove sound
 disable-model-invocation: true
-argument-hint: <a prose rule, or a "custom rule (⚙)" line from a vigiles audit>
+argument-hint: <a prose rule, or a "custom rule (⚙)" line from a testbud audit>
 ---
 
 Turn a prose rule that **no off-the-shelf linter rule matches** into a custom
 lint rule — the opt-in **synthesis** step. This is the hand-off target of the
-**custom rule (⚙)** lane in a `vigiles audit` rule map: audit maps a rule there
+**custom rule (⚙)** lane in a `testbud audit` rule map: audit maps a rule there
 when it looks enforceable but nothing off-the-shelf fits. You invoke this skill
-explicitly; nothing here runs on its own, and installing vigiles never starts
+explicitly; nothing here runs on its own, and installing testbud never starts
 synthesizing anything.
 
 The point of this skill is **not** "write a checker." A model can write a
@@ -24,7 +24,7 @@ Shipping a green check nobody should trust is worse than shipping nothing.
 ## Arguments
 
 `$ARGUMENTS` — a prose rule to enforce. Either a **custom rule (⚙)** line copied
-from a `vigiles audit` report, or free text. Examples:
+from a `testbud audit` report, or free text. Examples:
 
 - "we keep telling people not to import directly from antd — use our design-system barrel"
 - "people forget to use our custom logger instead of console.log"
@@ -152,7 +152,7 @@ recompile —
 "<rule-id>": enforce("<linter>/<rule-name>", "<why>"),
 ```
 
-then `npx vigiles compile`.
+then `npx testbud compile`.
 
 **v1** (hand-written `CLAUDE.md`): append —
 

@@ -13,7 +13,7 @@
  * it (`not-selected`): the canary has nothing to say there. Every other deny
  * of the canary leaves the case undecided, a deny-all guard's included: the
  * hook is NEVER re-run without the sandbox to settle it, because that would
- * run hook code unconfined on vigiles's initiative. The message names the
+ * run hook code unconfined on testbud's initiative. The message names the
  * cures: a `condition`, or the caller's own `sandbox: { dangerouslyUnsandboxed }`.
  *
  * An undecided result keeps `blocked` in its type (dropping it would turn
@@ -71,7 +71,7 @@ export function canaryOf(
   const host = hostOf(run.deps);
   return buildCanary(run.input, run.protocol.canary ?? WEAK_CANARY_TABLE, {
     startDir: run.opts.cwd ?? host.cwd,
-    scratchFile: join(host.tmp, "vigiles-canary.txt"),
+    scratchFile: join(host.tmp, "testbud-canary.txt"),
   });
 }
 

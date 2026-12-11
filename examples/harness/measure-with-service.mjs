@@ -19,14 +19,14 @@ import {
   experimental_startServices,
   experimental_dockerRuntime,
 } from "../../dist/entries/fixtures.js";
-// A real model is spawned only inside a vigiles runner (vigiles#586): the run
+// A real model is spawned only inside a testbud runner (testbud#586): the run
 // goes through the programmatic door, which prints the report itself.
 import { defineEval } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
 
 if (!experimental_dockerRuntime.available()) {
   console.log("⊘ SKIPPED — no Docker daemon reachable (this tier needs one)");
-  process.exit(77); // vigiles SKIP_EXIT_CODE — a loud skip, never a false pass
+  process.exit(77); // testbud SKIP_EXIT_CODE — a loud skip, never a false pass
 }
 
 const svc = await experimental_startServices(

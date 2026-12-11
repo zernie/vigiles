@@ -1,5 +1,5 @@
 /**
- * `experimental_regressionCases` at run time (vigiles#416): every case is
+ * `experimental_regressionCases` at run time (testbud#416): every case is
  * qualified before the first trial, each becomes a {@link TrialPlan} (its own
  * world, task and scorer), and the finished trials become the report's
  * per-case results.

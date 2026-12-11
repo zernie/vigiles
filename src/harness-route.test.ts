@@ -124,11 +124,11 @@ sharedSuite("the route of a harness-test opt-out", (adapter) => {
     for (const [raw, line] of [
       [
         { dangerouslyUnsandboxed: "a VM I throw away" },
-        "vigiles: sandbox: none (a VM I throw away)",
+        "testbud: sandbox: none (a VM I throw away)",
       ],
       [
         { external: "the CI container" },
-        "vigiles: sandbox: external (the CI container)",
+        "testbud: sandbox: external (the CI container)",
       ],
     ] as const) {
       for (const extension of [false, true]) {
@@ -157,7 +157,7 @@ sharedSuite("the route of a harness-test opt-out", (adapter) => {
     expect(exec.lines[1]).toContain("could not be confirmed");
   });
 
-  it("refuses an unconfirmed external opt-out under VIGILES_EXPECT_SANDBOX", () => {
+  it("refuses an unconfirmed external opt-out under TESTBUD_EXPECT_SANDBOX", () => {
     const run = runOf(capable(adapter.runtime), {
       mode: mode({ external: "a VM" }),
     });
@@ -166,7 +166,7 @@ sharedSuite("the route of a harness-test opt-out", (adapter) => {
     if (refused.exec.kind !== "refuse")
       throw new Error(`got ${refused.exec.kind}`);
     // Guards: the refusal names the promise and what would have confirmed it.
-    expect(refused.exec.reason).toContain("VIGILES_EXPECT_SANDBOX=1");
+    expect(refused.exec.reason).toContain("TESTBUD_EXPECT_SANDBOX=1");
     expect(refused.exec.reason).toContain("/.dockerenv");
     // Guards: a hosted runner, or a container marker, confirms it.
     for (const marker of [{ githubHosted: true }, { inContainer: true }])
@@ -241,7 +241,7 @@ sharedSuite(
       );
     });
 
-    it("refuses an unconfined inline run under VIGILES_EXPECT_SANDBOX", () => {
+    it("refuses an unconfined inline run under TESTBUD_EXPECT_SANDBOX", () => {
       const { exec } = route(runOf(capable(adapter.runtime)), UNUSABLE, () => ({
         ...NO_SANDBOX_HERE,
         expectSandbox: true,
@@ -260,12 +260,12 @@ sharedSuite(
       assert.deepEqual(exec, {
         kind: "direct",
         lines: [
-          "vigiles: sandbox: none (the other adapter declares no confined run)",
+          "testbud: sandbox: none (the other adapter declares no confined run)",
         ],
       });
     });
 
-    it("refuses an inline world it cannot confine under VIGILES_EXPECT_SANDBOX", () => {
+    it("refuses an inline world it cannot confine under TESTBUD_EXPECT_SANDBOX", () => {
       const promised = (): RouteFacts => ({
         ...NO_SANDBOX_HERE,
         availability: { kind: "usable" },
@@ -279,7 +279,7 @@ sharedSuite(
       if (exec.kind !== "refuse") throw new Error(`got ${exec.kind}`);
       // Guards: the promise refuses the run the runtime would have taken off
       // the sandbox, and the refusal names both the promise and the reason.
-      expect(exec.reason).toContain("VIGILES_EXPECT_SANDBOX=1");
+      expect(exec.reason).toContain("TESTBUD_EXPECT_SANDBOX=1");
       expect(exec.reason).toContain("declares no confined run");
       // Guards: the adapter as it ships runs confined, or refuses: never direct.
       const shipped = route(runOf(adapter.runtime), USABLE, promised);

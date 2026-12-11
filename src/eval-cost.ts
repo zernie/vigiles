@@ -1,6 +1,6 @@
 /**
  * Eval cost transparency — make what a real-model run SPENT impossible to miss.
- * vigiles's whole affordability pitch is "runs on your Claude subscription, not a
+ * testbud's whole affordability pitch is "runs on your Claude subscription, not a
  * metered API," so every real-model run should say — out loud — how many tokens it
  * spent, the API-equivalent dollar cost, and (loudly) if it was billed to a
  * METERED API key instead of your subscription.

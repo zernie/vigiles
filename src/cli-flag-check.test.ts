@@ -78,7 +78,7 @@ test("the message names the flag, the verb, and where to look", () => {
   const msg = formatUnknownFlag("audit", "--no-htlm");
   assert.ok(msg.includes('unknown flag "--no-htlm"'), msg);
   assert.ok(msg.includes("Did you mean `--no-html`?"), msg);
-  assert.ok(msg.includes("vigiles audit --help"), msg);
+  assert.ok(msg.includes("testbud audit --help"), msg);
 });
 
 describe("rebasePathArgs: paths typed in a subdirectory, re-expressed from the root", () => {
@@ -103,7 +103,7 @@ describe("rebasePathArgs: paths typed in a subdirectory, re-expressed from the r
   });
 
   it("keeps -- and still rebases the path positionals after it", () => {
-    // `vigiles compile -- ./x.spec.ts` typed in pkg/ means pkg/x.spec.ts: the
+    // `testbud compile -- ./x.spec.ts` typed in pkg/ means pkg/x.spec.ts: the
     // verb reads the word after -- as a spec path, and runs at the root.
     assert.deepEqual(rebasePathArgs("compile", ["--", "./x.spec.ts"], up), [
       "--",

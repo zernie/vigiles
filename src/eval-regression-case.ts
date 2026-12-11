@@ -1,5 +1,5 @@
 /**
- * The scoring flow of a regression case (vigiles#416): `scoreTree`, the one
+ * The scoring flow of a regression case (testbud#416): `scoreTree`, the one
  * pipeline every scored tree goes through. The rules it applies are pure
  * (`src/core/case-scoring.ts`); the machine is behind the `WorkspaceHost` and `RegressionCaseHost` ports,
  * wired by a root.
@@ -217,7 +217,7 @@ export interface ScoredTrial {
 
 /**
  * The scorer of a case's trials, serialised by `lock` (the run's one lock;
- * a fresh one when none is given). Rejects (a vigiles wiring fault, never an
+ * a fresh one when none is given). Rejects (a testbud wiring fault, never an
  * agent outcome) on a trial without its workspace view.
  */
 export function caseScorer(

@@ -1,19 +1,19 @@
-# `vigiles/harness/codex`
+# `testbud/harness/codex`
 
 The OpenAI Codex harness: the adapter object, the OpenAI Responses mock, the
 parser of `codex exec` output, and the eval and live drivers.
 
 **For:** test authors targeting Codex. It sits beside
-[`vigiles/harness/claude-code`](harness-claude-code.md): the same runners and
-checks from `vigiles`, a different transport (the `codex` binary and the Responses
+[`testbud/harness/claude-code`](harness-claude-code.md): the same runners and
+checks from `testbud`, a different transport (the `codex` binary and the Responses
 mock). Subagent contracts are Claude Code only.
 
 Trigger-rate on Codex is experimental. Codex emits no skill-selection event, so
-vigiles infers "fired" from a `SKILL.md` read and the number can be wrong either
+testbud infers "fired" from a `SKILL.md` read and the number can be wrong either
 way; treat it as directional. See
 [Codex harness testing](../harness-testing-codex.md#trigger-rate-on-codex-is-experimental).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 
 ## Typical tasks
 
@@ -23,8 +23,8 @@ Pass the adapter. The scripted model is text turns and scripted shell calls
 (`{ tool: "shell", input: { command } }`), with no key and no network.
 
 ```ts
-import { runHarnessTest } from "vigiles";
-import { codexAdapter } from "vigiles/harness/codex";
+import { runHarnessTest } from "testbud";
+import { codexAdapter } from "testbud/harness/codex";
 
 const r = await runHarnessTest(codexAdapter, {
   project: { files: {} },
@@ -40,18 +40,18 @@ console.log(r.output.includes("HELLO_CODEX"), r.modelRequests.length);
 
 Pass the eval driver. The report is stamped experimental and a warning is printed.
 
-It is **refused by default**: `codex exec` runs with Codex's own sandbox bypassed, and vigiles has no
+It is **refused by default**: `codex exec` runs with Codex's own sandbox bypassed, and testbud has no
 sandbox for it yet, so every command the model chooses would run with your rights. On a machine you
-can throw away, it takes two opt-ins: `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` in the environment, and
-`sandbox: { dangerouslyUnsandboxed: "<why>" }` in the spec, because vigiles does not start `codex` itself.
-`VIGILES_EXPECT_SANDBOX=1` still refuses. See [Safety](../safety.md).
+can throw away, it takes two opt-ins: `TESTBUD_UNCONFINED_CODEX_EVAL="<why>"` in the environment, and
+`sandbox: { dangerouslyUnsandboxed: "<why>" }` in the spec, because testbud does not start `codex` itself.
+`TESTBUD_EXPECT_SANDBOX=1` still refuses. See [Safety](../safety.md).
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { defineEval, check, type TriggerRateReport } from "vigiles";
-import { assertRates } from "vigiles/eval";
-import { paid_codexEvalDriver } from "vigiles/harness/codex";
+import { defineEval, check, type TriggerRateReport } from "testbud";
+import { assertRates } from "testbud/eval";
+import { paid_codexEvalDriver } from "testbud/harness/codex";
 
 export default defineEval({
   measureTriggerRate: {
@@ -70,7 +70,7 @@ export default defineEval({
 ### Drive the Responses mock directly
 
 ```ts
-import { startCodexMock } from "vigiles/harness/codex";
+import { startCodexMock } from "testbud/harness/codex";
 
 const mock = await startCodexMock([{ text: "HELLO_CODEX" }]);
 try {

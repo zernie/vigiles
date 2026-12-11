@@ -92,7 +92,7 @@ export interface HarnessRuntime {
   readonly credentialFiles?: readonly string[];
   /**
    * How to read what the harness actually SENT the model — the channel the
-   * eval's per-trial context check reads (vigiles#416). Absent: the harness has
+   * eval's per-trial context check reads (testbud#416). Absent: the harness has
    * no such channel, and the check says "not checked" rather than passing.
    */
   readonly requestCapture?: RequestCapture;
@@ -172,7 +172,7 @@ export interface MockTrust {
 
 /**
  * The harness half of a container run: which image carries the binary at the
- * host's version, and which login a container can use. vigiles adds itself to
+ * host's version, and which login a container can use. testbud adds itself to
  * the image; the container adapter builds it.
  *
  * @public

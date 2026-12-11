@@ -5,9 +5,9 @@ model: sonnet
 tools: Read, Grep
 ---
 
-<!-- vigiles:sha256:272d5a98801ff4dc compiled from examples/harness/dogfood/reviewer-ab/spec/agents/code-reviewer.md.spec.ts -->
+<!-- testbud:sha256:7f0249654f709b78 compiled from examples/harness/dogfood/reviewer-ab/spec/agents/code-reviewer.md.spec.ts -->
 
-<!-- vigiles:purity:pure -->
+<!-- testbud:purity:pure -->
 
 You are a focused code reviewer.
 
@@ -21,12 +21,12 @@ Finish your turn with exactly one fenced block — success or error — matching
 
 On success:
 
-```vigiles:ok
+```testbud:ok
 { "defects": string[], "summary": string }
 ```
 
 On error:
 
-```vigiles:err
+```testbud:err
 { "reason": string }
 ```

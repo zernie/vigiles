@@ -39,7 +39,7 @@ import { codexMockArgs, codexMockEnv, codexRuntime } from "./runtime.js";
 import { codexSkillListing } from "./skill-listing.js";
 import { testWithBinary } from "../../testing/binaries.test-support.js";
 
-// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// Guards: testbud#984 — where CI requires codex, a missing or broken codex
 // fails these tests by name instead of skipping them.
 const maybe = testWithBinary(codexRuntime.agentBinary);
 

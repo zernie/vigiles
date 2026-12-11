@@ -35,7 +35,7 @@ Context truncation (files loaded after launch):
 ```
 
 The detector is `checkOnDemandFiles` in `src/core/on-demand-limits.ts`;
-`vigiles audit` prints the same measurement under `on-demand files`.
+`testbud audit` prints the same measurement under `on-demand files`.
 
 ## Why a rule of its own
 
@@ -56,7 +56,7 @@ What follows from it:
   folder loads the moment a file there is read. If no session should load it,
   say so where the harness reads it: a `**/<folder>/**` pattern in
   `claudeMdExcludes` (`.claude/settings.json`). An `exclude` in
-  `.vigilesrc.json` only stops vigiles from reporting it: the harness still
+  `.testbudrc.json` only stops testbud from reporting it: the harness still
   loads it.
 
 The fix, in order: keep the file to rules for that folder; move lists, indexes
@@ -71,7 +71,7 @@ what is left into files each under the cut.
 
 | Value               | Behavior                                                            |
 | ------------------- | ------------------------------------------------------------------- |
-| `"error"` (default) | `vigiles lint` exits 2 when a file loaded on demand is over the cut |
+| `"error"` (default) | `testbud lint` exits 2 when a file loaded on demand is over the cut |
 | `"warn"`            | Prints the finding, exits 0                                         |
 | `false`             | Skip the check                                                      |
 
@@ -80,7 +80,7 @@ default model, and a repository with no such file sees nothing.
 
 ### `limit`: if your team runs a 200K window
 
-Lower the cut to that window's in `.vigilesrc.json`:
+Lower the cut to that window's in `.testbudrc.json`:
 
 ```json
 {
@@ -91,7 +91,7 @@ Lower the cut to that window's in `.vigilesrc.json`:
 ```
 
 Which window a session runs is a per-machine fact (the model each person
-picks, an environment variable), so vigiles cannot read it from the
+picks, an environment variable), so testbud cannot read it from the
 repository. The default is the cut that applies to everyone who did not choose
 otherwise; a team that knows it runs the smaller window says so once.
 
@@ -107,14 +107,14 @@ Code); `0`, a fraction or a string is a config error.
 
 - **Imports are not weighed yet.** A file that an on-demand file imports with
   `@` loads with it and is cut the same way, but this check does not read it
-  yet ([#560](https://github.com/zernie/vigiles/issues/560)).
+  yet ([#560](https://github.com/zernie/testbud/issues/560)).
 - **Codex is not modelled.** Codex builds its chain once, from the root to the
-  folder it starts in, and cuts the sum. `vigiles lint` prints the rule as
-  **n/a** there, and `vigiles audit` says the check is not modelled.
+  folder it starts in, and cuts the sum. `testbud lint` prints the rule as
+  **n/a** there, and `testbud audit` says the check is not modelled.
 
 ## See also
 
 - [context-creep](context-creep.md) — the weight of what loads at session
   start, with a baseline.
-- [`vigiles audit`](../cli.md) — the full weight report, including the files
+- [`testbud audit`](../cli.md) — the full weight report, including the files
   loaded on demand.

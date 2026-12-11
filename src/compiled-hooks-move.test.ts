@@ -1,13 +1,13 @@
 /**
- * The move in `docs/compiled-hooks.md#move-a-hook-into-vigileshooks`, run step
+ * The move in `docs/compiled-hooks.md#move-a-hook-into-testbudhooks`, run step
  * by step on a repo laid out the way compile left it before hook sources had
- * one home: the source outside `.vigiles/hooks/`, its stamp sidecar by name
+ * one home: the source outside `.testbud/hooks/`, its stamp sidecar by name
  * inside, the settings line naming the outside path.
  *
  * The proof is a relint (`a-fix-is-proven-by-relinting`): after the move the
  * repo lints exactly like one whose hook was compiled in place from the start,
  * AND its settings are the same. Both are needed: lint does not read a line
- * naming a path outside `.vigiles/hooks/` as vigiles's (it is hand-written to
+ * naming a path outside `.testbud/hooks/` as testbud's (it is hand-written to
  * it), so a forgotten step 4 leaves the lint identical and only the settings
  * comparison sees the dead line. Run on every registered harness, compiled for
  * it with `--harness=`, its settings read and written through its own codec.
@@ -32,7 +32,7 @@ import { experimental_hookState } from "./hook-state-store.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
-const INSIDE = ".vigiles/hooks/guard.hook.mjs";
+const INSIDE = ".testbud/hooks/guard.hook.mjs";
 const OUTSIDE = "tools/hooks/guard.hook.mjs";
 /** A once-only fact the hook at OUTSIDE recorded before the move. */
 const FACT = "guard.seen";
@@ -41,12 +41,12 @@ const FACT = "guard.seen";
  * command a reader pastes is the one that runs, not a Node rewrite of it.
  */
 const COPY_STATE =
-  "if [ -d .vigiles/state/tools/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && cp -Rn -- .vigiles/state/tools/hooks/. .vigiles/state/.vigiles/hooks/; fi";
+  "if [ -d .testbud/state/tools/hooks ]; then mkdir -p .testbud/state/.testbud/hooks && cp -Rn -- .testbud/state/tools/hooks/. .testbud/state/.testbud/hooks/; fi";
 /** What the hook at `file` reads for {@link FACT}, through the runtime's own reader. */
 const seen = (dir: string, file: string): boolean =>
   experimental_hookState(file, { cwd: dir }).read(FACT).recorded;
 
-const GATE = `import { experimental_defineHook, deny, allow } from "vigiles/hook";
+const GATE = `import { experimental_defineHook, deny, allow } from "testbud/hook";
 export default experimental_defineHook({
   on: "PreToolUse",
   decide: (e) =>
@@ -59,11 +59,11 @@ const cli = (dir: string, ...args: string[]) =>
 const compileFor = (dir: string, adapter: HarnessAdapter) =>
   cli(dir, "compile", `--harness=${adapter.name}`);
 
-/** A repo with vigiles linked and the gate compiled in place. */
+/** A repo with testbud linked and the gate compiled in place. */
 function compiledRepo(adapter: HarnessAdapter): string {
   const dir = makeTmpDir();
   mkdirSync(resolve(dir, "node_modules"), { recursive: true });
-  symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "vigiles"));
+  symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "testbud"));
   mkdirSync(resolve(dir, dirname(INSIDE)), { recursive: true });
   writeFileSync(resolve(dir, INSIDE), GATE);
   expect(compileFor(dir, adapter).status).toBe(0);
@@ -143,7 +143,7 @@ const settingsOf = (dir: string, adapter: HarnessAdapter): unknown =>
     readFileSync(resolve(dir, adapter.layout.settingsPath), "utf-8"),
   );
 
-/** The steps of `docs/compiled-hooks.md#move-a-hook-into-vigileshooks`, in its order. */
+/** The steps of `docs/compiled-hooks.md#move-a-hook-into-testbudhooks`, in its order. */
 function moveByTheDoc(dir: string, adapter: HarnessAdapter): void {
   // Step 1: copy the source, never overwrite.
   copyFileSync(resolve(dir, OUTSIDE), resolve(dir, INSIDE));

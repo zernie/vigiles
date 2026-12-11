@@ -16,8 +16,8 @@
  *
  * Now every name is CLASSIFIED against the dialect's vocabulary
  * (`core/vocabulary.ts`) and every verdict is reported — with the severity
- * coming from the verdict rather than from the caller. An event vigiles doesn't
- * hold is an `advisory` that names vigiles's own capture as the thing that may
+ * coming from the verdict rather than from the caller. An event testbud doesn't
+ * hold is an `advisory` that names testbud's own capture as the thing that may
  * be stale; it is surfaced and never scored, so a newer or custom event cannot
  * cost anyone a grade. ONE detector (one-detector-no-drift): scan + the
  * `hook-events` lint rule + compiled-hook `on:` validation call the same code.

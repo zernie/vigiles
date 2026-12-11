@@ -17,7 +17,7 @@
  * review prompt appears in either bank; that is a `measureSelectionMatrix`
  * question over the whole `.claude/skills/`.
  *
- *   npx vigiles eval examples/harness/dogfood/review-docs.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/review-docs.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; runs where a key is. The thresholds are the
@@ -31,7 +31,7 @@ import { fileURLToPath } from "node:url";
 const skillsDir = fileURLToPath(
   new URL("../../../.claude/skills/", import.meta.url),
 );
-const skill = "vigiles-loose-skills:review-docs";
+const skill = "testbud-loose-skills:review-docs";
 
 export default defineEval({
   measureTriggerRate: {
@@ -43,7 +43,7 @@ export default defineEval({
       "How does the README read to a Claude Code newcomer? Grade it.",
       "Critique docs/harness-testing.md as a skeptical senior engineer would.",
       "Get the README to 5/5.",
-      "Does docs/compiled-hooks.md make sense to a plugin author who has never used vigiles? Review it.",
+      "Does docs/compiled-hooks.md make sense to a plugin author who has never used testbud? Review it.",
       "Score the front-door docs x/5 and give me line-level fixes.",
       "Read the README as a decision-maker who won't run anything — what would they think?",
       "Review docs/cli.md for how it lands with real users.",
@@ -61,8 +61,8 @@ export default defineEval({
       "Rewrite the headline on the landing page; it reads cryptic.",
       "Fix the broken link in docs/harnesses.md to the adapter guide.",
       "Add a Contents list to docs/harness-testing.md.",
-      "Regenerate the vigiles logo with a darker palette.",
-      "Which docs/ files are orphans according to vigiles lint?",
+      "Regenerate the testbud logo with a darker palette.",
+      "Which docs/ files are orphans according to testbud lint?",
       "Review the design of the ExcludeSet API before we freeze it.",
     ],
     fired: check.skill(skill),

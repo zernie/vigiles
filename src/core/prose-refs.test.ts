@@ -85,18 +85,18 @@ describe("proseRefs — what it leaves out", () => {
 });
 
 describe("proseRefs — opt-outs", () => {
-  it("an inline vigiles:ignore silences its own line only", () => {
-    const src = "`src/a.ts` <!-- vigiles:ignore -->\n`src/b.ts`";
+  it("an inline testbud:ignore silences its own line only", () => {
+    const src = "`src/a.ts` <!-- testbud:ignore -->\n`src/b.ts`";
     expect(values(src)).toEqual(["src/b.ts"]);
   });
 
-  it("a vigiles:ignore-file block silences the file", () => {
-    expect(values("<!-- vigiles:ignore-file -->\n\n`src/a.ts`")).toEqual([]);
+  it("a testbud:ignore-file block silences the file", () => {
+    expect(values("<!-- testbud:ignore-file -->\n\n`src/a.ts`")).toEqual([]);
   });
 
   it("a marker quoted in a code span is code, and silences nothing", () => {
-    expect(values("`<!-- vigiles:ignore -->` and `src/a.ts`")).toEqual([
-      "<!-- vigiles:ignore -->",
+    expect(values("`<!-- testbud:ignore -->` and `src/a.ts`")).toEqual([
+      "<!-- testbud:ignore -->",
       "src/a.ts",
     ]);
   });

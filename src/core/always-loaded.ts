@@ -26,7 +26,7 @@
  *     repository holds as a file in the session's own style folder. A style
  *     selected in a per-machine settings file is not a property of the commit;
  *     a name no repository file declares (a built-in style, or a typo the
- *     harness silently resolves to its default) has no size vigiles can read,
+ *     harness silently resolves to its default) has no size testbud can read,
  *     and is reported by name rather than counted as zero.
  *   - skill listing: every skill in the folder a session at the repository
  *     root loads (`skillsHome`), at the depths the harness reads there
@@ -70,7 +70,7 @@ export interface LoadedPartFile {
  *   - `not-supported` — the harness has no such thing (Codex has no output
  *     styles);
  *   - `not-modelled` — the adapter does not say how the harness does it, so
- *     vigiles cannot measure it; NOT the same as zero;
+ *     testbud cannot measure it; NOT the same as zero;
  *   - `unresolved` — a style is selected by a name no repository file
  *     declares: a built-in style, or a typo that loads the default.
  */

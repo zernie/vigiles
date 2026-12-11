@@ -1,7 +1,7 @@
 /**
- * The program `vigiles eval` spawns for each eval file. It is the process EDGE
+ * The program `testbud eval` spawns for each eval file. It is the process EDGE
  * of {@link main} in `./eval-run.js`: it reads the file from `argv`, the trial
- * override from `VIGILES_TRIALS`, and exits with the code `main` answers.
+ * override from `TESTBUD_TRIALS`, and exits with the code `main` answers.
  *
  * `eval-run.ts` must start nothing when it is imported — `paid_runEval` and
  * the tests import it — and an ES module has no `require.main` to tell
@@ -20,13 +20,13 @@ import { diskView } from "./host/disk-view.io.js";
 const file = process.argv.at(2);
 if (file === undefined) {
   console.error(
-    "vigiles: eval-entry expects one eval file. Run `vigiles eval <file>`.",
+    "testbud: eval-entry expects one eval file. Run `testbud eval <file>`.",
   );
   process.exit(2);
 }
 process.exit(
   await main(file, {
-    trials: trialsOverride(process.env["VIGILES_TRIALS"]),
+    trials: trialsOverride(process.env["TESTBUD_TRIALS"]),
     host: evalHost,
     viewOf: diskView,
   }),

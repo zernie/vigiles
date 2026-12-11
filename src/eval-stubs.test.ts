@@ -158,13 +158,13 @@ test("an unanswered call is reported, stops NEW trials, and is printed to the au
   );
   assert.equal(report.aborted, false, "`aborted` stays the budget cap's flag");
   // what the model saw: a neutral line, then the create went on as normal
-  assert.equal(r.outputs[0], "97:gh: unsupported invocation (vigiles stub)\n");
+  assert.equal(r.outputs[0], "97:gh: unsupported invocation (testbud stub)\n");
   assert.equal(r.outputs[1], `0:${ISSUE_URL}`);
   // what the author sees
   const failure = unansweredInReport(report, [GH]) ?? "";
   assert.match(failure, /gh \["auth","status"\] — no rule matches/);
   assert.match(failure, /#1 \["issue", "create", experimental_stub\.rest\]/);
-  assert.match(failure, /`vigiles eval` exits 2/);
+  assert.match(failure, /`testbud eval` exits 2/);
   assert.match(
     formatEvalReport(report),
     /⚠ a: 1 stub call\(s\) went unanswered/,
@@ -212,7 +212,7 @@ test("a stub that cannot log is never scored as answered: the model sees a miss 
   };
   // the call was answerable, and still the trial must not score it as answered
   await assert.rejects(() => runEvalWith(base(), run));
-  assert.deepEqual(outputs, ["97:gh: unsupported invocation (vigiles stub)\n"]);
+  assert.deepEqual(outputs, ["97:gh: unsupported invocation (testbud stub)\n"]);
 });
 
 /** A stream-json run whose Bash call came back with `text`, as the harness records it. */
@@ -249,7 +249,7 @@ test("a stub dir the agent's shell cannot write at all: no log file, and the neu
     return Promise.resolve({
       code: 0,
       stdout: streamWithBashResult(
-        "gh: unsupported invocation (vigiles stub)\n",
+        "gh: unsupported invocation (testbud stub)\n",
       ),
     });
   };
@@ -293,7 +293,7 @@ test("a miss that is both logged and in the trace counts once; a line for a tool
     Promise.resolve({
       code: 0,
       stdout: streamWithBashResult(
-        "git: unsupported invocation (vigiles stub)\n",
+        "git: unsupported invocation (testbud stub)\n",
       ),
     }),
   );

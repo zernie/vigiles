@@ -33,7 +33,7 @@ this delivery.
 npm run build:core
 
 # $0 — print the patched skill and stop
-VIGILES_EMIT_DRY=1 node examples/experimental-emit/run-emit.mjs <skill-dir>
+TESTBUD_EMIT_DRY=1 node examples/experimental-emit/run-emit.mjs <skill-dir>
 
 # 💵 real model, real money; the third argument is a hard cost cap
 node examples/experimental-emit/run-emit.mjs <skill-dir> 3 0.60
@@ -46,7 +46,7 @@ back into this repository: the copy is built into a throwaway fixture at run
 time, so a private corpus stays private.
 
 The file is deliberately **not** named `*.eval.mjs`. That suffix makes a file
-discoverable by `vigiles eval --all`, and a paid run must never be reachable from
+discoverable by `testbud eval --all`, and a paid run must never be reachable from
 a CI sweep.
 
 ## The one edit made to the skill

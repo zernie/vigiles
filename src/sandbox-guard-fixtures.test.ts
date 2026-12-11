@@ -38,7 +38,7 @@ let home: string;
 let server: PolicyServer;
 
 beforeAll(async () => {
-  home = mkdtempSync(join(tmpdir(), "vigiles-guard-home-"));
+  home = mkdtempSync(join(tmpdir(), "testbud-guard-home-"));
   server = await startPolicyServer();
 });
 

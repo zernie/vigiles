@@ -1,5 +1,5 @@
 /**
- * The machine adapter of core's `ContainerHost` port (vigiles#599): one fresh
+ * The machine adapter of core's `ContainerHost` port (testbud#599): one fresh
  * Docker container per eval attempt, driven through `testcontainers`, and
  * stopped before the attempt's result exists. Stopping the container ends
  * every process the agent started, a `setsid` orphan included, on Linux and
@@ -35,7 +35,7 @@ import {
 import {
   hostCaOf,
   imageResolver,
-  packRunningVigiles,
+  packRunningTestbud,
   type ImageFor,
 } from "./container-image.io.js";
 import {
@@ -58,8 +58,8 @@ export interface ContainerHostDeps {
   readonly nodeVersion: string;
   /** Loads `testcontainers`; a rejection is `no-testcontainers` or `testcontainers-failed`. */
   readonly importTestcontainers: () => Promise<Tc>;
-  /** The bytes of `npm pack` of the running vigiles package. */
-  readonly packVigiles: () => Promise<Buffer>;
+  /** The bytes of `npm pack` of the running testbud package. */
+  readonly packTestbud: () => Promise<Buffer>;
   /** The host CA a built image trusts, from `NODE_EXTRA_CA_CERTS`; undefined for none. */
   readonly hostCa: () => Readonly<Buffer> | undefined;
 }
@@ -152,7 +152,7 @@ async function preflightWith(
 export function makeContainerHost(deps: ContainerHostDeps): ContainerHost {
   const w: Wired = {
     deps,
-    imageFor: imageResolver({ pack: deps.packVigiles, hostCa: deps.hostCa }),
+    imageFor: imageResolver({ pack: deps.packTestbud, hostCa: deps.hostCa }),
   };
   return {
     preflight: (args) => preflightWith(w, args),
@@ -165,6 +165,6 @@ export const containerHost: ContainerHost = makeContainerHost({
   env: process.env,
   nodeVersion: process.versions.node,
   importTestcontainers: () => import("testcontainers"),
-  packVigiles: packRunningVigiles,
+  packTestbud: packRunningTestbud,
   hostCa: () => hostCaOf(process.env),
 });

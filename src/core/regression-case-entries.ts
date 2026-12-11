@@ -1,5 +1,5 @@
 /**
- * The `experimental_regressionCases` key of an eval spec (vigiles#416), parsed
+ * The `experimental_regressionCases` key of an eval spec (testbud#416), parsed
  * once at the boundary: each entry is a {@link RegressionCaseSpec} plus the
  * `id` that names it in the report and in refusals. Pure: no file is read,
  * nothing runs. A malformed entry is refused with a path-named line before

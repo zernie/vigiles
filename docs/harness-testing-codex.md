@@ -2,13 +2,13 @@
 
 The [harness-testing guide](harness-testing.md) is the harness-agnostic core: the
 levels, the `Trace` model, the runners, evals. This page is the **OpenAI Codex
-adapter** (`vigiles/harness/codex`) — how you point the deterministic tier at real
+adapter** (`testbud/harness/codex`) — how you point the deterministic tier at real
 `codex exec`, what maps from the agnostic API, and the one thing that doesn't
 (subagents, by design).
 
 Codex support is **WIP (work in progress)** ([what works on Codex](harnesses.md#what-works-on-codex)):
 the CLI auto-detects a `.codex/config.toml` or `AGENTS.md` repo, and the adapter is
-exported as `vigiles/harness/codex`. The layer-2 **deterministic** path —
+exported as `testbud/harness/codex`. The layer-2 **deterministic** path —
 `runHarnessTest(codexAdapter, spec)` — runs against the real `codex` binary for
 **text turns and scripted shell calls**: a `{ tool: "shell", input: { command } }`
 turn runs as Codex's own shell command, and the run reports the call and the hooks
@@ -33,8 +33,8 @@ it is required. Pass `codexAdapter` to run on Codex — the same surface, a
 different transport:
 
 ```ts
-import { runHarnessTest } from "vigiles";
-import { codexAdapter } from "vigiles/harness/codex";
+import { runHarnessTest } from "testbud";
+import { codexAdapter } from "testbud/harness/codex";
 
 const r = await runHarnessTest(codexAdapter, {
   project: { dir: "." },
@@ -58,15 +58,15 @@ landed" shape: assert the scripted reply reached the agent's output **and** that
 the mock recorded the prompt (so the request actually reached the model):
 
 ```ts
-import { runHarnessTest } from "vigiles";
-import { codexAdapter } from "vigiles/harness/codex";
+import { runHarnessTest } from "testbud";
+import { codexAdapter } from "testbud/harness/codex";
 
 const r = await runHarnessTest(codexAdapter, {
   project: { files: {} },
   prompt: "say exactly HELLO_CODEX and nothing else",
   model: [{ text: "HELLO_CODEX" }],
   // The codex adapter declares no confined run, so the default "auto" runs
-  // an inline spec direct and prints one line saying so (VIGILES_EXPECT_SANDBOX=1
+  // an inline spec direct and prints one line saying so (TESTBUD_EXPECT_SANDBOX=1
   // refuses it instead). Say it yourself and the line names your reason.
   sandbox: { dangerouslyUnsandboxed: "a scripted reply, no tools" },
   timeoutMs: 60_000,
@@ -141,10 +141,10 @@ count-tokens endpoint.
 
 `runHarnessTest` starts and stops the mock for you via the driver. To drive it
 directly — or to assert over the captured requests — use `startCodexMock` from
-`vigiles/harness/codex`:
+`testbud/harness/codex`:
 
 ```ts
-import { startCodexMock } from "vigiles/harness/codex";
+import { startCodexMock } from "testbud/harness/codex";
 
 const mock = await startCodexMock([{ text: "HELLO_CODEX" }]);
 try {
@@ -174,7 +174,7 @@ drives real `codex exec` against it.
 
 **Subagents are a boundary, not a gap.** A Codex subagent is an `[agents.<name>]`
 TOML concurrency table (`max_threads` / `max_depth`), not a tool-contract file —
-vigiles's `agent()` builder doesn't map onto it, so it isn't compiled to Codex
+testbud's `agent()` builder doesn't map onto it, so it isn't compiled to Codex
 (references in it are still _verified_). Tool-contract subagent testing
 (`agent-runtime`, the railway result contract) is Claude Code only. See
 [`docs/harnesses.md`](harnesses.md) footnote ¹.
@@ -188,7 +188,7 @@ reads `codex exec --json` and parses tool calls + usage via `parseCodexEvalRun`.
 
 ### Trigger-rate on Codex is EXPERIMENTAL
 
-**The deterministic `vigiles audit` runs on Codex** — refs, rings, MCP, hooks —
+**The deterministic `testbud audit` runs on Codex** — refs, rings, MCP, hooks —
 with the gaps listed in [every known gap on Codex](harnesses.md#every-known-gap-on-codex), some of them silent
 (no subagent tool contracts: Codex has no subagent files to check). This section is only about the **behavioral
 trigger-rate** tier ("does this skill actually fire?"), which is **experimental on
@@ -213,15 +213,15 @@ rather than reporting a miss. The inference still fails two ways:
   without using the skill → counted as "fired" → recall reads **too high**.
 
 Because the number can be off either way, presenting it as a measurement would
-violate vigiles's whole precision premise (_a wrong number is worse than no
+violate testbud's whole precision premise (_a wrong number is worse than no
 number_). So we don't. Concretely:
 
 - `paid_codexEvalDriver.experimental` carries the caveat; `measureTriggerRate` **warns
-  on stderr** and stamps `report.experimental`, and `vigiles eval` / `vigiles audit` print a loud `⚠ EXPERIMENTAL` line above the numbers.
-  So `vigiles audit --harness=codex`'s behavioral column always says so.
+  on stderr** and stamps `report.experimental`, and `testbud eval` / `testbud audit` print a loud `⚠ EXPERIMENTAL` line above the numbers.
+  So `testbud audit --harness=codex`'s behavioral column always says so.
 - It is **refused by default**: `codex exec` runs with Codex's own sandbox
-  bypassed and outside vigiles's sandbox. On a machine you can throw away, set
-  `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` and put `sandbox: { dangerouslyUnsandboxed: "<why>" }`
+  bypassed and outside testbud's sandbox. On a machine you can throw away, set
+  `TESTBUD_UNCONFINED_CODEX_EVAL="<why>"` and put `sandbox: { dangerouslyUnsandboxed: "<why>" }`
   in the spec to run it ([Safety](safety.md)).
 - Treat any Codex trigger-rate as **directional only**, and pair it with a judged
   check rather than gating on the rate.
@@ -287,10 +287,10 @@ honest status of each channel:
 | `eval --check` staleness gate (CI)            | ✅ identical — the hard gate is fully there                                                                                                                                                                                                           |
 | `test-harness` **skill** (documents the lock) | ✅ installs via the cross-agent skills CLI                                                                                                                                                                                                            |
 | `AGENTS.md` one-line note (opt-in)            | ✅ idiomatic on Codex — it's the normal place for tool guidance (not written for you)                                                                                                                                                                 |
-| The PostToolUse **nudge hook**                | ❌ not today: Codex ignores the hook shape vigiles writes, so the nudge never runs ([#1040](https://github.com/zernie/vigiles/issues/1040)). Codex itself honours `additionalContext` on `PostToolUse`, so it will reach the agent once that is fixed |
+| The PostToolUse **nudge hook**                | ❌ not today: Codex ignores the hook shape testbud writes, so the nudge never runs ([#1040](https://github.com/zernie/testbud/issues/1040)). Codex itself honours `additionalContext` on `PostToolUse`, so it will reach the agent once that is fixed |
 
 So on Codex today: the **skill** and the optional **`AGENTS.md` note** work; the
-**hook-delivered nudge** does not run yet ([#1040](https://github.com/zernie/vigiles/issues/1040)). The CI gate (`eval --check`) is unaffected — it
+**hook-delivered nudge** does not run yet ([#1040](https://github.com/zernie/testbud/issues/1040)). The CI gate (`eval --check`) is unaffected — it
 works the same everywhere.
 
 ## See also

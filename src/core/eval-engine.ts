@@ -1,5 +1,5 @@
 /**
- * The eval ENGINE's fingerprint (vigiles#416): which of vigiles' own modules a
+ * The eval ENGINE's fingerprint (testbud#416): which of testbud' own modules a
  * run reaches, so a regression case's lock goes stale when the code that
  * scores it changes, not only when the case does.
  *
@@ -7,7 +7,7 @@
  * module, and the walk follows every `import … from`, `export … from` and
  * `import("…")` whose specifier is a string literal. A relative specifier is
  * followed; a bare one (`zod`, `effect`) is a dependency and is not hashed,
- * so a dependency bump with no vigiles change is not detected. An `import()`
+ * so a dependency bump with no testbud change is not detected. An `import()`
  * whose specifier is computed cannot be followed: the walk returns its place,
  * and a test asserts the set of such places, so a new one fails a test.
  *

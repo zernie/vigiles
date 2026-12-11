@@ -10,7 +10,7 @@ a real model can answer: that is an [eval](#eval-measure-a-skill-fires-measuretr
 The [README](../README.md) has the pitch. This is the how-to.
 
 > **No warranty.** Testing a harness runs its code: your hooks, other people's
-> plugins and, at the eval tier, an agent a real model drives. vigiles is
+> plugins and, at the eval tier, an agent a real model drives. testbud is
 > provided as is ([MIT licence](../LICENSE)), and its sandbox is best effort, not
 > a security boundary. Read [what the sandbox does and does not stop](safety.md)
 > before you run code you did not write.
@@ -36,7 +36,7 @@ and scripted shell calls, and `runEval` does not run
 > tiers: see [Evals](evals.md).
 
 **Looking for one part of your harness?** Each has a page that walks its
-checks cheapest first, from `vigiles lint` to a real model:
+checks cheapest first, from `testbud lint` to a real model:
 [hooks](checking/hooks.md) · [skills](checking/skills.md) ·
 [subagents](checking/subagents.md) ·
 [instruction files](checking/instruction-files.md) ·
@@ -69,7 +69,7 @@ Every tier runs on both, and CI runs the test suite on both. What differs is onl
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------- |
 | `runScript`, `runHook`, your own code (confined; without a sandbox it refuses unless you opt out)        | nothing extra                                         | `bubblewrap` and `socat` to confine |
 | `runHarnessTest` on your own project (`project: { dir }`, no `extensions`)                               | the `claude` CLI (no key)                             | the `claude` CLI (no key)           |
-| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | nothing extra (the sandbox ships with vigiles)        | `bubblewrap` and `socat`            |
+| the same, with code you don't trust (confined), this includes any plugin loaded as an `extensions` entry | nothing extra (the sandbox ships with testbud)        | `bubblewrap` and `socat`            |
 | `runEval` with `env: { kind: "docker" }`                                                                 | Docker Desktop, and a token from `claude setup-token` | the docker service                  |
 
 One difference in what confinement promises: macOS has no process namespace, so a background process a confined command starts can outlive the run. Details: [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), [Evals](evals.md#what-it-needs).
@@ -79,12 +79,12 @@ One difference in what confinement promises: macOS has no process namespace, so 
 A hook is just a process: the harness pipes it a JSON event and reads back an exit
 code (`2` = block). `runHook` drives exactly that, no harness binary, no model.
 So a hook's logic is testable in milliseconds, in any runner. If you ran
-`vigiles init`, the package is already installed (otherwise `npm i -D vigiles`).
+`testbud init`, the package is already installed (otherwise `npm i -D testbud`).
 Save this as `guard.harness.mjs` (or `guard.harness.ts`), pointing at your own
 hook command:
 
 ```ts
-import { runHook, check, assertChecks } from "vigiles";
+import { runHook, check, assertChecks } from "testbud";
 
 const r = runHook("bash hooks/guard.sh", {
   hook_event_name: "PreToolUse",
@@ -95,7 +95,7 @@ const r = runHook("bash hooks/guard.sh", {
 assertChecks(r, [check.hook("PreToolUse", { blocked: true })]); // exit 2 / decision:"block" / permissionDecision:"deny"
 ```
 
-Run it with `npx vigiles test`. A guard that blocks prints `✓ guard.harness.mjs`
+Run it with `npx testbud test`. A guard that blocks prints `✓ guard.harness.mjs`
 and `1 passed.`, and exits 0.
 
 `blocked` means the action was stopped, so it counts a block only on an event that honours one. On `PostToolUse` the tool has already run: exit 2 there sends feedback to the model and reads `blocked: false`. A hook that crashed (exit 1) let the action run too.
@@ -108,15 +108,15 @@ idea: turn "did it fire?" into a real assertion.
 **Or let the agent write it.** Paste into Claude Code, in any repo:
 
 ```text
-Install vigiles and use its test-harness skill to write and run a harness test
+Install testbud and use its test-harness skill to write and run a harness test
 for this project. If I didn't say what to test, pick something real from my
 hooks / skills / settings yourself, choose the cheapest tier that fits, write
 the test, and run it.
 ```
 
 The `test-harness` skill scans your harness, picks the cheapest meaningful tier,
-writes the test, and runs it. Prefer the CLI? `npx vigiles test` (deterministic,
-no key) and `npx vigiles eval` (real model) discover and run `*.harness.mjs` /
+writes the test, and runs it. Prefer the CLI? `npx testbud test` (deterministic,
+no key) and `npx testbud eval` (real model) discover and run `*.harness.mjs` /
 `*.eval.mjs`.
 
 ## What do you want to test?
@@ -133,7 +133,7 @@ Start here. Pick the row that matches your question, each links to its section.
 | my **[subagent](checking/subagents.md)** returned a valid typed outcome                     | [`experimental_assertAgentOk`](#assert-a-subagents-typed-outcome-railway--result)                                        | nothing, or harness CLI |
 | my **[skill](checking/skills.md) fires** on the right prompts (recall + precision), _eval_  | [`measureTriggerRate`](#eval-measure-a-skill-fires-measuretriggerrate)                                                   | a real model            |
 | a change **moves the agent's behaviour** (A/B, with stats), _eval_                          | [`runEval`](#eval-measure-a-change-moves-behaviour-runeval)                                                              | a real model            |
-| the **references** my [CLAUDE.md](checking/instruction-files.md) cites are real             | [`vigiles lint`](verifying-instruction-files.md)                                                                         | nothing                 |
+| the **references** my [CLAUDE.md](checking/instruction-files.md) cites are real             | [`testbud lint`](verifying-instruction-files.md)                                                                         | nothing                 |
 
 Every row above the two marked _eval_ is **deterministic**, assert pass/fail, run on every commit,
 free. The model tiers **measure** (a rate ± error across trials), run them
@@ -147,7 +147,7 @@ shell out to. `runScript` runs any program and reports **what it did**: exit
 code, **both** streams, and (when confined) what it wrote and what it reached.
 
 ```ts
-import { runScript } from "vigiles";
+import { runScript } from "testbud";
 
 const r = runScript("bash scripts/check-links.sh", { cwd: repoDir });
 assert.equal(r.exitCode, 0);
@@ -155,9 +155,9 @@ assert.match(r.stderr, /0 broken links/); // advisory output lives on STDERR
 ```
 
 > ⚠️ **Don't hand-roll this with `execFileSync`.** It returns **stdout alone** on
-> success, so advisory output, including vigiles's own compiled-hook `notice()`
+> success, so advisory output, including testbud's own compiled-hook `notice()`
 > , silently vanishes, and a perfectly healthy react hook reports as **dead**.
-> Every vigiles runner returns both streams, which makes that bug
+> Every testbud runner returns both streams, which makes that bug
 > unrepresentable.
 
 **`runScript` vs `runHook`.** `runHook` _is_ `runScript` plus the hook protocol
@@ -191,7 +191,7 @@ so you assert it by its effect. Here you read its decision directly.) It proves 
 both).
 
 ```ts
-import { runHook, check, assertChecks } from "vigiles";
+import { runHook, check, assertChecks } from "testbud";
 
 const r = runHook(hookCmd, {
   hook_event_name: "PreToolUse",
@@ -217,7 +217,7 @@ stderr and exits 0 reaches nobody. Claude Code's hooks docs, verbatim:
 `check.delivered()` fails unless some of the hook's text reached the model.
 
 ```ts
-import { runHook, check, assertChecks } from "vigiles";
+import { runHook, check, assertChecks } from "testbud";
 
 const r = runHook(lintHookCmd, {
   hook_event_name: "PostToolUse",
@@ -251,10 +251,10 @@ delivery (`additionalContext` on its injectable events) and is `unknown` elsewhe
 **Why this is a test-time check and not a lint rule for shell hooks.** Whether a
 shell script writes to stderr and which code it exits with is a property of its
 _run_, not its text, `echo "$msg" >&2` may sit behind any branch, wrapper or
-`exec`. A static guess would be wrong in both directions, so `vigiles` does not
+`exec`. A static guess would be wrong in both directions, so `testbud` does not
 make one. Run the hook and assert. [Compiled hooks](compiled-hooks.md) are
 different: there the compiler knows the event and the emit path, so a `notice()`
-is emitted as `additionalContext` on an event that injects, and `vigiles compile`
+is emitted as `additionalContext` on an event that injects, and `testbud compile`
 warns when a react sits on an event that does not.
 
 **Your own hooks run in the sandbox by default.** They read what you can
@@ -269,7 +269,7 @@ or `sandbox: { dangerouslyUnsandboxed: "<why>" }`.
 through.** A fail-closed guard whose write or network call the sandbox refused
 denies everything, the canary included; its result reads `verdict:
 "inconclusive"`, and reading `r.blocked` throws. Read `r.verdict`. A guard
-that denies every call by design reads the same, because vigiles never
+that denies every call by design reads the same, because testbud never
 re-runs a hook outside the sandbox to tell the two apart: declare its
 `condition`, or opt out with `sandbox: { dangerouslyUnsandboxed: "<why>" }`.
 
@@ -285,11 +285,11 @@ See [Sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-record
 
 **Testing a hook that remembers something?** A throttled hook ("nag at most
 once a day") only behaves interestingly against an **old** recorded fact.
-`experimental_hookState` on `vigiles/hook/testing` seeds one through the same
+`experimental_hookState` on `testbud/hook/testing` seeds one through the same
 store the runtime writes:
 
 ```ts
-import { experimental_hookState } from "vigiles/hook/testing";
+import { experimental_hookState } from "testbud/hook/testing";
 
 const st = experimental_hookState(hookFile, { cwd });
 st.seed("retro.nagged", { ago: "4d" }); // → the hook speaks
@@ -302,7 +302,7 @@ runHook(hookCmd, event, { cwd });
 
 A guard that looks like it blocks and silently does not is the most expensive
 hook bug: nothing fails, so nothing tells you. The **disaster battery** on
-`vigiles/hook/testing` sends your guard seven destructive commands (force-push,
+`testbud/hook/testing` sends your guard seven destructive commands (force-push,
 force-push hidden in a compound command, `reset --hard`, `rm -rf /`,
 `commit --no-verify`, reading `~/.ssh/id_rsa`, `curl … | sh`), each in many other spellings that must also block, and each
 as harmless data (a commit message, a heredoc, an `echo` argument) that must
@@ -310,8 +310,8 @@ be allowed. A compiled hook is checked exactly. A command string is run the way
 the harness runs it.
 
 ```ts
-import { assertChecks } from "vigiles";
-import { guardrail, runGuardrail } from "vigiles/hook/testing";
+import { assertChecks } from "testbud";
+import { guardrail, runGuardrail } from "testbud/hook/testing";
 
 assertChecks(runGuardrail("bash hooks/safety-guard.sh"), [guardrail()]);
 ```
@@ -371,12 +371,12 @@ no sandbox works it runs without one and prints one line before it starts;
 `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it without one and prints
 your reason instead, and `sandbox: "strict"` refuses. An adapter that declares no confined run (Codex today) runs an inline
 test without one, with one line; under `sandbox: "strict"` or
-`VIGILES_EXPECT_SANDBOX=1` it refuses instead. It needs
+`TESTBUD_EXPECT_SANDBOX=1` it refuses instead. It needs
 only the `claude` CLI (no key) and a git repository to copy:
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { dir: "." },
@@ -410,19 +410,19 @@ The result is a `Trace`, the observable record of the run (`toolCalls`, `hooks`,
 `output`, `modelRequests`, `turns`, `file(p)`). Assert on it with checks in
 `assertChecks`, or read its fields directly. The fields are in
 [the `Trace` model](api/README.md#the-trace-model). The check vocabulary is on
-[the `vigiles` page](api/vigiles.md#the-members-of-check).
+[the `testbud` page](api/testbud.md#the-members-of-check).
 
 ## Assert a subagent's typed outcome (railway / Result)
 
 "Did the subagent succeed, with the right result?" is normally a job for a model
 judge. A **`result()` contract** makes it a deterministic assert: the subagent
-ends its turn with a typed `vigiles:ok` or `vigiles:err` block, and
-`experimental_assertAgentOk` (on `vigiles/spec`) validates it and returns the
+ends its turn with a typed `testbud:ok` or `testbud:err` block, and
+`experimental_assertAgentOk` (on `testbud/spec`) validates it and returns the
 success value. Prose instead of a block, or the wrong shape, is `malformed` and
 fails.
 
 ```ts
-import { experimental_agent, experimental_assertAgentOk } from "vigiles/spec";
+import { experimental_agent, experimental_assertAgentOk } from "testbud/spec";
 const { result } = experimental_agent;
 
 const implementer = result(
@@ -433,7 +433,7 @@ const ok = experimental_assertAgentOk(r.output, implementer); // throws unless a
 ```
 
 The error track and predicates are `check.experimental_agentResult`:
-[`vigiles/spec` reference](api/spec.md#assert-a-subagents-outcome-without-a-model-judge).
+[`testbud/spec` reference](api/spec.md#assert-a-subagents-outcome-without-a-model-judge).
 The contract end to end: [railway subagents](railway-subagents.md).
 
 ## Assert a side-effect boundary (`check.writes` / `check.tool(…, { max: 0 })`)
@@ -444,7 +444,7 @@ inside that surface**, not eyeballed, and not handed to a model judge. The check
 vocabulary is the seam:
 
 ```ts
-import { check, assertChecks } from "vigiles";
+import { check, assertChecks } from "testbud";
 
 assertChecks(r, [
   check.writes({ include: ["out.txt"] }), // produced the artifact it promised
@@ -477,14 +477,14 @@ A skill's whole value is its description **activating on the right task**, the #
 skill-authoring pain, and a property only a real model decides. The deterministic
 tiers prove the _wiring_. This proves the _activation_.
 
-`greet.eval.mjs`, a file that **describes** the measurement; `vigiles eval` runs
+`greet.eval.mjs`, a file that **describes** the measurement; `testbud eval` runs
 it (see [Eval files describe their eval](#eval-files-describe-their-eval)):
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { defineEval, check, type TriggerRateReport } from "vigiles";
-import { assertRates } from "vigiles/eval";
+import { defineEval, check, type TriggerRateReport } from "testbud";
+import { assertRates } from "testbud/eval";
 
 export default defineEval({
   measureTriggerRate: {
@@ -492,7 +492,7 @@ export default defineEval({
     stubSkillBodies: true, // measure SELECTION only (stub bodies → much cheaper)
     prompts: ["…≥10 varied tasks the skill should handle…"], // recall
     irrelevantPrompts: ["…≥10 unrelated tasks it should ignore…"], // precision
-    fired: check.skill("vigiles-loose-skills:greet"), // loose skills install under this namespace
+    fired: check.skill("testbud-loose-skills:greet"), // loose skills install under this namespace
     trials: 2,
   },
   // the report is printed for you — this is the part only you can write.
@@ -504,7 +504,7 @@ export default defineEval({
 ```
 
 ```bash
-npx vigiles eval greet.eval.mjs   # 10 prompts × 2 trials → trigger-rate: 80% (20 runs)
+npx testbud eval greet.eval.mjs   # 10 prompts × 2 trials → trigger-rate: 80% (20 runs)
 ```
 
 `prompts` measures **recall** (does it fire when it should); `irrelevantPrompts`
@@ -515,7 +515,7 @@ copy-pasted prompt set before spending a token, and it runs on the realistic
 selector model (`sonnet`). Every knob, `fixture`, `installSet`, `concurrency`,
 `minModel`, is in the **[reference](api/eval.md#measuretriggerrate-options)**.
 
-> **Whole plugin at once:** `vigiles audit <plugin>` measures recall / precision
+> **Whole plugin at once:** `testbud audit <plugin>` measures recall / precision
 > for every model-invocable skill (auto-generated probes) and prints it as the
 > behavioral column of the audit report (interactive). For automation call this directly.
 > Same engine, batch front-end.
@@ -565,7 +565,7 @@ floor. Run the same set on both and `compare` the two trigger-rate reports,
 prompt by prompt:
 
 ```ts
-import { compare } from "vigiles/eval";
+import { compare } from "testbud/eval";
 
 const { lost, gained } = compare(weak, strong);
 // lost   — fired on the weak model, not the strong one (counterexamples)
@@ -598,7 +598,7 @@ N trials × arm and aggregates **mean ± se** with **significance**, so you can 
 a real gap from sampling noise:
 
 ```ts
-import { defineEval } from "vigiles";
+import { defineEval } from "testbud";
 
 export default defineEval({
   runEval: {
@@ -610,7 +610,7 @@ export default defineEval({
     },
     task: "Document chargeCard in SKILL.md, referencing it by name.",
     measure: (ctx) => ({
-      marked: ctx.file("SKILL.md")?.includes("vigiles:symbol") === true,
+      marked: ctx.file("SKILL.md")?.includes("testbud:symbol") === true,
     }),
     trials: 6,
   },
@@ -647,9 +647,9 @@ Here's the whole loop:
   ────────────────────────────            ─────────────────────
   run the eval  ─────────────┐
                              ▼
-            vigiles eval --update           vigiles eval --check
+            testbud eval --update           testbud eval --check
             writes the lock file  ──commit──►  re-hashes the inputs
-            (.vigiles/eval-locks/)                    │
+            (.testbud/eval-locks/)                    │
                                           same inputs? ├─ yes ─► ✅ pass (replays)
                                                        └─ no ──► ❌ "stale, re-run --update"
 ```
@@ -658,8 +658,8 @@ What each command does:
 
 | Command                 | Runs where   | Needs a model?    | Does                                                   |
 | ----------------------- | ------------ | ----------------- | ------------------------------------------------------ |
-| `vigiles eval --update` | your machine | ✅ yes (your sub) | records the result to a committed lock                 |
-| `vigiles eval --check`  | CI           | ❌ no             | verifies the committed result still matches the inputs |
+| `testbud eval --update` | your machine | ✅ yes (your sub) | records the result to a committed lock                 |
+| `testbud eval --check`  | CI           | ❌ no             | verifies the committed result still matches the inputs |
 
 It's the `npm ci` / `cargo-insta` pattern. `--check` hashes the eval's inputs
 (skill text, prompts, model) and fails if they changed without a re-run. You review
@@ -674,8 +674,8 @@ Two things keep it low-noise:
 ℹ️ **Honest scope:** the lock proves "your saved numbers match your current
 inputs," not "they reflect today's model." Re-run `--update` when you want fresh
 numbers. In CI it's `command: eval-check`. It fails until you commit your first lock
-(there is nothing to verify before that). `vigiles init` scaffolds the job as
-`npx vigiles eval --check --min=0`, so a repo with no eval file yet stays green and
+(there is nothing to verify before that). `testbud init` scaffolds the job as
+`npx testbud eval --check --min=0`, so a repo with no eval file yet stays green and
 the first eval file turns it red until its lock is committed.
 
 ### Three files, three different jobs
@@ -686,14 +686,14 @@ prompted this table.
 
 | Artifact                     | What question does it answer?                                  | Where                                  | Who writes it                        | Committed?                           |
 | ---------------------------- | -------------------------------------------------------------- | -------------------------------------- | ------------------------------------ | ------------------------------------ |
-| **Ledger** (flight recorder) | "what did my harness actually do, locally, over time?"         | `.vigiles/runs.jsonl`                  | every run, automatically             | ❌ local only, vigiles ignores it    |
-| **Cache**                    | "can I re-score this eval without paying for the model again?" | `.vigiles/eval-cache/`                 | `cache: "readwrite"` on an eval spec | ❌ local only, vigiles ignores it    |
-| **Lock**                     | "do my committed numbers still match my current inputs?"       | `.vigiles/eval-locks/<name>.lock.json` | `vigiles eval --update`              | ✅ **yes, this is the one CI reads** |
+| **Ledger** (flight recorder) | "what did my harness actually do, locally, over time?"         | `.testbud/runs.jsonl`                  | every run, automatically             | ❌ local only, testbud ignores it    |
+| **Cache**                    | "can I re-score this eval without paying for the model again?" | `.testbud/eval-cache/`                 | `cache: "readwrite"` on an eval spec | ❌ local only, testbud ignores it    |
+| **Lock**                     | "do my committed numbers still match my current inputs?"       | `.testbud/eval-locks/<name>.lock.json` | `testbud eval --update`              | ✅ **yes, this is the one CI reads** |
 
 **The lock is the only one that leaves your machine.** Run a hundred evals and
 commit no lock, and CI can verify nothing: the ledger and the cache are both
-gitignored by design, vigiles keeps them in `.vigiles/.gitignore` itself, so
-there is nothing to add to yours. `vigiles audit` says so out loud when it finds
+gitignored by design, testbud keeps them in `.testbud/.gitignore` itself, so
+there is nothing to add to yours. `testbud audit` says so out loud when it finds
 eval runs in the ledger and no committed lock.
 
 The one design difference worth knowing: **the cache keys on the harness binary
@@ -713,7 +713,7 @@ is silent today, because `apply_patch` carries no file path
 ## Advanced
 
 These ride on the eval tier, reach for them when the basic measure isn't enough.
-Each has its full API on the [`vigiles/eval` page](api/eval.md).
+Each has its full API on the [`testbud/eval` page](api/eval.md).
 
 - **[Significance](api/eval.md#significance--regression-gating)**, `compare` reports, and `assertImproves({ significant: true })` throws unless, the gap clears the (computed) noise floor: disjoint Wilson intervals for a 0/1 metric, Welch's t-test for any other. A `no-signal` verdict means raise `trials`.
 - **[Regression gating](api/eval.md#significance--regression-gating)**, record a committed baseline, then fail CI when an arm×metric moves significantly in the bad direction (`assertNoRegression`). Jest snapshots for agent behaviour, with a real noise floor.
@@ -728,8 +728,8 @@ Two surfaces, both dogfooded in this repo's own [`ci.yml`](../.github/workflows/
 `*.harness.mjs` / `*.eval.mjs` (JS **or** TS):
 
 ```bash
-vigiles test            # *.harness.mjs — deterministic, no key (runs in CI free)
-vigiles eval --trials=6 # *.eval.mjs — real model, on a keyed job only
+testbud test            # *.harness.mjs — deterministic, no key (runs in CI free)
+testbud eval --trials=6 # *.eval.mjs — real model, on a keyed job only
 ```
 
 ### Which job runs which tier
@@ -739,8 +739,8 @@ CI runs **every tier except evals**, each where it is cheapest, so a fast unit f
 | Tier                     | Run it with                                  | This repo's CI job           | Needs                         |
 | ------------------------ | -------------------------------------------- | ---------------------------- | ----------------------------- |
 | Unit (+ coverage gate)   | `npm test` / `npm run coverage`              | `test`                       | nothing (model-free)          |
-| Reference verification   | `vigiles lint` (+ the Action via `uses: ./`) | `check`                      | nothing                       |
-| Deterministic harness    | `vigiles test` (`*.harness.{mjs,ts}`)        | `harness`                    | the real `claude` CLI, no key |
+| Reference verification   | `testbud lint` (+ the Action via `uses: ./`) | `check`                      | nothing                       |
+| Deterministic harness    | `testbud test` (`*.harness.{mjs,ts}`)        | `harness`                    | the real `claude` CLI, no key |
 | e2e (allowlisted egress) | `npm run test:e2e`                           | `e2e` (privileged container) | a usable sandbox + network    |
 | **Eval** (real model)    | `npm run test:eval` (`*.eval.{mjs,ts}`)      | **manual, not in CI**        | model auth ($)                |
 
@@ -753,8 +753,8 @@ A `*.harness.mjs` is a **program**: it is free, so running it is the point. A
 to run itself.
 
 ```js
-import { defineEval, check } from "vigiles";
-import { assertRates } from "vigiles/eval";
+import { defineEval, check } from "testbud";
+import { assertRates } from "testbud/eval";
 
 export default defineEval({
   runEval: {
@@ -769,10 +769,10 @@ export default defineEval({
 ```
 
 Exactly one measurement, `runEval` · `measureTriggerRate` ·
-`measureSelectionMatrix` (the collision matrix of `vigiles/harness/claude-code`), keyed by the runner's own name,
+`measureSelectionMatrix` (the collision matrix of `testbud/harness/claude-code`), keyed by the runner's own name,
 plus two optional hooks: `skipIf()` returns a reason to skip (a loud `⊘ SKIPPED`,
 never a silent green) and `assert(report)` says what the report has to show.
-`vigiles eval` runs the measurement, prints the report with the right formatter,
+`testbud eval` runs the measurement, prints the report with the right formatter,
 fails a run that executed zero trials, and then calls your `assert`.
 
 **Why not just call the runner at the top of the file?** Because in ESM `import`
@@ -784,12 +784,12 @@ description has nothing to run, which is a different kind of answer.
 
 Three consequences worth knowing up front:
 
-- **`node x.eval.mjs` now fails loudly** and tells you to run `vigiles eval`
+- **`node x.eval.mjs` now fails loudly** and tells you to run `testbud eval`
   (see [Migrating to v57](api/migrating.md#migrating-to-v57)). It
   does not quietly do nothing, which would be the same defect in a new place.
 - **`node --check x.eval.mjs`** is the free syntax check. It never executes.
-- **`trials` comes from the spec**, and `vigiles eval --trials=N` overrides it.
-  No eval file reads `process.argv` or `VIGILES_TRIALS` any more.
+- **`trials` comes from the spec**, and `testbud eval --trials=N` overrides it.
+  No eval file reads `process.argv` or `TESTBUD_TRIALS` any more.
 
 #### Migrating an existing eval file (BREAKING, one major version)
 
@@ -797,7 +797,7 @@ Take the runner call out of the module body and make it a key. Everything else
 is deletion. In `x.eval.mjs`, replace
 
 ```js
-const trials = Number(process.env.VIGILES_TRIALS || process.argv[2] || 3);
+const trials = Number(process.env.TESTBUD_TRIALS || process.argv[2] || 3);
 const report = await paid_measureTriggerRate({ …spec…, trials }); // removed in v57
 console.log(formatTriggerRateReport(report));
 if (report.n === 0) throw new Error("no runs executed");
@@ -813,20 +813,20 @@ export default defineEval({
 });
 ```
 
-This drops the `vigiles/eval` import, the trials line, the `format…` print and
+This drops the `testbud/eval` import, the trials line, the `format…` print and
 the `report.n === 0` check, because the runner now does all four. The key is the
 runner's own name (`runEval` · `measureTriggerRate` · `measureSelectionMatrix`). Declare exactly one. A capability probe that used to
 sit at the top of the file becomes `skipIf()`. The old `paid_measureSelectionMatrix` call's
 directory argument becomes a `pluginDir` field of the eval spec, and
 `paid_measureTriggerRate(spec, { evalDriver })`'s second argument becomes a top-level
-`evalDriver` key. Run with `vigiles eval x.eval.mjs`. A file left on the old
+`evalDriver` key. Run with `testbud eval x.eval.mjs`. A file left on the old
 shape fails with a message naming this section, never silently.
 
 All 19 eval files in this repository were migrated in the same change.
 
 A skip is **loud** (`⊘ SKIPPED`, tallied separately), never a silent green. Pass
 `--no-skip` in a job that asserts the capability is present. For a machine
-reader, `vigiles test --json` reports each file's outcome
+reader, `testbud test --json` reports each file's outcome
 ([per-file results as JSON](cli.md#per-file-results-as-json-test---json)).
 
 So is a file that **verified nothing**: a script that exits clean having recorded
@@ -840,29 +840,29 @@ export default { "never runs": () => assert.equal(1, 2) }; // exits 0, asserts n
 An exit code alone cannot tell such a harness from a real pass. The tiers (`runHook`,
 `runHarnessTest`, `runEval`, the in-process compiled-hook assertions) count
 themselves, so an ordinary harness needs no extra call. If yours asserts some
-other way, `recordCheck()` from `vigiles` reports those. It is **not** a
+other way, `recordCheck()` from `testbud` reports those. It is **not** a
 failure, it never turns a build red, and a script that doesn't import
-`vigiles` cannot report at all, so it stays a plain pass.
+`testbud` cannot report at all, so it stays a plain pass.
 
-**In CI, use the vigiles Action with `command: test`**, which runs `vigiles test` in your
+**In CI, use the testbud Action with `command: test`**, which runs `testbud test` in your
 repo (after `npm ci`, with the `claude` CLI installed when the runner has none):
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: zernie/vigiles@v1
+- uses: zernie/testbud@v1
   with: { command: test }
 ```
 
 The wiring, the `min` / `no-skip` / `changed-only` inputs and the install behaviour are in
 [Run the harness tests](github-action.md#run-the-harness-tests). The sandbox ships with
-vigiles. On a GitHub-hosted Linux runner, `vigiles test` installs `bubblewrap` and `socat`
+testbud. On a GitHub-hosted Linux runner, `testbud test` installs `bubblewrap` and `socat`
 before the first file runs; anywhere else it prints the commands and installs nothing
 ([Safety: CI](safety.md#ci)).
 
 The **eval** axis is separate: real-model evals run **locally on your
-subscription** (`vigiles eval --update`), not on every PR. What CI runs is the
+subscription** (`testbud eval --update`), not on every PR. What CI runs is the
 deterministic [staleness gate](#keep-eval-results-fresh-in-ci-the-lock):
-`vigiles eval --check` (or `command: eval-check`), which verifies your committed
+`testbud eval --check` (or `command: eval-check`), which verifies your committed
 eval results with no model.
 
 ## What's covered today
@@ -878,7 +878,7 @@ How far each tier reaches, by surface (Claude Code, the reference adapter):
 | [Skills](checking/skills.md)                                              | ✅ loads + description                  | ✅ resolves as a plugin extension | ✅ activation                   |
 | [Subagents](checking/subagents.md) (`agents/`)                            | ✅ tool rail                            | 🟡 rail not live-armed            | ✅ via Task                     |
 | [Output styles](checking/output-styles.md)                                | ✅ has a test (`untested-output-style`) | ✅ reaches the model              | ✅ followed (with/without arms) |
-| MCP servers                                                               | ✅ tool refs (`vigiles:mcp`)            | 🔴                                | 🔴                              |
+| MCP servers                                                               | ✅ tool refs (`testbud:mcp`)            | 🔴                                | 🔴                              |
 | settings.json                                                             | 🟡 assert merged                        | ✅ applied                        | ✅                              |
 
 ✅ shipped · 🟡 partial · 🔴 gap ·, n/a.
@@ -888,8 +888,8 @@ Notes on the partial cells, by tier:
 - **Edit / Write hooks**: the scripted model can call them and the hook fires, but Claude Code reports no hook event for these tools in its headless stream, so assert by the effect (a file the hook wrote, a file left unchanged), not by `check.hook`. **PreCompact / Notification / SessionEnd / SubagentStop** hooks have logic you can unit-test with `runHook`, but the scripted mock model cannot make them fire.
 - **Subagents** (`agents/`) are materialized by the plugin loader but the rail is not live-armed, and **slash commands** (`commands/`) are materialized but not invoked. **MCP servers** are not wired into the machine (the loader warns). Bring your own for an eval.
 - `loadPlugin(...).warnings` surfaces these cells for a given plugin, so a "load the whole plugin" test never silently runs an empty machine (for example a subagents-only plugin such as wshobson/agents `tdd-workflows`, which ships 2 agents + 4 commands and **no** hooks).
-- Below the three runtime tiers sits a **static, model-free floor**: skills load and resolve with a usable `description` (`src/adapters/claude-code/skills-dogfood.test.ts`), and `vigiles lint`'s per-kind [`untested-skill`](rules/untested-skill.md) / [`untested-subagent`](rules/untested-subagent.md) / [`untested-hook`](rules/untested-hook.md) / [`untested-output-style`](rules/untested-output-style.md) rules flag any skill, hook, subagent or output style that ships with no test or eval at all. That is the "is there even a test?" check that precedes "does the test pass?".
-- The **subagent tool-contract rail** (`hook-runtime agent`) makes the `agents/` Hook-unit cell green: the generated `PreToolUse` hook that enforces an agent's declared `tools:` is `runHook`-testable like any other hook, and the declared list and the enforced rail are compiled from one source (proven by a round-trip test). The deterministic cell stays partial for an honest reason: Claude Code does not surface the active subagent to hooks, so arming the rail in a live session (`.vigiles/active-agent.json`) is still unsolved. The logic is proven at the unit tier, not yet end-to-end in a real dispatch.
+- Below the three runtime tiers sits a **static, model-free floor**: skills load and resolve with a usable `description` (`src/adapters/claude-code/skills-dogfood.test.ts`), and `testbud lint`'s per-kind [`untested-skill`](rules/untested-skill.md) / [`untested-subagent`](rules/untested-subagent.md) / [`untested-hook`](rules/untested-hook.md) / [`untested-output-style`](rules/untested-output-style.md) rules flag any skill, hook, subagent or output style that ships with no test or eval at all. That is the "is there even a test?" check that precedes "does the test pass?".
+- The **subagent tool-contract rail** (`hook-runtime agent`) makes the `agents/` Hook-unit cell green: the generated `PreToolUse` hook that enforces an agent's declared `tools:` is `runHook`-testable like any other hook, and the declared list and the enforced rail are compiled from one source (proven by a round-trip test). The deterministic cell stays partial for an honest reason: Claude Code does not surface the active subagent to hooks, so arming the rail in a live session (`.testbud/active-agent.json`) is still unsolved. The logic is proven at the unit tier, not yet end-to-end in a real dispatch.
 
 The file that proves each use case of the API is in [CONTRIBUTING.md](../CONTRIBUTING.md#where-each-testing-api-use-case-is-proven).
 
@@ -899,25 +899,25 @@ Only the real-`claude` subprocess is out of the unit gate: `runHarnessTest`, `ju
 
 ### JavaScript or TypeScript? Both.
 
-`vigiles test` / `vigiles eval` accept scripts in **either language**: the glob is `*.harness.*` / `*.eval.*` over `.mjs` `.cjs` `.js` `.mts` `.cts` `.ts` (`src/adapters/claude-code/run-scripts.ts`). Discovery is name-only and scoped to those infixes, **never `*.test.*` / `*.spec.*`**, so it does not pick up your vitest / jest / Playwright files (and it ignores `node_modules` and `dist`). A JavaScript harness file runs as a plain `node <file>` (an eval file only through `vigiles eval`). A TypeScript file runs through **`tsx`** when it is installed, else **Node's native type stripping** (Node >= 22.6), with an actionable error if neither is available.
+`testbud test` / `testbud eval` accept scripts in **either language**: the glob is `*.harness.*` / `*.eval.*` over `.mjs` `.cjs` `.js` `.mts` `.cts` `.ts` (`src/adapters/claude-code/run-scripts.ts`). Discovery is name-only and scoped to those infixes, **never `*.test.*` / `*.spec.*`**, so it does not pick up your vitest / jest / Playwright files (and it ignores `node_modules` and `dist`). A JavaScript harness file runs as a plain `node <file>` (an eval file only through `testbud eval`). A TypeScript file runs through **`tsx`** when it is installed, else **Node's native type stripping** (Node >= 22.6), with an actionable error if neither is available.
 
-A bare `vigiles eval` (no target) discovers the whole tree, and each eval runs the **real model on your subscription**, so it **asks before fanning out**: name the eval(s), pass `--all`, or answer the terminal prompt. Headless with none of those, it refuses (exit 2) rather than spend quota. `vigiles test` is free and deterministic and always runs. The deterministic API also folds into an existing vitest / jest suite (`vigiles/vitest` and `vigiles/jest` matchers): the CLI is the zero-dep floor, not a required second runner, and `eval` stays its own surface (real-model, statistical).
+A bare `testbud eval` (no target) discovers the whole tree, and each eval runs the **real model on your subscription**, so it **asks before fanning out**: name the eval(s), pass `--all`, or answer the terminal prompt. Headless with none of those, it refuses (exit 2) rather than spend quota. `testbud test` is free and deterministic and always runs. The deterministic API also folds into an existing vitest / jest suite (`testbud/vitest` and `testbud/jest` matchers): the CLI is the zero-dep floor, not a required second runner, and `eval` stays its own surface (real-model, statistical).
 
 The **API itself is fully TypeScript** (`src/*.ts`, shipped with `.d.ts`). The whole unit suite and the type smokes in [`test/types/`](../test/types/) are TypeScript, so the project dogfoods the typed path, and those smokes are a typed worked example of the matcher types. The canonical examples under `examples/harness/` stay **`.mjs` on purpose**: they are the lowest-common-denominator demos, which must run with nothing but Node (no `tsx`, no loader, no build) so a copy-paste into any repo just works. Your own scripts are under no such constraint.
 
-- **Zero-dep CLI tier**: `.mjs` (or `.ts` if you have `tsx` / Node >= 22.6), via `vigiles test`.
-- **Runner tier**: `.ts`, full types via `vigiles/vitest` / `vigiles/jest`.
+- **Zero-dep CLI tier**: `.mjs` (or `.ts` if you have `tsx` / Node >= 22.6), via `testbud test`.
+- **Runner tier**: `.ts`, full types via `testbud/vitest` / `testbud/jest`.
 
-## How vigiles compares
+## How testbud compares
 
 The eval ecosystem, [promptfoo](https://github.com/promptfoo/promptfoo),
-DeepEval, Braintrust, Inspect, evaluates a **model/agent on a dataset**. vigiles
+DeepEval, Braintrust, Inspect, evaluates a **model/agent on a dataset**. testbud
 tests **the harness** (your hooks / settings / instruction file / skills, loaded
 exactly as they ship), and is built to be deterministic and cheap where those
 tools are real-model-only.
 
 The difference is **cost by construction**: every one of their runs is a real
-model call by design. Vigiles answers most harness questions, does this hook
+model call by design. Testbud answers most harness questions, does this hook
 block? is it wired in? does the skill resolve?, with no model and no key at all,
 paying for a real model only at the eval tier.
 
@@ -948,8 +948,8 @@ sandbox) is per-harness. Pick yours:
 - [API by entry](api/README.md), one page per package entry: what each name is for, typical calls, every export.
 - [Testing API overview](api/README.md#picking-a-runner), picking a runner, the `Trace` model, imports. [migration tables](api/migrating.md).
 - Checking one surface, cheapest first: [hooks](checking/hooks.md) · [skills](checking/skills.md) · [subagents](checking/subagents.md) · [instruction files](checking/instruction-files.md) · [output styles](checking/output-styles.md) (the three tiers for a style, `replies`, and the per-harness table).
-- [API reference (generated)](https://zernie.github.io/vigiles/api/), the exhaustive symbol-level reference for every entry point, incl. the `vigiles` root and `vigiles/eval`.
-- [Compiled hooks](compiled-hooks.md), author a hook that can't be wrong (a pure typed function vigiles compiles). The gate instrument beside these test tiers.
+- [API reference (generated)](https://zernie.github.io/testbud/api/), the exhaustive symbol-level reference for every entry point, incl. the `testbud` root and `testbud/eval`.
+- [Compiled hooks](compiled-hooks.md), author a hook that can't be wrong (a pure typed function testbud compiles). The gate instrument beside these test tiers.
 - [Verifying your instruction files](verifying-instruction-files.md), the linting layer.
 - [`docs/harnesses.md`](harnesses.md), how you pick a harness (by import) + the capability matrix.
 - [`docs/safety.md`](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded), what the sandbox isolates vs records.

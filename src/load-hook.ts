@@ -5,7 +5,7 @@
  * takes the hook OBJECT, but a
  * `.harness.mjs` test only has the hook's PATH — and the loader that turns one
  * into the other lived privately inside `cli.ts`. So the intended in-process test
- * path was unreachable from the file format `vigiles test` actually runs, and
+ * path was unreachable from the file format `testbud test` actually runs, and
  * authors fell back to spawning the runtime as a subprocess: exactly the plumbing
  * compiled hooks exist to remove. Measured 2026-08-03.
  *
@@ -53,14 +53,14 @@ function isTypeScriptRuntimeError(e: unknown): boolean {
  * reported as itself.
  *
  * ```js
- * import { assertChecks } from "vigiles";
+ * import { assertChecks } from "testbud";
  * import {
  *   experimental_decision,
  *   experimental_loadHook,
  *   runHookProgram,
- * } from "vigiles/hook/testing";
+ * } from "testbud/hook/testing";
  *
- * const guard = await experimental_loadHook(".vigiles/hooks/guard.hook.mjs");
+ * const guard = await experimental_loadHook(".testbud/hooks/guard.hook.mjs");
  * const event = { tool_name: "Bash", tool_input: { command: "git push --force" } };
  * assertChecks(runHookProgram(guard, event), [experimental_decision("deny")]);
  * ```

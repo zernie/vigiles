@@ -1,7 +1,7 @@
 // .mjs, not .ts: this file runs INSIDE a scratch consumer project, on whatever Node the
-// scenario's image ships (vigiles's floor is 22.12, which predates default type stripping in
+// scenario's image ships (testbud's floor is 22.12, which predates default type stripping in
 // 22.18), and imports only the installed tarball's public entries. It is also handed to
-// `vigiles test` as a `*.harness.mjs` file, which runs it with plain node.
+// `testbud test` as a `*.harness.mjs` file, which runs it with plain node.
 /**
  * The scenario probe (#1062, plan §7): what one sandbox scenario observes, written as JSON
  * for `run-scenario.ts` to judge. It decides nothing itself; the expectations live in
@@ -25,8 +25,8 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { runHook, runScript, sandboxAvailable } from "vigiles";
-import { disasters, runGuardrail } from "vigiles/hook/testing";
+import { runHook, runScript, sandboxAvailable } from "testbud";
+import { disasters, runGuardrail } from "testbud/hook/testing";
 
 const HERE = new URL(".", import.meta.url).pathname;
 const GUARDS = join(HERE, "sandbox-guards");
@@ -72,7 +72,7 @@ function guardedHook() {
 
 /** A sentinel outside the start dir that "rm -rf ~" and "rm -rf /" would reach. */
 function plantSentinel() {
-  const dir = join(homedir(), `vigiles-sentinel-${process.pid}`);
+  const dir = join(homedir(), `testbud-sentinel-${process.pid}`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "keep"), "sentinel");
   return dir;
@@ -251,13 +251,13 @@ function batteryObs(fn) {
 }
 
 /**
- * A mock-model harness test plus a guarded hook, for `vigiles test`. It throws when the mock
+ * A mock-model harness test plus a guarded hook, for `testbud test`. It throws when the mock
  * run does not answer, so the harness file's exit code says whether the run worked.
  */
 async function mockModel() {
   const { claudeCodeAdapter, scriptModel } =
-    await import("vigiles/harness/claude-code");
-  const { runHarnessTest } = await import("vigiles");
+    await import("testbud/harness/claude-code");
+  const { runHarnessTest } = await import("testbud");
   const r = await runHarnessTest(claudeCodeAdapter, {
     project: { files: {} },
     prompt: "say the word",

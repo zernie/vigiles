@@ -266,13 +266,13 @@ export function encodeStub(stub: ToolStub): string {
 
 // --- reading data back: narrowing, never a cast ----------------------------------
 //
-// Two readers: the stub process (the rules file and the log — vigiles' own
+// Two readers: the stub process (the rules file and the log — testbud' own
 // output, so a bad shape is an internal error) and the spec boundary (after its
 // zod parse, to get the typed value without a cast). Neither pays for zod.
 
 function internal(what: string): never {
   throw new Error(
-    `vigiles stub: ${what} — an internal error, please report it.`,
+    `testbud stub: ${what} — an internal error, please report it.`,
   );
 }
 
@@ -355,7 +355,7 @@ export function toToolStub(v: unknown): ToolStub {
 }
 
 /**
- * Read back what {@link encodeStub} wrote. The input is vigiles' own output,
+ * Read back what {@link encodeStub} wrote. The input is testbud' own output,
  * written after the spec was parsed, so a bad shape is an internal error.
  */
 export function decodeStub(json: string): ToolStub {
@@ -404,7 +404,7 @@ export function parseStubLog(jsonl: string): readonly StubCall[] {
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       throw new Error(
-        `vigiles: stub log line ${String(i + 1)} is unreadable (${why}) — an internal error, please report it.`,
+        `testbud: stub log line ${String(i + 1)} is unreadable (${why}) — an internal error, please report it.`,
         { cause: e },
       );
     }
@@ -501,14 +501,14 @@ export const UNANSWERED_EXIT_CODE = 97;
  * from the log, through {@link unansweredMessage}.
  */
 export function unsupportedLine(name: string): string {
-  return `${name}: unsupported invocation (vigiles stub)\n`;
+  return `${name}: unsupported invocation (testbud stub)\n`;
 }
 
 /**
  * The misses a stub could not log, found from the agent's side: every
  * occurrence of a stubbed tool's neutral miss line ({@link unsupportedLine}) in
  * `texts` (the agent's tool results) beyond the unanswered calls the log already
- * holds for that tool. The line is vigiles' own marker, not a guess about what
+ * holds for that tool. The line is testbud' own marker, not a guess about what
  * the agent ran, so this is a count of a thing we printed. A miss the log has
  * is counted once — by the log. Pure.
  */
@@ -587,7 +587,7 @@ export function runStub(
   if (json === null)
     return {
       stdout: "",
-      stderr: `vigiles stub: no rules file for ${name} under ${root} — an internal error, please report it.\n`,
+      stderr: `testbud stub: no rules file for ${name} under ${root} — an internal error, please report it.\n`,
       exitCode: UNANSWERED_EXIT_CODE,
     };
   const stub = decodeStub(json);

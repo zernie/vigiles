@@ -23,9 +23,9 @@
         "../test/fixtures/site-sample/sample-repo.files.json"
       ],
       "@engine/*": ["../dist/*.d.ts"],
-      "vigiles": ["../dist/entries/index.d.ts"],
-      "vigiles/eval": ["../dist/entries/eval.d.ts"],
-      "vigiles/harness/claude-code": [
+      "testbud": ["../dist/entries/index.d.ts"],
+      "testbud/eval": ["../dist/entries/eval.d.ts"],
+      "testbud/harness/claude-code": [
         "../dist/entries/harness/claude-code.d.ts"
       ]
     }

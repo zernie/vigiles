@@ -1,11 +1,11 @@
 /**
  * Tests for the COMPOSITION-ROOT loader (src/plugin-loader.ts) — the half the
- * `vigiles/harness/claude-code` wrapper does not expose.
+ * `testbud/harness/claude-code` wrapper does not expose.
  *
  * The wrapper's own suite (`src/adapters/claude-code/plugin-loader.test.ts`)
  * covers `loadPlugin(dir)` ergonomics and the Claude Code default layout. This
  * file covers the third parameter that only the generic loader takes: the
- * `ExcludeSet`, which is how `.vigilesrc.json#exclude` reaches surface discovery.
+ * `ExcludeSet`, which is how `.testbudrc.json#exclude` reaches surface discovery.
  * Model-free.
  */
 import { test } from "vitest";
@@ -26,7 +26,7 @@ import { ADAPTERS } from "./adapter-registry.js";
 import { sharedSuite } from "./testing/harnesses.test-support.js";
 
 /**
- * `.vigilesrc.json#exclude` reaches SURFACE DISCOVERY (#192), not just the
+ * `.testbudrc.json#exclude` reaches SURFACE DISCOVERY (#192), not just the
  * instruction file.
  *
  * Measured 2026-09-21 before the fix, through the real CLI: a repo carrying
@@ -91,7 +91,7 @@ test("loadPlugin: an ExcludeSet drops an excluded surface, and keeps every other
 
 /**
  * The instruction half of the same parameter: `exclude` naming the instruction
- * file drops it, which is the behaviour `VigilesConfig#exclude` has documented
+ * file drops it, which is the behaviour `TestbudConfig#exclude` has documented
  * all along ("`audit` does not read an excluded instruction file") and which
  * `loadPlugin` never implemented on its own.
  */

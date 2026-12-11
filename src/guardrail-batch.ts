@@ -135,7 +135,7 @@ function direct(
   /* v8 ignore start */
   if (consent === undefined)
     throw new Error(
-      "vigiles: internal error: an unconfined battery without the caller's unconfinedBattery; nothing ran. Please report this.",
+      "testbud: internal error: an unconfined battery without the caller's unconfinedBattery; nothing ran. Please report this.",
     );
   /* v8 ignore stop */
   const sandbox = { kind: "unsandboxed", consent } as const;

@@ -18,7 +18,7 @@ import { layers } from "./index.mjs";
 
 /**
  * A repo with three layers in a temp directory, so ESLint's cwd is the fixture
- * while `process.cwd()` stays the vigiles checkout: the situation #303 is about.
+ * while `process.cwd()` stays the testbud checkout: the situation #303 is about.
  */
 const fixture = (files: Record<string, string>) => {
   // Real path: on macOS tmpdir() is under the /var → /private/var symlink, and the
@@ -187,7 +187,7 @@ describe("layers() — the rule layer", () => {
 describe("how paperlint reaches this file", () => {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
-  it("ships in vigiles' npm package, beside a README that says it is private", () => {
+  it("ships in testbud' npm package, beside a README that says it is private", () => {
     const out = execFileSync(
       "npm",
       ["pack", "--dry-run", "--json", "--ignore-scripts"],
@@ -202,7 +202,7 @@ describe("how paperlint reaches this file", () => {
     );
   });
 
-  it("is not part of vigiles' API: no entry in exports points at it", () => {
+  it("is not part of testbud' API: no entry in exports points at it", () => {
     const pkg: { exports: Record<string, unknown> } = JSON.parse(
       readFileSync(join(repo, "package.json"), "utf8"),
     );

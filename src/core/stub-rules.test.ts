@@ -94,8 +94,8 @@ test("without rest the length is exact: the footer's read is answered, the same 
 
 test("a RegExp token is tested against ONE token, never the joined line", () => {
   const rule = { argv: ["search", /^repos$/, ARGV_REST] } as const;
-  assert.equal(matchArgv(rule, ["search", "repos", "vigiles"]), true);
-  // the joined line "search repos vigiles" would match /repos/ anywhere
+  assert.equal(matchArgv(rule, ["search", "repos", "testbud"]), true);
+  // the joined line "search repos testbud" would match /repos/ anywhere
   assert.equal(matchArgv(rule, ["search", "issues", "repos"]), false);
 });
 
@@ -132,7 +132,7 @@ test("first matching rule wins; an argv no rule matches is UNANSWERED, not answe
   });
   for (const probe of [
     ["auth", "status"],
-    ["search", "repos", "vigiles", "--limit", "10"],
+    ["search", "repos", "testbud", "--limit", "10"],
     ["--version"],
     ["issue", "list", "-R", "o/r", "--search", "Yarn PnP", "--state", "all"],
   ])

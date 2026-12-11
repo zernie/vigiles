@@ -1,5 +1,5 @@
 /**
- * The compiled-hook RUNTIME — `vigiles hook-runtime run-program <file>`, the
+ * The compiled-hook RUNTIME — `testbud hook-runtime run-program <file>`, the
  * process the harness spawns on every matching tool call.
  *
  * WHY IT IS ITS OWN MODULE, and why that is the whole point (#216): this code
@@ -87,7 +87,7 @@ import { readHookState, writeHookState } from "./hook-state-store.js";
 import { appendObservation } from "./observe.js";
 import {
   HOOK_OBSERVATIONS_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "./local-files.js";
 import { experimental_loadHook as loadHook } from "./load-hook.js";
@@ -126,12 +126,12 @@ function injectableEventsFor(root: string): readonly string[] {
 
 /**
  * Load a compiled-hook program's default export — the SHARED loader, also the
- * public `vigiles/hook/testing` `experimental_loadHook` a `.harness.mjs` test uses, so a hook that
+ * public `testbud/hook/testing` `experimental_loadHook` a `.harness.mjs` test uses, so a hook that
  * loads in a test loads identically here (one loader, no drift).
  */
 export const loadHookProgram = loadHook;
 
-/** Load a registered provider (`.vigiles/providers/<name>.provider.<ext>`) → its definition. */
+/** Load a registered provider (`.testbud/providers/<name>.provider.<ext>`) → its definition. */
 export async function loadProvider(
   file: string,
   root: string = process.cwd(),
@@ -182,7 +182,7 @@ function applyHookWrites(
   const { ok, refused } = outcomeWrites(outcome);
   for (const name of refused) {
     console.error(
-      `vigiles: refused to record ${name} from ${file} — not a valid state key.`,
+      `testbud: refused to record ${name} from ${file} — not a valid state key.`,
     );
   }
   for (const w of ok) {
@@ -190,7 +190,7 @@ function applyHookWrites(
       writeHookState(file, w, { cwd: root });
     } catch (e) {
       console.error(
-        `vigiles: could not record ${w.name} from ${file}: ${String(e)}`,
+        `testbud: could not record ${w.name} from ${file}: ${String(e)}`,
       );
     }
   }
@@ -212,7 +212,7 @@ const PROVIDER_TIMEOUT_MS = 10_000;
  * at most once per call, bounded by {@link PROVIDER_TIMEOUT_MS}; a provider that
  * can't resolve or times out yields its default (never throws). The pure
  * registry + resolver live in core/hook-providers.ts — this only injects the
- * real IO. Loading `.vigiles/providers/` files stays eager (async import), but
+ * real IO. Loading `.testbud/providers/` files stays eager (async import), but
  * only when a `provider()` ref is declared.
  */
 async function gatherHookContext(
@@ -252,7 +252,7 @@ async function gatherHookContext(
 }
 
 /**
- * Load the registered providers (`.vigiles/providers/`) into a name→def registry
+ * Load the registered providers (`.testbud/providers/`) into a name→def registry
  * for `provider()` ref resolution. A bad/unloadable provider file is skipped (the
  * ref then yields its default ""), never crashes a live session.
  */
@@ -275,7 +275,7 @@ async function loadProviderRegistry(root: string): Promise<ProviderRegistry> {
   return registry;
 }
 
-/** Append an observe-mode record to `.vigiles/hook-observations.jsonl` (best-effort). */
+/** Append an observe-mode record to `.testbud/hook-observations.jsonl` (best-effort). */
 function recordObservation(
   file: string,
   on: string,
@@ -284,7 +284,7 @@ function recordObservation(
   root: string,
 ): void {
   try {
-    const dir = resolve(root, VIGILES_DIR);
+    const dir = resolve(root, TESTBUD_DIR);
     mkdirSync(dir, { recursive: true });
     ensureLocalFilesIgnored(dir);
     const line =
@@ -305,7 +305,7 @@ function recordObservation(
  * Emit a gate Decision in the harness protocol — the author never writes it —
  * and return what the run came to. `observe` mode turns a would-be block/ask
  * into a recorded no-op: the shadow/rollout path. Harness-neutral — exit 2 /
- * exit 0 are identical on Claude Code and Codex; the record is vigiles-local.
+ * exit 0 are identical on Claude Code and Codex; the record is testbud-local.
  *
  * The `block` case is the ONLY caller of {@link decidedBlock} in the runtime:
  * a hook's own `deny` is the one thing that may exit 2.
@@ -369,7 +369,7 @@ function emitGate(
       );
       recordObservation(file, on, action.would, action.reason, root);
       console.error(
-        `⚠ [vigiles observe] ${on}: would ${action.would} — ${action.reason}`,
+        `⚠ [testbud observe] ${on}: would ${action.would} — ${action.reason}`,
       );
       return PASSED; // observe never blocks
     case "allow":
@@ -379,10 +379,10 @@ function emitGate(
 
 /**
  * Every `package.json` between the hook file and the filesystem root, plus the
- * project's `.vigilesrc.json` — the files Node and the runtime must PARSE for a
+ * project's `.testbudrc.json` — the files Node and the runtime must PARSE for a
  * compiled hook to load at all. Repo-relative-ish paths, for a message.
  *
- * Walking UP is not decoration: `vigiles/hook` is a bare specifier, so Node reads
+ * Walking UP is not decoration: `testbud/hook` is a bare specifier, so Node reads
  * the nearest `package.json` (and every one above it) while resolving it. The
  * observed wedge came from a `package.json` the author was not thinking about at
  * the time — it had merge-conflict markers in it, nothing to do with hooks.
@@ -413,7 +413,7 @@ function hookLoadPathFiles(hookFile: string, root: string): readonly string[] {
     if (up === dir) break;
     dir = up;
   }
-  files.push(resolve(root, ".vigilesrc.json"));
+  files.push(resolve(root, ".testbudrc.json"));
   return files;
 }
 
@@ -445,13 +445,13 @@ function conflictedLoadPathFiles(
  */
 function announceRepairEscape(file: string, why: string): void {
   console.error(
-    `vigiles: hook ${file} ${why}.\n` +
-      `vigiles: PASSING this one call because it is a repair or recovery action ` +
+    `testbud: hook ${file} ${why}.\n` +
+      `testbud: PASSING this one call because it is a repair or recovery action ` +
       `(a write to ${file}, to ${hookStampPath(file)}, or to one of ` +
       `${HARNESS_CONFIG_FILES.join(", ")}) ` +
       `— a gate's wiring refuses a failed hook's call, and without this it would ` +
       `refuse the only actions that can fix it.\n` +
-      `vigiles: every OTHER call to this hook fails until it is repaired.`,
+      `testbud: every OTHER call to this hook fails until it is repaired.`,
   );
 }
 
@@ -488,7 +488,7 @@ function verifyStamp(file: string, event: HookEvent): HookRunOutcome | "run" {
     return PASSED;
   }
   return failed(
-    `it does not match its compiled stamp (edited after \`vigiles compile\`), ` +
+    `it does not match its compiled stamp (edited after \`testbud compile\`), ` +
       `so its body did not run`,
     `${stampFix(relative(root, resolve(root, file)).replace(/\\/g, "/"), file)}, ` +
       `or edit ${file} back to what was ` +
@@ -522,7 +522,7 @@ function warnIfPathUndecidable(
 }
 
 /**
- * `vigiles hook-runtime run-program <file>` — the runtime the compiled hooks block
+ * `testbud hook-runtime run-program <file>` — the runtime the compiled hooks block
  * points at. Runs the hook ({@link runHookProgram}) and exits with
  * {@link hookExitCode} of what it came to — the ONE place the exit code is set:
  * 2 only when the hook's own `decide` denied, 1 for any failure (printed as one
@@ -539,12 +539,12 @@ export async function runHookProgramCommand(
 
 /** A throw anywhere in the run: a failure, never a block. */
 function crashed(err: unknown): HookRunOutcome {
-  if (process.env.VIGILES_DEBUG && err instanceof Error && err.stack)
+  if (process.env.TESTBUD_DEBUG && err instanceof Error && err.stack)
     console.error(err.stack);
   return failed(
     `the runtime threw: ${err instanceof Error ? err.message : String(err)}`,
     `if the hook's own code throws, fix it; otherwise rerun with ` +
-      `VIGILES_DEBUG=1 for the stack and report it as a vigiles defect`,
+      `TESTBUD_DEBUG=1 for the stack and report it as a testbud defect`,
   );
 }
 
@@ -570,7 +570,7 @@ function readEvent(): RawHookEvent | HookRunOutcome {
   const notJson = failed(
     "the event on stdin is not a JSON object",
     "this command is run by the harness, which sends the event on stdin; " +
-      "to try a hook by hand, use `runHook` (`vigiles test`), which sends one",
+      "to try a hook by hand, use `runHook` (`testbud test`), which sends one",
   );
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -609,8 +609,8 @@ async function runHookProgram(
   if (!file) {
     return failed(
       "no hook file was given",
-      "wire it as `vigiles hook-runtime run-program <hook-file>` " +
-        "(the line `vigiles compile` writes)",
+      "wire it as `testbud hook-runtime run-program <hook-file>` " +
+        "(the line `testbud compile` writes)",
     );
   }
   const payload = readEvent();
@@ -653,7 +653,7 @@ async function runHookProgram(
     // The RECOVERY escape stays, for the case where the hook is fine and
     // something else on its load path is not (observed 2026-08-10:
     // `package.json` left holding merge-conflict markers → Node can't resolve
-    // `vigiles/hook` → no compiled hook loads → a refusing gate blocks the
+    // `testbud/hook` → no compiled hook loads → a refusing gate blocks the
     // repair). It passes only WRITES — see `isLoadPathRepairEvent` for why no
     // command is one.
     const conflicted = conflictedLoadPathFiles(file, root);
@@ -666,7 +666,7 @@ async function runHookProgram(
     const cause =
       conflicted.length > 0
         ? `${conflicted.join(", ")} contains merge-conflict markers, so Node ` +
-          `cannot resolve \`vigiles/hook\` from it (the hook itself may be fine)`
+          `cannot resolve \`testbud/hook\` from it (the hook itself may be fine)`
         : thrown;
     if (
       isLoadPathRepairEvent(event, file, {
@@ -686,7 +686,7 @@ async function runHookProgram(
         `ancestor package.json Node reads, under ${root}) is broken with a FILE ` +
         `WRITE (Write/Edit/MultiEdit; a Read repairs nothing), which passes even ` +
         `while this fails; no command does, ` +
-        `because \`git merge --abort\` and installs run code and \`vigiles ` +
+        `because \`git merge --abort\` and installs run code and \`testbud ` +
         `compile\` loads the hook through the resolver that just failed`,
     );
   }

@@ -16,7 +16,7 @@
  * would only paper the overlap over. That question belongs to
  * a `measureSelectionMatrix` eval + `assertNoCollision` over the whole `.claude/skills/`.
  *
- *   npx vigiles eval examples/harness/dogfood/code-quality.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/code-quality.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; runs where a key is. The thresholds are the
@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 const skillsDir = fileURLToPath(
   new URL("../../../.claude/skills/", import.meta.url),
 );
-const skill = "vigiles-loose-skills:code-quality";
+const skill = "testbud-loose-skills:code-quality";
 
 export default defineEval({
   measureTriggerRate: {

@@ -1,5 +1,5 @@
 /**
- * Optimize test suite (vitest): the deterministic spine of `vigiles optimize` (A2).
+ * Optimize test suite (vitest): the deterministic spine of `testbud optimize` (A2).
  * Pure over a hand-built `ScanReport` (no fs, no model). Each case proves a scan
  * finding becomes a typed, actionable recommendation with the right action verb —
  * and that a clean repo hands off to the measured layer rather than inventing work
@@ -87,7 +87,7 @@ test("a structurally clean repo → top score, no fixes, hand off to measurement
   const out = formatOptimize(plan);
   assert.match(out, /No deterministic fixes/);
   // The clean case must point at the MEASURED layer, not invent work.
-  assert.match(out, /vigiles measure/);
+  assert.match(out, /testbud measure/);
   assert.match(out, /subscription/);
 });
 

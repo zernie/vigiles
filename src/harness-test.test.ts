@@ -1605,7 +1605,7 @@ test("parseHooks: defensive field coercion + the block decision branches", () =>
 });
 
 // The claude CLI flag, spelled out: the test pins the contract with the CLI,
-// not vigiles' own constant.
+// not testbud' own constant.
 // eslint-disable-next-line local/no-rule-ids -- a Claude Code CLI flag that contains the words of a rule id, not the rule
 const HOOK_EVENTS_FLAG_LITERAL = "--include-hook-events";
 
@@ -1815,7 +1815,7 @@ test("firedHooks throws when the run could not show hooks, naming the harness an
 const onBinary =
   (title: string, run: (adapter: TestableAdapter) => Promise<void>) =>
   (adapter: TestableAdapter): void => {
-    // Guards: vigiles#984 — where CI requires the binary, a missing or broken
+    // Guards: testbud#984 — where CI requires the binary, a missing or broken
     // one fails these tests by name instead of skipping them.
     testWithBinary(adapter.runtime.agentBinary)(title, () => run(adapter));
   };

@@ -1,6 +1,6 @@
 /**
  * Tests for the ESLint check that refuses a new hand-rolled success/failure
- * union in vigiles' own source (`local/no-hand-rolled-result`): both success
+ * union in testbud' own source (`local/no-hand-rolled-result`): both success
  * shapes fire (an `ok: true`/`ok: false` pair, a `kind: "ok"` beside anything),
  * inline or through a same-file name, and the shapes that are not a Result stay
  * silent — a domain union, a lone `ok: boolean` object, an `ok` with only one

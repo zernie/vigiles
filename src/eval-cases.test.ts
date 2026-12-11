@@ -11,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { withVigilesRunner } from "./core/eval-load-phase.js";
+import { withTestbudRunner } from "./core/eval-load-phase.js";
 import type { EvalHost } from "./core/eval-host.js";
 import { unscoredInReport } from "./core/eval-report-failures.js";
 import type { RegressionCaseEntry } from "./core/regression-case-entries.js";
@@ -109,13 +109,13 @@ const spec = (cases: readonly RegressionCaseEntry[]): EvalSpec => ({
   spacingSec: 0,
 });
 
-/** `runEvalWith` as `vigiles eval` calls it: inside the runner, where a case may run its commands. */
+/** `runEvalWith` as `testbud eval` calls it: inside the runner, where a case may run its commands. */
 const runCases = (
   cases: readonly RegressionCaseEntry[],
   runner: AgentRunner,
   host: EvalHost = evalHost,
 ): Promise<EvalReport> =>
-  withVigilesRunner("eval-cli", () => runEvalWith(spec(cases), runner, host));
+  withTestbudRunner("eval-cli", () => runEvalWith(spec(cases), runner, host));
 
 /** A runner that edits the trial's tree as an agent would, and counts its calls. */
 function agent(edit: (cwd: string) => void = () => undefined) {
@@ -295,7 +295,7 @@ describe("runEvalWith on regression cases: the lock", () => {
     dir: string,
   ): EvalSpec => ({ ...spec([entry]), name: "cases", lock: { mode, dir } });
   const runLocked = (s: EvalSpec, run: AgentRunner, host: EvalHost) =>
-    withVigilesRunner("eval-cli", () => runEvalWith(s, run, host));
+    withTestbudRunner("eval-cli", () => runEvalWith(s, run, host));
 
   it("under check, an engine without a fingerprint refuses before any trial", async () => {
     const dir = tmp("locks");

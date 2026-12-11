@@ -1,5 +1,5 @@
 /**
- * Dogfood — conformance over vigiles's OWN shipped skills (`.claude-plugin/`).
+ * Dogfood — conformance over testbud's OWN shipped skills (`.claude-plugin/`).
  *
  * The second pillar says "test the harness as the assembled machine it ships as."
  * This points that at us: `loadPlugin` parses our real plugin manifest and
@@ -34,7 +34,7 @@ function parseFrontmatter(md: string): {
   name?: string;
   description?: string;
 } {
-  // Tolerate a leading compiled-by comment (`<!-- vigiles:sha256 … -->`) before
+  // Tolerate a leading compiled-by comment (`<!-- testbud:sha256 … -->`) before
   // the `---` block — compiled skills carry it; hand-written ones start at `---`.
   const m = /(?:^|\n)---\r?\n([\s\S]*?)\r?\n---/.exec(md);
   if (!m) return {};
@@ -46,7 +46,7 @@ function parseFrontmatter(md: string): {
 const skillEntries = (files: Record<string, string>): [string, string][] =>
   Object.entries(files).filter(([f]) => /skills\/.*\/SKILL\.md$/.test(f));
 
-test("vigiles plugin: loadPlugin materializes every shipped skill", () => {
+test("testbud plugin: loadPlugin materializes every shipped skill", () => {
   const loaded = loadPlugin(diskView(ROOT));
   const skills = skillEntries(loaded.files);
 
@@ -99,7 +99,7 @@ test("vigiles plugin: loadPlugin materializes every shipped skill", () => {
   );
 });
 
-test("vigiles plugin: every hook command's ${CLAUDE_PLUGIN_ROOT} script exists", () => {
+test("testbud plugin: every hook command's ${CLAUDE_PLUGIN_ROOT} script exists", () => {
   // The bug this guards: a hook command resolves a script at
   // ${CLAUDE_PLUGIN_ROOT}/hooks/x.sh, but the script lives elsewhere (e.g. under
   // .claude-plugin/) — so the hook silently never runs once installed. Component
@@ -139,10 +139,10 @@ test("SHIPPED_SKILLS matches the skills/ dir (Codex install scope stays honest)"
   );
 });
 
-test("vigiles marketplace.json declares owner (Claude Code v2.1.x requires it)", () => {
+test("testbud marketplace.json declares owner (Claude Code v2.1.x requires it)", () => {
   // Regression for #108: CC >= v2.1.x's marketplace schema requires a top-level
   // `owner` object ({ name, url? }). Without it `claude plugin marketplace add
-  // zernie/vigiles` throws "owner: expected object, received undefined" and the
+  // zernie/testbud` throws "owner: expected object, received undefined" and the
   // whole plugin install (skills + hooks) fails for anyone on a recent CC — so
   // `init`'s plugin step silently never completes. Our own inspectMarketplace is
   // lax about it, so this is the guard that keeps the shipped manifest installable.
@@ -157,7 +157,7 @@ test("vigiles marketplace.json declares owner (Claude Code v2.1.x requires it)",
   );
 });
 
-test("vigiles plugin: every skill has a name and a non-empty description", () => {
+test("testbud plugin: every skill has a name and a non-empty description", () => {
   // The description is what the model triggers on — an empty one is a skill that
   // can never fire. This is the cheap floor under the (paid) trigger-rate eval.
   const loaded = loadPlugin(diskView(ROOT));

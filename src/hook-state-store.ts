@@ -7,7 +7,7 @@
  * other half: where a fact is written, under what name, and how a reader finds
  * it again. It sits at the composition root rather than in `src/core/` because
  * it touches the filesystem, and rather than in an adapter because nothing here
- * is harness-specific — `.vigiles/state/` is vigiles's own directory on Claude
+ * is harness-specific — `.testbud/state/` is testbud's own directory on Claude
  * Code, on Codex, and on whatever comes next.
  *
  * ## Why it is a module and not three private functions in `cli.ts`
@@ -35,16 +35,16 @@
  * lifted out of `cli.ts` for the same reason: the CLI and a test must agree, so
  * they call one function.
  *
- * ## Why the handle is on `vigiles` and NOT on `vigiles/hook`
+ * ## Why the handle is on `testbud` and NOT on `testbud/hook`
  *
- * `vigiles/hook` is the closed authoring vocabulary, and `checkHookImports`
+ * `testbud/hook` is the closed authoring vocabulary, and `checkHookImports`
  * makes it the ONLY import a compiled hook may have. Its guarantee — stated at
  * the top of `core/hook-state.ts` — is that a hook "cannot touch the filesystem:
  * `record()` returns a VALUE… this API hands out no writer". Exporting a store
  * writer there would hand out exactly that writer, to exactly the code the
  * guarantee is about. So the seeding handle lives on a TEST entry
- * (`vigiles/hook/testing`), like `experimental_loadHook` and the `assertHook*` helpers on
- * `vigiles/hook/testing`, where a test can reach it and a hook cannot.
+ * (`testbud/hook/testing`), like `experimental_loadHook` and the `assertHook*` helpers on
+ * `testbud/hook/testing`, where a test can reach it and a hook cannot.
  */
 import {
   mkdirSync,
@@ -71,7 +71,7 @@ import {
 import { normalizeHookRef } from "./hook-install.js";
 import {
   HOOK_STATE_DIR,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "./local-files.js";
 
@@ -85,8 +85,8 @@ import {
  * rather than slugging it, which keeps it injective and lets a human debugging a
  * hook find the fact by walking the path they already know:
  *
- *   .vigiles/hooks/calendar-sync-record.hook.ts
- *     → .vigiles/state/.vigiles/hooks/calendar.synced.json
+ *   .testbud/hooks/calendar-sync-record.hook.ts
+ *     → .testbud/state/.testbud/hooks/calendar.synced.json
  *
  * A hook outside the project (an absolute path elsewhere) falls back to a hash of
  * its directory: still stable and still isolated, just not readable — which is the
@@ -98,7 +98,7 @@ export function hookStateDir(file: string, cwd = process.cwd()): string {
   const inside = rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
   return resolve(
     cwd,
-    VIGILES_DIR,
+    TESTBUD_DIR,
     HOOK_STATE_DIR,
     inside ? rel : `external-${sha256short(dir)}`,
   );
@@ -163,7 +163,7 @@ export function writeHookState(
     by: normalizeHookRef(file, cwd),
   };
   mkdirSync(dir, { recursive: true });
-  ensureLocalFilesIgnored(resolve(cwd, VIGILES_DIR));
+  ensureLocalFilesIgnored(resolve(cwd, TESTBUD_DIR));
   const tmp = `${target}.${String(process.pid)}.tmp`;
   writeFileSync(tmp, JSON.stringify(entry, null, 2) + "\n");
   renameSync(tmp, target);
@@ -281,7 +281,7 @@ export interface HookStateHandle {
    * OLD fact, and "old" is not something a test can produce by waiting.
    *
    * ```js
-   * const st = experimental_hookState(".vigiles/hooks/nag.hook.mjs", { cwd });
+   * const st = experimental_hookState(".testbud/hooks/nag.hook.mjs", { cwd });
    * st.seed("retro.nagged", { ago: "4d" });   // → the hook speaks
    * st.seed("retro.nagged", { ago: "10m" });  // → the hook stays quiet
    * ```
@@ -320,13 +320,13 @@ export interface HookStateHandle {
  * with a different root points at a different (empty) store.
  *
  * ```js
- * import { runHook } from "vigiles";
- * import { experimental_hookState } from "vigiles/hook/testing";
+ * import { runHook } from "testbud";
+ * import { experimental_hookState } from "testbud/hook/testing";
  *
  * const st = experimental_hookState(hookFile, { cwd });
  * st.clear();
  * st.seed("retro.nagged", { ago: "4d" });
- * const r = runHook(`npx vigiles hook-runtime run-program ${hookFile}`, event, { cwd });
+ * const r = runHook(`npx testbud hook-runtime run-program ${hookFile}`, event, { cwd });
  * ```
  *
  * @beta

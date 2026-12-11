@@ -19,7 +19,7 @@
 
 **A hook is the harness's deterministic gate: the one place that can _stop_ the agent before it does something irreversible.** But a hook today is opaque shell (`bash guard.sh`), and the parts you hand-write are exactly the parts that fail silently. The [README](../README.md) has the pitch; this is the full guide.
 
-vigiles lets you author a hook as a **pure typed function** `(event) => Decision` against a **closed vocabulary** (`vigiles/hook`), then compiles it to the harness protocol. The point isn't ergonomics — it's that **whole classes of hook bugs become unrepresentable**: you can't write the bug because the API has no way to express it.
+testbud lets you author a hook as a **pure typed function** `(event) => Decision` against a **closed vocabulary** (`testbud/hook`), then compiles it to the harness protocol. The point isn't ergonomics — it's that **whole classes of hook bugs become unrepresentable**: you can't write the bug because the API has no way to express it.
 
 ## Contents
 
@@ -33,7 +33,7 @@ vigiles lets you author a hook as a **pure typed function** `(event) => Decision
 - [Deciding on external state (context providers)](#deciding-on-external-state-context-providers)
 - [Compile and wire](#compile-and-wire)
   - [What counts as a hook: the `.hook.` name](#what-counts-as-a-hook-the-hook-name)
-  - [Upgrading from a vigiles that compiled every file](#upgrading-from-a-vigiles-that-compiled-every-file)
+  - [Upgrading from a testbud that compiled every file](#upgrading-from-a-testbud-that-compiled-every-file)
   - [Why the emitted block has a `matcher` and no `if:`](#why-the-emitted-block-has-a-matcher-and-no-if)
 - [Where things live](#where-things-live)
 - [Testing a compiled hook](#testing-a-compiled-hook)
@@ -49,14 +49,14 @@ vigiles lets you author a hook as a **pure typed function** `(event) => Decision
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **False confidence** — the #1 pain: `exit 1` instead of `exit 2`, the wrong JSON field (`decision` vs `permissionDecision`), a wrong `jq` path → a guard that _looks_ like it blocks and silently allows ([RFC #45427](https://github.com/anthropics/claude-code/issues/45427), [#24327](https://github.com/anthropics/claude-code/issues/24327)).                                                                                                                                                                                                                                                                                                                     | You never write the protocol. You return `deny(reason)`; the compiler emits the correct exit code / JSON field for the event. The bug has no place to live.                                                                                                                                                                                                                                                                                                                                                                                                          |
 | **Matcher bypass** — neither `Bash(git push:*)` nor `Bash(git push *--force*)` matches an ABSOLUTE program head, so `/usr/bin/git push --force` never spawns the hook (measured on 2.1.263, `tools/measure-if-matcher-forms.mjs`; it holds for the prefix spelling Anthropic ships in its own `security-guidance` plugin). A hand-written `grep` misses its own set. ⚠️ This row used to cite [#30519](https://github.com/anthropics/claude-code/issues/30519) and claim the native matcher misses `cd repo && git push -f`; the same run caught that compound command in both spellings, so the claim is withdrawn pending a focused re-measure rather than repeated. | `command.runs("git push", { force: true })` is **AST-backed** — it sees the real `git push` leaf however it's wrapped (compound, subshell, pipeline). A `grep` false-_positive_ is gone too.                                                                                                                                                                                                                                                                                                                                                                         |
-| **Capability creep / supply chain** — a hook is arbitrary code; a copied or edited one can read secrets or phone home ([CVE-2025-59536](https://www.cve.org/CVERecord?id=CVE-2025-59536)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | **Capability = API surface.** An `import` of anything but `vigiles/hook` (or `eval`/`Function`) **does not compile**. The compiled artifact is **stamped** (SHA-256) — a later hand-edit breaks the stamp and the runtime **refuses** it.                                                                                                                                                                                                                                                                                                                            |
-| **Category mistakes** — "block on a `SessionStart`/`PostToolUse` hook", whose decision is a documented no-op ([#4362](https://github.com/anthropics/claude-code/issues/4362)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Two layers, because the first is not enough alone. Each role has its own return type, so returning a `deny` from an inject is a **`tsc` type error**. But a role can be legal while the EVENT cannot support it — a prompt gate on `PreToolUse` reads a prompt the event does not carry, and typechecks fine. Measured across six such pairs: `tsc` caught one, and `vigiles compile` does not run `tsc` at all. The pair is now checked **at compile time** against the harness's capability table — see [Role and event have to fit](#role-and-event-have-to-fit). |
+| **Capability creep / supply chain** — a hook is arbitrary code; a copied or edited one can read secrets or phone home ([CVE-2025-59536](https://www.cve.org/CVERecord?id=CVE-2025-59536)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | **Capability = API surface.** An `import` of anything but `testbud/hook` (or `eval`/`Function`) **does not compile**. The compiled artifact is **stamped** (SHA-256) — a later hand-edit breaks the stamp and the runtime **refuses** it.                                                                                                                                                                                                                                                                                                                            |
+| **Category mistakes** — "block on a `SessionStart`/`PostToolUse` hook", whose decision is a documented no-op ([#4362](https://github.com/anthropics/claude-code/issues/4362)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Two layers, because the first is not enough alone. Each role has its own return type, so returning a `deny` from an inject is a **`tsc` type error**. But a role can be legal while the EVENT cannot support it — a prompt gate on `PreToolUse` reads a prompt the event does not carry, and typechecks fine. Measured across six such pairs: `tsc` caught one, and `testbud compile` does not run `tsc` at all. The pair is now checked **at compile time** against the harness's capability table — see [Role and event have to fit](#role-and-event-have-to-fit). |
 
 The unifying idea: a hook is a tiny program, and a closed, typed vocabulary shrinks its state space until the bad states are simply not expressible.
 
 ## The roles
 
-**A hook's output depends on when it fires.** vigiles gives each role its own builder and its own return type, so the wrong output for an event won't type-check:
+**A hook's output depends on when it fires.** testbud gives each role its own builder and its own return type, so the wrong output for an event won't type-check:
 
 - **`experimental_defineHook` / `experimental_defineFileGate`** — a **tool gate** (`PreToolUse`). Returns a `Decision`: `allow()`, `deny(reason)`, or `ask(reason)`. `deny` is the only thing that blocks; the compiler maps it to `exit 2`. `experimental_defineHook` sees the Bash command (`e.command`); `experimental_defineFileGate` sees the file path (`e.path`).
 - **`experimental_definePromptGate`** — a **prompt gate** (`UserPromptSubmit`). Sees the prompt **text** (`e.prompt`) and returns a `Decision`. `deny` blocks/erases the prompt — useful as a security filter that refuses a prompt leaking a secret or carrying an injection.
@@ -68,10 +68,10 @@ Every **gate** (tool / prompt / stop) takes an optional `mode` — see [Observe 
 
 ### Role and event have to fit
 
-A role reads a specific field out of its event, and not every event carries it. `vigiles compile` checks that pair and **refuses** a hook that cannot work:
+A role reads a specific field out of its event, and not every event carries it. `testbud compile` checks that pair and **refuses** a hook that cannot work:
 
 ```
-✗ .vigiles/hooks/secret-filter.hook.mjs — a prompt-gate on `PreToolUse` can never
+✗ .testbud/hooks/secret-filter.hook.mjs — a prompt-gate on `PreToolUse` can never
   decide: the role reads the event's prompt, and PreToolUse carries tool. The
   field it reads is absent, so the hook runs and waves everything through.
 ```
@@ -84,18 +84,18 @@ That case is not hypothetical: before this check it compiled clean, ran on every
 | a **tool matcher** on an event that carries no tool                                                                   | the matcher can match nothing, so the hook never fires |
 | a gate on an event honouring no veto **and** no feedback (`SessionStart`, `SessionEnd`, `Notification`, `PreCompact`) | the deny is discarded silently                         |
 
-One shape is **warned** about rather than refused — a gate on `PostToolUse`. Its `deny` does reach the model, as feedback after the tool already ran, which is a legitimate nudge channel (vigiles ships a hook on it). It simply does not block, so you get a line saying so instead of an error.
+One shape is **warned** about rather than refused — a gate on `PostToolUse`. Its `deny` does reach the model, as feedback after the tool already ran, which is a legitimate nudge channel (testbud ships a hook on it). It simply does not block, so you get a line saying so instead of an error.
 
 A related refusal, same root: a bare `experimental_defineHook` matches `Bash` **by construction**, so passing it a `match` is now an error rather than a silently ignored field. Before, `match: tools("mcp__github__merge_pull_request")` compiled to a matcher of `Bash` — asking on every shell command while the MCP call it was written for went through unguarded.
 
-**Where the check is silent, and why that is deliberate:** Claude Code documents 31 hook events; vigiles records the capabilities of nine — the ones a vendor doc or a measurement actually covers. On the other 22 it says nothing. Guessing would turn our gap into your compile error, which is the wrong trade: a false rejection costs more than a missed one.
+**Where the check is silent, and why that is deliberate:** Claude Code documents 31 hook events; testbud records the capabilities of nine — the ones a vendor doc or a measurement actually covers. On the other 22 it says nothing. Guessing would turn our gap into your compile error, which is the wrong trade: a false rejection costs more than a missed one.
 
 ## The vocabulary
 
 The entire surface a hook may touch (that's the safety guarantee):
 
 ```ts
-import { experimental_defineHook, deny, allow } from "vigiles/hook";
+import { experimental_defineHook, deny, allow } from "testbud/hook";
 
 // Block any force-push to a protected branch — including one hidden in a
 // compound command, which a glob/grep matcher misses.
@@ -115,7 +115,7 @@ export default experimental_defineHook({
   `e.command`.
 - **`e.command`** (a Bash gate, and a react declared for Bash alone) — an AST-backed `ShellCommand`. It parses on the first predicate call, so a hook that never asks pays no parse:
   - `runs(program, { force? })` — a leaf runs `program` (e.g. `"git reset --hard"`), optionally forced (`{ force: true }` is `-f` or `--force`, on any program).
-    A flag in the pattern matches its short form only where **that command's manual** says the two are one flag: `runs("git commit --no-verify")` catches `git commit -n`, but `runs("git push --no-verify")` does not catch `git push -n`, which is git-push's `--dry-run`. The rows today are `git push`/`clean`/`checkout`/`branch` (`-f` = `--force`), `git commit` (`-n` = `--no-verify`), `rm` (`-f`, `-r`) and `pip install` (`-i` = `--index-url`); A program's own options in front of the subcommand are skipped to find it, from a table per program with subcommand rows (`git -C dir`, `git -c k=v` even with a variable as the value, `pip --isolated`). When the subcommand cannot be told — a variable where it would be (`git "$SUB" -n`), or an option of that program the table does not list — a gate that asked about a flag asks rather than allows. A program with no row matches exactly the flag you wrote, so write both forms if you mean both — `runs("docker rm --force") || runs("docker rm -f")`. Until vigiles#501 one table served every program, so `-n` read as `--no-verify` and `-f` as `--force` everywhere — `kubectl delete -f pod.yaml` matched `runs("kubectl delete --force")`.
+    A flag in the pattern matches its short form only where **that command's manual** says the two are one flag: `runs("git commit --no-verify")` catches `git commit -n`, but `runs("git push --no-verify")` does not catch `git push -n`, which is git-push's `--dry-run`. The rows today are `git push`/`clean`/`checkout`/`branch` (`-f` = `--force`), `git commit` (`-n` = `--no-verify`), `rm` (`-f`, `-r`) and `pip install` (`-i` = `--index-url`); A program's own options in front of the subcommand are skipped to find it, from a table per program with subcommand rows (`git -C dir`, `git -c k=v` even with a variable as the value, `pip --isolated`). When the subcommand cannot be told — a variable where it would be (`git "$SUB" -n`), or an option of that program the table does not list — a gate that asked about a flag asks rather than allows. A program with no row matches exactly the flag you wrote, so write both forms if you mean both — `runs("docker rm --force") || runs("docker rm -f")`. Until testbud#501 one table served every program, so `-n` read as `--no-verify` and `-f` as `--force` everywhere — `kubectl delete -f pod.yaml` matched `runs("kubectl delete --force")`.
   - `touches(prefixes)` — a leaf **mentions** a path under one of `prefixes` (e.g. `["~/.ssh", ".env"]`) — secret reads.
   - `writesTo(prefixes)` — a leaf **creates or modifies** a file under one of `prefixes`: redirection targets (`cmd > f`, `>>`, `>|`, `&>`) plus the writing argv position of `sed -i`, `cp` / `mv` / `install` (destination), `tee`, `dd of=`, `truncate`, `shred`.
   - `writeTargets(prefixes)` — the same write targets as the **list of files** rather than a boolean, for a gate that has to tell _which_ file (`writeTargets(PAPER_SOURCES).some(isPaperSource)`); `writesTo` is exactly `writeTargets(prefixes).length > 0`. Spelling is as-written after normalization (quotes removed by the parser, `$HOME` canonicalized, a leaf's own `env -C` / `sudo -D` directory resolved), duplicates collapsed — so filter by basename or suffix. `prefixes` is required and there is no unfiltered form: a consumer holding the raw list has to re-implement prefix matching by hand, which is where every measured gate bypass came from.
@@ -137,7 +137,7 @@ export default experimental_defineHook({
 
   So a gate written as `runs("git push", { force: true }) ? deny(…) : allow()` blocks `bash -c "git push -f"` and asks on `find . -exec git push -f \;` — without a line of extra code. The `ask` reason tells the agent to run the command plainly; in a session with no one to answer, the harness decides what an unanswered `ask` becomes, so the reason is written for the agent to act on. ⚠️ On Codex an `ask` is emitted the same way, but Codex's handling of it is [unconfirmed](#limitations--trade-offs-the-cons).
 
-  > **A closed world, not "every execution".** The guarantee is about the programs listed above: each is either read or asked about. A program outside them can still run anything, and the gate does not look inside it: a script file (`bash deploy.sh`, `source x.sh`), another language's interpreter (`python -c`, `node -e`), a flag in a _quoted_ variable (`git push "$F"` with `F=-f`), a subcommand held in a variable (`git $SUB -f`), a remote or container command (`ssh host '…'`, `docker exec …`), `make`, `npx`, a git alias. Reading every option grammar of every runner is unbounded, so the plain forms are read and the rest are asked about rather than guessed at. Measured against real bash on 79 forms that try to force-push ([`src/hook-nested-shell-oracle.test.ts`](../src/hook-nested-shell-oracle.test.ts)): bash pushed in 64. A force-push guard blocks 22, asks on 37 and allows 5, every one of them a form named above as out of scope (before vigiles#460 it allowed 53 of the 61 forms measured then).
+  > **A closed world, not "every execution".** The guarantee is about the programs listed above: each is either read or asked about. A program outside them can still run anything, and the gate does not look inside it: a script file (`bash deploy.sh`, `source x.sh`), another language's interpreter (`python -c`, `node -e`), a flag in a _quoted_ variable (`git push "$F"` with `F=-f`), a subcommand held in a variable (`git $SUB -f`), a remote or container command (`ssh host '…'`, `docker exec …`), `make`, `npx`, a git alias. Reading every option grammar of every runner is unbounded, so the plain forms are read and the rest are asked about rather than guessed at. Measured against real bash on 79 forms that try to force-push ([`src/hook-nested-shell-oracle.test.ts`](../src/hook-nested-shell-oracle.test.ts)): bash pushed in 64. A force-push guard blocks 22, asks on 37 and allows 5, every one of them a form named above as out of scope (before testbud#460 it allowed 53 of the 61 forms measured then).
 
   > **Why `F=-f; git push $F` asks instead of being read.** The value is right there, two words earlier, and propagating it would turn this one ask into a block. It is not done: a variable's value can come from the environment, an earlier command, `read`, a branch of an `if` or a loop, and following it is a data-flow analysis across statements and subshells, not a parse. Until that exists, the gate says it cannot tell.
 
@@ -149,7 +149,7 @@ export default experimental_defineHook({
   >
   > `under` is the **allowlist / coverage** primitive, and an unprovable answer is `false`: a path in another checkout, or an absolute path with no root in sight, matches no repo-relative prefix. A confinement gate (`under(ok) ? allow() : deny()`) therefore fails closed, and a nudge stays quiet. The reverse shape — `under(secret) ? deny() : allow()` — reads that `false` as **allow**, so do not build a denylist on it. When there is genuinely no root, the runtime says so on stderr rather than deciding silently.
   >
-  > Testing a file hook? Build the event with **`fileToolEvents(path)`** (from `vigiles/harness/claude-code`), which returns _both_ spellings. Hand-written relative events are what let three shipped hooks stay dead while their tests passed.
+  > Testing a file hook? Build the event with **`fileToolEvents(path)`** (from `testbud/harness/claude-code`), which returns _both_ spellings. Hand-written relative events are what let three shipped hooks stay dead while their tests passed.
 
 - **`e.prompt`** (UserPromptSubmit) — the user's prompt text (a plain string).
 - **`e.stopHookActive`** (Stop) — the loop guard; `allow()` when it's `true`.
@@ -181,7 +181,7 @@ import {
   record,
   state,
   dangerously,
-} from "vigiles/hook";
+} from "testbud/hook";
 
 const LAST_PUSH = "ready-pr.last-push";
 
@@ -191,7 +191,7 @@ export default experimental_defineReact({
   needs: [
     state(LAST_PUSH),
     "git.branch",
-    // `gh` is not provably read-only to vigiles' classifier, so `provide()`
+    // `gh` is not provably read-only to testbud' classifier, so `provide()`
     // would not compile; `dangerously()` is the acknowledged escape.
     dangerously("prIsDraft", "gh pr view --json isDraft --jq .isDraft"),
   ],
@@ -270,11 +270,11 @@ Throttling is not a separate feature — it is this one, read as "when did I las
 
 ### Testing a hook that remembers
 
-A throttle only does anything interesting against an **old** fact — and "old" is not something a test can produce by waiting. So the store is seedable, through one handle on `vigiles/hook/testing`:
+A throttle only does anything interesting against an **old** fact — and "old" is not something a test can produce by waiting. So the store is seedable, through one handle on `testbud/hook/testing`:
 
 ```js
-import { runHook } from "vigiles";
-import { experimental_hookState } from "vigiles/hook/testing";
+import { runHook } from "testbud";
+import { experimental_hookState } from "testbud/hook/testing";
 
 const st = experimental_hookState(hookFile, { cwd: projectRoot });
 st.clear(); // start from "never recorded"
@@ -286,7 +286,7 @@ st.seed("retro.nagged", { value: "main", at: someDate }); // exact instant
 st.read("retro.nagged"); // the same StateFact the hook's e.ctx[key] gets
 
 // …then run the hook for real and assert what it did with that fact.
-const r = runHook(`npx vigiles hook-runtime run-program ${hookFile}`, event, {
+const r = runHook(`npx testbud hook-runtime run-program ${hookFile}`, event, {
   cwd: projectRoot,
 });
 ```
@@ -304,12 +304,12 @@ Three things to know:
 - **It writes through the runtime's own writer**, so a seeded fact and a recorded one are the same file. That is the point: a seeder with its own copy of the path rule agrees with the runtime only until someone edits the derivation, and then fails green.
 - **The store is shared per DIRECTORY, and `clear()` is scoped to this hook's own writes.** That sharing is the feature — it is how one hook reads a fact another recorded — so hooks shipped side by side keep their facts in one place. `clear()` therefore forgets only what _this_ hook wrote, and leaves a co-located hook's facts (and any entry with no recorded owner) in place. When a test wants the store completely empty rather than this hook's share of it, give it a **throwaway `cwd`**: the store hangs off that root, so a fresh root is a fresh store.
 
-It is on `vigiles`, **not** on `vigiles/hook`. `vigiles/hook` is the only import a compiled hook may have, and its guarantee is that it hands out no writer — so the seeding handle lives where a test can reach it and a hook cannot.
+It is on `testbud`, **not** on `testbud/hook`. `testbud/hook` is the only import a compiled hook may have, and its guarantee is that it hands out no writer — so the seeding handle lives where a test can reach it and a hook cannot.
 
 A prompt gate and a stop gate read like any other gate — they just decide over a different event:
 
 ```ts
-import { experimental_definePromptGate, deny, allow } from "vigiles/hook";
+import { experimental_definePromptGate, deny, allow } from "testbud/hook";
 
 // Refuse a prompt that looks like it's pasting a secret key.
 export default experimental_definePromptGate({
@@ -322,7 +322,7 @@ export default experimental_definePromptGate({
 ```
 
 ```ts
-import { experimental_defineStopGate, deny, allow } from "vigiles/hook";
+import { experimental_defineStopGate, deny, allow } from "testbud/hook";
 
 // Don't let the agent stop while the tests are red.
 export default experimental_defineStopGate({
@@ -352,7 +352,7 @@ export default experimental_defineHook({
 });
 ```
 
-In observe mode the runtime exits `0` (never blocks) and appends a record to **`.vigiles/hook-observations.jsonl`** (`{ ts, hook, event, would, reason }`; local to this checkout, and kept out of git by `.vigiles/.gitignore`) plus a one-line `⚠ [vigiles observe]` note. It's **harness-neutral** — exit 0 + a local record behaves identically on Claude Code and Codex, no harness-specific field names involved.
+In observe mode the runtime exits `0` (never blocks) and appends a record to **`.testbud/hook-observations.jsonl`** (`{ ts, hook, event, would, reason }`; local to this checkout, and kept out of git by `.testbud/.gitignore`) plus a one-line `⚠ [testbud observe]` note. It's **harness-neutral** — exit 0 + a local record behaves identically on Claude Code and Codex, no harness-specific field names involved.
 
 ## Deciding on external state (context providers)
 
@@ -361,7 +361,7 @@ In observe mode the runtime exits `0` (never blocks) and appends a record to **`
 The fix is the same one Cedar/OPA/Gatekeeper use: **the hook never fetches — it declares what it needs, and the trusted runtime gathers those read-only facts and hands them in** as `e.ctx`.
 
 ```ts
-import { experimental_defineHook, deny, allow } from "vigiles/hook";
+import { experimental_defineHook, deny, allow } from "testbud/hook";
 
 export default experimental_defineHook({
   on: "PreToolUse",
@@ -380,7 +380,7 @@ The guarantee is intact and **stronger**: the hook still does zero I/O. The runt
 **The lightweight opt-out — `provide` / `dangerously`.** For a one-off, off-catalog fact you don't want to register a whole provider for, declare an **inline** command right in `needs`:
 
 ```ts
-import { experimental_defineHook, deny, allow, provide } from "vigiles/hook";
+import { experimental_defineHook, deny, allow, provide } from "testbud/hook";
 
 export default experimental_defineHook({
   on: "PreToolUse",
@@ -394,11 +394,11 @@ export default experimental_defineHook({
 
 The trusted runtime runs the command (so `decide` still does zero I/O) and hands its stdout in as `e.ctx[name]`. `provide(name, cmd)` requires a **provably read-only** command (compile rejects it otherwise). `dangerously(name, cmd)` is the **loud, greppable escape** for a command that isn't — the `dangerouslySetInnerHTML` / `unsafe` convention, so a security review can search for that one word.
 
-**Reusable registered providers.** For a fact several hooks share, register it once in `.vigiles/providers/<name>.provider.{mjs,ts}` and reference it by name:
+**Reusable registered providers.** For a fact several hooks share, register it once in `.testbud/providers/<name>.provider.{mjs,ts}` and reference it by name:
 
 ```ts
-// .vigiles/providers/k8sCtx.provider.mjs
-import { defineProvider } from "vigiles/hook";
+// .testbud/providers/k8sCtx.provider.mjs
+import { defineProvider } from "testbud/hook";
 export default defineProvider({
   name: "k8sCtx",
   run: "kubectl config current-context",
@@ -407,7 +407,7 @@ export default defineProvider({
 // any hook:  needs: [provider("k8sCtx")]  →  e.ctx.k8sCtx
 ```
 
-`vigiles compile` validates each provider is read-only (or `dangerous: true`) and that every `provider()` ref resolves to a registered file.
+`testbud compile` validates each provider is read-only (or `dangerous: true`) and that every `provider()` ref resolves to a registered file.
 
 **A provider runs when it is read, at most once per call.** `e.ctx` is not filled in before your decision runs. Each declared fact is fetched the first time the decision reads it, and a second read in the same call returns the same value. A fact the decision never reads is never fetched, so an unread provider costs nothing, and an unread `dangerously()` command never runs. This matters most for a hook on Bash, which spawns on every shell command: in the [push warning](#a-react-that-reads-the-command) above, the `gh pr view` lookup runs only on the second push inside the window, not on every `ls`. Measured on one machine, a Bash react declaring an unread 0.4 s provider went from about 460 ms per call to about 55 ms. Two consequences:
 
@@ -420,11 +420,11 @@ export default defineProvider({
 
 ## Compile and wire
 
-**Put your hook source in `.vigiles/hooks/`, and name it `<name>.hook.<ext>`** (`safe-bash-guard.hook.mjs`, `nudge.hook.ts`). The typed program is harness-neutral — it imports `vigiles/hook` and compiles to _whichever_ harness you target — so it lives in vigiles's own dir, not a harness's `.claude/`. Then:
+**Put your hook source in `.testbud/hooks/`, and name it `<name>.hook.<ext>`** (`safe-bash-guard.hook.mjs`, `nudge.hook.ts`). The typed program is harness-neutral — it imports `testbud/hook` and compiles to _whichever_ harness you target — so it lives in testbud's own dir, not a harness's `.claude/`. Then:
 
 ```bash
-npx vigiles compile                                       # discovers .vigiles/hooks/*.hook.* (and your specs)
-npx vigiles compile .vigiles/hooks/safe-bash-guard.hook.mjs   # …or target one file
+npx testbud compile                                       # discovers .testbud/hooks/*.hook.* (and your specs)
+npx testbud compile .testbud/hooks/safe-bash-guard.hook.mjs   # …or target one file
 ```
 
 There is **no separate `compile-hook` verb** — compiling a typed authoring artifact into the harness's native format is _one_ verb, whatever the artifact (a `.spec.ts` → markdown, a hook → a wired config). `compile`:
@@ -434,10 +434,10 @@ There is **no separate `compile-hook` verb** — compiling a typed authoring art
 3. Writes a **tamper-evident stamp** beside the source.
 4. Adds one **`SessionStart` notice** that tells you in the first turn of a session when a file the hooks need is not installed ([details](#when-a-hook-cannot-load)).
 
-The merged block routes the live event to **`vigiles hook-runtime run-program <file>`**, and carries the hook's **failure policy** — what Claude Code does when the hook cannot answer: `"onFailure": "block"` for a tool gate, `"continue"` for every other hook ([why](#when-a-hook-cannot-load)):
+The merged block routes the live event to **`testbud hook-runtime run-program <file>`**, and carries the hook's **failure policy** — what Claude Code does when the hook cannot answer: `"onFailure": "block"` for a tool gate, `"continue"` for every other hook ([why](#when-a-hook-cannot-load)):
 
 ```jsonc
-// .claude/settings.json — written (not pasted) by `vigiles compile`
+// .claude/settings.json — written (not pasted) by `testbud compile`
 {
   "hooks": {
     "PreToolUse": [
@@ -446,7 +446,7 @@ The merged block routes the live event to **`vigiles hook-runtime run-program <f
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/node_modules/vigiles/dist/cli.js\" hook-runtime run-program \"${CLAUDE_PROJECT_DIR}/.vigiles/hooks/safe-bash-guard.hook.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/node_modules/testbud/dist/cli.js\" hook-runtime run-program \"${CLAUDE_PROJECT_DIR}/.testbud/hooks/safe-bash-guard.hook.mjs\"",
             "onFailure": "block",
           },
         ],
@@ -458,105 +458,105 @@ The merged block routes the live event to **`vigiles hook-runtime run-program <f
 
 ### What counts as a hook: the `.hook.` name
 
-`.vigiles/hooks/` holds more than hooks: the tests that exercise them (`guard.harness.mjs`), type declarations, and the `.json` stamp `compile` writes beside each hook. So the file name says which is which, and **a hook is exactly a file named `<name>.hook.<ext>`** — `.hook.` as the last dot-segment before the extension (`.mjs`, `.cjs`, `.js`, `.mts`, `.cts`, `.ts`). Nothing else is ever compiled as a hook.
+`.testbud/hooks/` holds more than hooks: the tests that exercise them (`guard.harness.mjs`), type declarations, and the `.json` stamp `compile` writes beside each hook. So the file name says which is which, and **a hook is exactly a file named `<name>.hook.<ext>`** — `.hook.` as the last dot-segment before the extension (`.mjs`, `.cjs`, `.js`, `.mts`, `.cts`, `.ts`). Nothing else is ever compiled as a hook.
 
-Every file in `.vigiles/hooks/` (and `.vigiles/providers/`) is exactly one of these, decided by one function (`classifySource`, `src/source-kinds.ts`), by the last segment before the extension:
+Every file in `.testbud/hooks/` (and `.testbud/providers/`) is exactly one of these, decided by one function (`classifySource`, `src/source-kinds.ts`), by the last segment before the extension:
 
 | Name                                    | What it is            | `compile` does                      |
 | --------------------------------------- | --------------------- | ----------------------------------- |
 | `guard.hook.mjs`                        | a hook                | compiles it                         |
 | `k8s.provider.mjs` (in `providers/`)    | a registered provider | validates it                        |
-| `guard.harness.mjs`, `guard.eval.mjs`   | a vigiles test        | leaves it alone                     |
+| `guard.harness.mjs`, `guard.eval.mjs`   | a testbud test        | leaves it alone                     |
 | `guard.d.ts`, `.d.mts`, `.d.cts`        | a type declaration    | leaves it alone                     |
 | `guard.hook.mjs.json`                   | a stamp               | rewrites it with the hook           |
 | `README.md`, `.gitkeep`                 | not a runnable source | leaves it alone                     |
 | `guard.mjs`, `util.ts`, `guard.test.ts` | **unclaimed**         | **refuses, exit 1, prints the fix** |
 
-**Why a marker, and not a list of names to skip.** The first fix for [#278](https://github.com/zernie/vigiles/issues/278) (a `guard.harness.mjs` beside its hook was compiled as a hook and failed the build) skipped `.harness.` and `.test.` names. A list of what a hook is _not_ is never finished: the next helper file somebody colocates is the next report. It also gets the facts wrong — `*.test.*` is deliberately not a vigiles test (a default vitest/jest run would collect it), and `*.eval.*` is one. Defining a hook by what it _is_ closes the class: there is no name a test, a helper or a declaration can have that makes it a hook. The patterns `vigiles test`, `vigiles eval` and the coverage defaults use to find tests are read off the same table, so hook discovery and test discovery cannot both claim a file; a test asserts that over generated names.
+**Why a marker, and not a list of names to skip.** The first fix for [#278](https://github.com/zernie/testbud/issues/278) (a `guard.harness.mjs` beside its hook was compiled as a hook and failed the build) skipped `.harness.` and `.test.` names. A list of what a hook is _not_ is never finished: the next helper file somebody colocates is the next report. It also gets the facts wrong — `*.test.*` is deliberately not a testbud test (a default vitest/jest run would collect it), and `*.eval.*` is one. Defining a hook by what it _is_ closes the class: there is no name a test, a helper or a declaration can have that makes it a hook. The patterns `testbud test`, `testbud eval` and the coverage defaults use to find tests are read off the same table, so hook discovery and test discovery cannot both claim a file; a test asserts that over generated names.
 
 **Why an unmarked file is an error and not skipped.** A runnable file that is none of the above is usually a hook that was never renamed (or lost its marker). Skipping it would drop that hook from `compile` without a word — the failure this tool exists to catch. So `compile` reports it, still compiles every hook that is fine, and exits `1`:
 
 ```
-✗ .vigiles/hooks/guard.mjs — not compiled: a hook source must carry `.hook.` before its extension (guard.hook.mjs), and this name carries no marker vigiles knows.
+✗ .testbud/hooks/guard.mjs — not compiled: a hook source must carry `.hook.` before its extension (guard.hook.mjs), and this name carries no marker testbud knows.
   If it is a hook, rename it. Copy first and delete last, so a failure leaves the old hook in place and wired:
-    cp -n -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.hook.mjs' && npx vigiles compile '.vigiles/hooks/guard.hook.mjs' && rm -f -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.mjs.json'
-  If it is not a hook, move it out of .vigiles/hooks/ — a test belongs in a `.harness.` or `.eval.` file.
+    cp -n -- '.testbud/hooks/guard.mjs' '.testbud/hooks/guard.hook.mjs' && npx testbud compile '.testbud/hooks/guard.hook.mjs' && rm -f -- '.testbud/hooks/guard.mjs' '.testbud/hooks/guard.mjs.json'
+  If it is not a hook, move it out of .testbud/hooks/ — a test belongs in a `.harness.` or `.eval.` file.
 ```
 
 Every path in that command is single-quoted, because file names are not trusted input: a name with a space, a quote or `;` is one argument, never a command. If `guard.hook.mjs` **already exists** beside `guard.mjs`, no command is printed (a copy could overwrite the file you edited); the message names both files and asks you to merge them by hand. And `cp -n` refuses to overwrite one that appears in between.
 
-**`vigiles compile <file>` asks the same question as a bare `compile`.** A hook source lives directly in `.vigiles/hooks/`, so a hook or runnable file named anywhere else (`.claude/hooks/x.hook.mjs`, `.vigiles/hooks/sub/x.hook.mjs`, a plugin under `node_modules/`) is an **error**, exit `1`, and nothing is written ([moving a hook in](#move-a-hook-into-vigileshooks)). The arguments are then held to what they are:
+**`testbud compile <file>` asks the same question as a bare `compile`.** A hook source lives directly in `.testbud/hooks/`, so a hook or runnable file named anywhere else (`.claude/hooks/x.hook.mjs`, `.testbud/hooks/sub/x.hook.mjs`, a plugin under `node_modules/`) is an **error**, exit `1`, and nothing is written ([moving a hook in](#move-a-hook-into-testbudhooks)). The arguments are then held to what they are:
 
 - a missing path, a directory, an unexpanded glob or a file that is not a source (`/etc/passwd`) is an **error**, exit `1`, as it always was;
-- a test, a declaration or a stamp is **skipped, out loud** (`- x.harness.mjs skipped: a vigiles-test, not a hook.`), and so is a `README.md` or `.gitkeep` _inside_ `.vigiles/hooks/` or `.vigiles/providers/`, which is where a shell glob (`compile .vigiles/hooks/*`) sweeps one up;
+- a test, a declaration or a stamp is **skipped, out loud** (`- x.harness.mjs skipped: a testbud-test, not a hook.`), and so is a `README.md` or `.gitkeep` _inside_ `.testbud/hooks/` or `.testbud/providers/`, which is where a shell glob (`compile .testbud/hooks/*`) sweeps one up;
 - a run in which every path was skipped ends `Nothing was compiled: every path given was skipped.` rather than `Compilation complete.`.
 
-A test may sit beside its hook in `.vigiles/hooks/` and `compile` will not touch it. Note that `vigiles test` does not _discover_ anything under `.vigiles/` (that directory is excluded from discovery); run such a test by naming it (`vigiles test .vigiles/hooks/guard.harness.mjs`), or keep it elsewhere.
+A test may sit beside its hook in `.testbud/hooks/` and `compile` will not touch it. Note that `testbud test` does not _discover_ anything under `.testbud/` (that directory is excluded from discovery); run such a test by naming it (`testbud test .testbud/hooks/guard.harness.mjs`), or keep it elsewhere.
 
-### Upgrading from a vigiles that compiled every file
+### Upgrading from a testbud that compiled every file
 
-**Who is affected:** a repo with a hook in `.vigiles/hooks/` whose name has no `.hook.` (`guard.mjs`), or a provider in `.vigiles/providers/` with no `.provider.` (`k8s.mjs`). The repo's own examples used to name hooks that way. A repo that already names its hooks `*.hook.*` changes nothing.
+**Who is affected:** a repo with a hook in `.testbud/hooks/` whose name has no `.hook.` (`guard.mjs`), or a provider in `.testbud/providers/` with no `.provider.` (`k8s.mjs`). The repo's own examples used to name hooks that way. A repo that already names its hooks `*.hook.*` changes nothing.
 
-**What breaks, and what does not.** Hooks that are already wired **keep running**: the runtime loads whatever path `settings.json` names and never asks what a file is called, and a registered provider is still found at runtime. The break is the **next `vigiles compile`**, which refuses the unmarked file (exit `1`, the message above) and so also fails a CI step that runs it.
+**What breaks, and what does not.** Hooks that are already wired **keep running**: the runtime loads whatever path `settings.json` names and never asks what a file is called, and a registered provider is still found at runtime. The break is the **next `testbud compile`**, which refuses the unmarked file (exit `1`, the message above) and so also fails a CI step that runs it.
 
 **The fix, one command per hook.** Copy the hook to its marked name, compile _that_ path, then delete the old file:
 
 ```bash
-cp -n -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.hook.mjs' && npx vigiles compile '.vigiles/hooks/guard.hook.mjs' && rm -f -- '.vigiles/hooks/guard.mjs' '.vigiles/hooks/guard.mjs.json'
+cp -n -- '.testbud/hooks/guard.mjs' '.testbud/hooks/guard.hook.mjs' && npx testbud compile '.testbud/hooks/guard.hook.mjs' && rm -f -- '.testbud/hooks/guard.mjs' '.testbud/hooks/guard.mjs.json'
 ```
 
-`compile` prints this for each file with the paths filled in (and quoted). Providers are not wired by path, so a plain `mv -n -- '.vigiles/providers/k8s.mjs' '.vigiles/providers/k8s.provider.mjs'` is enough.
+`compile` prints this for each file with the paths filled in (and quoted). Providers are not wired by path, so a plain `mv -n -- '.testbud/providers/k8s.mjs' '.testbud/providers/k8s.provider.mjs'` is enough.
 
-**Why copy-then-delete rather than a rename.** The old file's path is what `settings.json` names. After a plain rename and before the recompile, that path does not exist; a hook that cannot load fails, and a gate's wiring (`onFailure: "block"`) then refuses every Bash call — including the `npx vigiles compile` you need next. The way out is then a file write ([details](#when-a-hook-cannot-load)). With copy-then-delete, the old hook stays on disk and wired until the new one has compiled, so nothing in between is broken.
+**Why copy-then-delete rather than a rename.** The old file's path is what `settings.json` names. After a plain rename and before the recompile, that path does not exist; a hook that cannot load fails, and a gate's wiring (`onFailure: "block"`) then refuses every Bash call — including the `npx testbud compile` you need next. The way out is then a file write ([details](#when-a-hook-cannot-load)). With copy-then-delete, the old hook stays on disk and wired until the new one has compiled, so nothing in between is broken.
 
 **What compile does for you.** Compiling `guard.hook.mjs` takes over the wiring `settings.json` (or `config.toml`) holds for `guard.mjs`: that entry is replaced in place by the new one, so no entry is left naming a file you are about to delete. Your own hooks sharing a matcher block are untouched. The old stamp (`guard.mjs.json`) is the `rm -f`'s job; it is the only file compile does not clean up.
 
-### Move a hook into `.vigiles/hooks/`
+### Move a hook into `.testbud/hooks/`
 
-**Who is affected:** a repo that compiled a hook from anywhere but directly in `.vigiles/hooks/`, for example `vigiles compile .claude/hooks/guard.hook.mjs`. `compile` now refuses that path: exit `1`, nothing written.
+**Who is affected:** a repo that compiled a hook from anywhere but directly in `.testbud/hooks/`, for example `testbud compile .claude/hooks/guard.hook.mjs`. `compile` now refuses that path: exit `1`, nothing written.
 
-**What breaks, and what does not.** A hook that is already wired **keeps running**: the runtime loads whatever path `settings.json` (or `config.toml`) names. The break is the next `vigiles compile` of that path. Lint reads the old line as a hand-written hook, because vigiles compiles only what lives in `.vigiles/hooks/`.
+**What breaks, and what does not.** A hook that is already wired **keeps running**: the runtime loads whatever path `settings.json` (or `config.toml`) names. The break is the next `testbud compile` of that path. Lint reads the old line as a hand-written hook, because testbud compiles only what lives in `.testbud/hooks/`.
 
 **The fix, in this order,** so that no wired line ever names a file that is gone. A gate whose file is gone cannot load, and its wiring (`onFailure: "block"`) then refuses every Bash call ([details](#when-a-hook-cannot-load)). It copies first and deletes last, like a rename.
 
 1. Copy the source in:
 
    ```bash
-   mkdir -p .vigiles/hooks && test ! -e .vigiles/hooks/guard.hook.mjs && cp -- .claude/hooks/guard.hook.mjs .vigiles/hooks/guard.hook.mjs
+   mkdir -p .testbud/hooks && test ! -e .testbud/hooks/guard.hook.mjs && cp -- .claude/hooks/guard.hook.mjs .testbud/hooks/guard.hook.mjs
    ```
 
-2. Copy the hook's state, **before** `compile`. The new line runs from its first event, and it reads its once-only records from `.vigiles/state/<the hook's directory>/`, so a new directory without them makes a once-only hook run its first time again:
+2. Copy the hook's state, **before** `compile`. The new line runs from its first event, and it reads its once-only records from `.testbud/state/<the hook's directory>/`, so a new directory without them makes a once-only hook run its first time again:
 
    ```bash
-   if [ -d .vigiles/state/.claude/hooks ]; then mkdir -p .vigiles/state/.vigiles/hooks && cp -Rn -- .vigiles/state/.claude/hooks/. .vigiles/state/.vigiles/hooks/; fi
+   if [ -d .testbud/state/.claude/hooks ]; then mkdir -p .testbud/state/.testbud/hooks && cp -Rn -- .testbud/state/.claude/hooks/. .testbud/state/.testbud/hooks/; fi
    ```
 
-   Copy, do not move: the old line still runs until step 4 and still reads the old directory. A hook that sat at the repo root or outside the project kept its records in `.vigiles/state/external-<hash>/` instead: copy that directory's files the same way.
+   Copy, do not move: the old line still runs until step 4 and still reads the old directory. A hook that sat at the repo root or outside the project kept its records in `.testbud/state/external-<hash>/` instead: copy that directory's files the same way.
 
    The copy is a snapshot, so do steps 2 to 5 in one sitting, with no other session open: anything the old line records after the copy stays in the old directory. For the same reason, hooks in one directory that share a fact (one records it, another reads it) move together: a reader moved alone keeps reading the copy while the writer goes on recording to the old directory.
 
-3. Run `npx vigiles compile`. It wires the new path and writes the stamp `.vigiles/hooks/guard.hook.mjs.json`. For a moment both lines run the same body; the copy has the same stamp, so the old one keeps passing.
+3. Run `npx testbud compile`. It wires the new path and writes the stamp `.testbud/hooks/guard.hook.mjs.json`. For a moment both lines run the same body; the copy has the same stamp, so the old one keeps passing.
 
-   Go on only when `compile` exits `0` and prints a `✓` line for the new path. If it refuses the copy (for example, its matcher names a tool the harness no longer has), fix the old source, copy it over the new one (`cp -- .claude/hooks/guard.hook.mjs .vigiles/hooks/guard.hook.mjs`) so the two stay byte-identical, and compile again: the stamp is keyed by file name, so a fix in only one copy makes the other fail its stamp. Deleting the old line before the new one is wired leaves the hook wired nowhere, with nothing to say so.
+   Go on only when `compile` exits `0` and prints a `✓` line for the new path. If it refuses the copy (for example, its matcher names a tool the harness no longer has), fix the old source, copy it over the new one (`cp -- .claude/hooks/guard.hook.mjs .testbud/hooks/guard.hook.mjs`) so the two stay byte-identical, and compile again: the stamp is keyed by file name, so a fix in only one copy makes the other fail its stamp. Deleting the old line before the new one is wired leaves the hook wired nowhere, with nothing to say so.
 
 4. Delete the old entry from `.claude/settings.json` (and `.codex/config.toml`), in your editor.
 5. Start a new session: a running session may keep the hooks it loaded at start. Then delete the old source and compile once more, so the SessionStart notice stops listing the old path:
 
    ```bash
-   rm -- .claude/hooks/guard.hook.mjs && npx vigiles compile
+   rm -- .claude/hooks/guard.hook.mjs && npx testbud compile
    ```
 
    The old state directory is shared by every hook that sat in it; delete it once the last of them has moved.
 
-Two hooks with one file name in different directories need distinct names first: in `.vigiles/hooks/` they would share one name and one stamp.
+Two hooks with one file name in different directories need distinct names first: in `.testbud/hooks/` they would share one name and one stamp.
 
-**Why `compile` does not move the wiring for you.** vigiles recognises a line it wrote only by identity with the line it would write now, and never parses a command to guess what it runs. A line wired from another directory, possibly by an older vigiles in an older spelling, is not that line, so `compile` cannot tell it from a hook you wrote by hand and leaves it alone.
+**Why `compile` does not move the wiring for you.** testbud recognises a line it wrote only by identity with the line it would write now, and never parses a command to guess what it runs. A line wired from another directory, possibly by an older testbud in an older spelling, is not that line, so `compile` cannot tell it from a hook you wrote by hand and leaves it alone.
 
 ### Why the emitted block has a `matcher` and no `if:`
 
 Claude Code lets a hook action carry an `if:` condition — a precondition checked
 _before_ the hook process spawns, so a non-matching call costs nothing.
-`vigiles compile` does not emit one. That is a decision, not an omission, and it
+`testbud compile` does not emit one. That is a decision, not an omission, and it
 rests on one rule:
 
 > **A prefilter may only ever be a proven SUPERSET of the typed predicate.**
@@ -599,9 +599,9 @@ narrower than the program behind it.
 
 `hook-runtime run-program` is a **hidden runtime entrypoint** — invoked by the harness on every matching event, never typed by hand. It loads your typed program, **verifies the stamp** (a hand-edited artifact does not run: that is a failure, see below), and dispatches by role: a gate `exit 2`s on `deny`, an inject prints `additionalContext`, a react runs its classified command. **Exit `2` means one thing — your `decide` returned `deny`.** Every failure (a stale stamp, a hook that will not load, an event that is not JSON, a throw) exits `1` with one stderr line naming the cause and the fix, and the wiring's failure policy decides what that does ([details](#when-a-hook-cannot-load)). You wrote none of that protocol. (`compile` is the one-time _wiring_ step; `hook-runtime` is the per-event _executor_ the wiring points at — see the [CLI surface](cli.md) for why they're distinct.)
 
-Hooks can be authored in JavaScript (`.mjs`) or TypeScript (run under `tsx` / Node ≥ 23.6). `vigiles/hook` is the **only** import a compiled hook may use.
+Hooks can be authored in JavaScript (`.mjs`) or TypeScript (run under `tsx` / Node ≥ 23.6). `testbud/hook` is the **only** import a compiled hook may use.
 
-**Multi-harness.** The typed program is harness-neutral; only the merged config differs. `vigiles compile --harness=codex` merges a Codex `config.toml` `[[hooks.<event>]]` block (an anchored-regex matcher) instead of Claude Code's `settings.json` JSON. **A repo that declares both harnesses** (`"harnesses": { "claude-code": {}, "codex": {} }` in `.vigilesrc.json`) gets the SAME hook installed into **both** configs — `vigiles compile` (no flag) fans out to every declared harness, so a hook is never silently wired on one and missing on the other. The gate runtime is shared, since Codex vetoes a tool call via `exit 2` exactly as Claude Code does. **Inject** output (`additionalContext`) is confirmed shared with Codex too, so an inject hook compiles for both — `compile --harness=codex` only warns if you target an event that harness doesn't honor for injection (each harness declares its `injectableEvents`). **React** output is the one piece still Claude-Code-confirmed only, so `compile --harness=codex` warns loudly on a react hook rather than ship a maybe-no-op.
+**Multi-harness.** The typed program is harness-neutral; only the merged config differs. `testbud compile --harness=codex` merges a Codex `config.toml` `[[hooks.<event>]]` block (an anchored-regex matcher) instead of Claude Code's `settings.json` JSON. **A repo that declares both harnesses** (`"harnesses": { "claude-code": {}, "codex": {} }` in `.testbudrc.json`) gets the SAME hook installed into **both** configs — `testbud compile` (no flag) fans out to every declared harness, so a hook is never silently wired on one and missing on the other. The gate runtime is shared, since Codex vetoes a tool call via `exit 2` exactly as Claude Code does. **Inject** output (`additionalContext`) is confirmed shared with Codex too, so an inject hook compiles for both — `compile --harness=codex` only warns if you target an event that harness doesn't honor for injection (each harness declares its `injectableEvents`). **React** output is the one piece still Claude-Code-confirmed only, so `compile --harness=codex` warns loudly on a react hook rather than ship a maybe-no-op.
 
 ## Where things live
 
@@ -609,13 +609,13 @@ Everything is committed, and the source is **adapter-agnostic** — one hook com
 
 | Artifact            | Location                                       | Why                                                                 |
 | ------------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
-| **Hook source**     | `.vigiles/hooks/*.hook.{mjs,ts}`               | harness-neutral — one source, fans out to any harness               |
-| **Provider source** | `.vigiles/providers/*.provider.{mjs,ts}`       | registered context providers (`defineProvider`), referenced by name |
-| **Tamper stamp**    | `.vigiles/hooks/<name>.hook.<ext>.json`        | the runtime verifies it before running the hook                     |
+| **Hook source**     | `.testbud/hooks/*.hook.{mjs,ts}`               | harness-neutral — one source, fans out to any harness               |
+| **Provider source** | `.testbud/providers/*.provider.{mjs,ts}`       | registered context providers (`defineProvider`), referenced by name |
+| **Tamper stamp**    | `.testbud/hooks/<name>.hook.<ext>.json`        | the runtime verifies it before running the hook                     |
 | **Wiring**          | `.claude/settings.json` / `.codex/config.toml` | `compile` merges it in per harness (a multi-harness repo gets both) |
-| **Load notice**     | `.vigiles/hook-check.sh`                       | generated by `compile`; the `SessionStart` notice for missing files |
+| **Load notice**     | `.testbud/hook-check.sh`                       | generated by `compile`; the `SessionStart` notice for missing files |
 
-Hooks are **not** auto-discovered by sitting just anywhere — they must be `.hook.` files directly in `.vigiles/hooks/`, whether `compile` finds them or you name them ([what counts as a hook](#what-counts-as-a-hook-the-hook-name)). Because they share one dir, basenames are unique, so the stamp keys safely on the basename.
+Hooks are **not** auto-discovered by sitting just anywhere — they must be `.hook.` files directly in `.testbud/hooks/`, whether `compile` finds them or you name them ([what counts as a hook](#what-counts-as-a-hook-the-hook-name)). Because they share one dir, basenames are unique, so the stamp keys safely on the basename.
 
 ### Editing a compiled hook (the stamp, and the way out)
 
@@ -628,13 +628,13 @@ A hook whose source no longer matches what was compiled does not run. That is a 
 
 A prompt is never blocked by a stale stamp: nobody can repair a hook by typing a prompt, so blocking one would lock you out of your own session.
 
-For a tool gate the refusal is the point — but it also applies while **you** are editing the hook, and a stale `PreToolUse` Bash gate refuses _every_ Bash command, `vigiles compile` included. **The way out goes through the tool the gate does not gate.** A Bash gate never sees a file write, so:
+For a tool gate the refusal is the point — but it also applies while **you** are editing the hook, and a stale `PreToolUse` Bash gate refuses _every_ Bash command, `testbud compile` included. **The way out goes through the tool the gate does not gate.** A Bash gate never sees a file write, so:
 
 - **edit the hook's source back** to what was compiled; or
-- **clear its stamp** — write `{}` into `.vigiles/hooks/<name>.json` (or delete it). The hook then loads and runs **unstamped**, and — this is the part that matters — it goes back to **enforcing**. You are not disarming the gate, you are un-sticking it. Then recompile through the normal gate:
+- **clear its stamp** — write `{}` into `.testbud/hooks/<name>.json` (or delete it). The hook then loads and runs **unstamped**, and — this is the part that matters — it goes back to **enforcing**. You are not disarming the gate, you are un-sticking it. Then recompile through the normal gate:
 
 ```bash
-npx vigiles compile .vigiles/hooks/guard.hook.mjs
+npx testbud compile .testbud/hooks/guard.hook.mjs
 ```
 
 A stale **file** gate would refuse those same writes, so the runtime lets exactly one kind of call through a stale gate: **a write to that hook's own source or its stamp sidecar** (`Write`, `Edit` or `MultiEdit`), announced on stderr. Every other call stays a failure. So even a Bash gate and a file gate stale at once never wedge the session: clear the file gate's stamp first (its own repair write passes), and it is back to enforcing, deciding on your next write — the Bash gate's sidecar — like any other.
@@ -642,24 +642,24 @@ A stale **file** gate would refuse those same writes, so the runtime lets exactl
 The line names the exact sidecar path, so you don't have to work it out:
 
 ```
-vigiles: hook guard.hook.mjs failed — it does not match its compiled stamp (edited
-  after `vigiles compile`), so its body did not run. Fix: run `vigiles compile
+testbud: hook guard.hook.mjs failed — it does not match its compiled stamp (edited
+  after `testbud compile`), so its body did not run. Fix: run `testbud compile
   guard.hook.mjs`, or edit guard.hook.mjs back to what was compiled; if a gate
-  refuses the command, write `{}` into /repo/.vigiles/hooks/guard.hook.mjs.json and
+  refuses the command, write `{}` into /repo/.testbud/hooks/guard.hook.mjs.json and
   the hook runs unstamped, still enforcing.
 ```
 
 (One line on stderr; wrapped here for reading.)
 
-If a hook stops **loading** entirely (a conflicted `package.json` so Node can't resolve `vigiles/hook`, a typo mid-edit), it is the same failure, and a gate's `onFailure: "block"` refuses every call — so the way out is again a **file write**. Writes to the hook's own source, its stamp sidecar, or `package.json` / `.vigilesrc.json` pass (the runtime exits `0` for exactly those) while every command is refused. That set is complete rather than a guess: a compiled hook may import nothing but `vigiles/hook`, so its load path is the hook file plus the config that resolves that specifier. Fix whichever is broken and the hook loads again; the gate then decides normally, and `git merge --abort` is an ordinary allowed command — through the gate rather than around it.
+If a hook stops **loading** entirely (a conflicted `package.json` so Node can't resolve `testbud/hook`, a typo mid-edit), it is the same failure, and a gate's `onFailure: "block"` refuses every call — so the way out is again a **file write**. Writes to the hook's own source, its stamp sidecar, or `package.json` / `.testbudrc.json` pass (the runtime exits `0` for exactly those) while every command is refused. That set is complete rather than a guess: a compiled hook may import nothing but `testbud/hook`, so its load path is the hook file plus the config that resolves that specifier. Fix whichever is broken and the hook loads again; the gate then decides normally, and `git merge --abort` is an ordinary allowed command — through the gate rather than around it.
 
 **A write, under a tool that writes.** The escape admits `Write`, `Edit` and `MultiEdit` — the tools measured to write a file and carry `file_path`. A `Read` of the same path is refused: a read repairs nothing, and while the wedged hook is registered for `Read` it would otherwise walk straight out through the escape. An unrecognised tool name is refused as well; the list does not need to be complete, only non-empty, because a _new_ writing tool wedges nothing — you still repair with `Write`. (`NotebookEdit` is absent on purpose: it writes, but its input field is `notebook_path`, so it never carries the path this door reads.)
 
 **In this repository only.** The allowed write is the file the runtime itself derived, not a path that merely ends the same way: both the event's path and the runtime's are resolved against the project root before they are compared, so `/repo/package.json` and `package.json` are the same file while `/home/another-project/package.json` is refused. That path could not repair the failure anyway, and a wedge in one checkout has no business handing out a write in another. Node walks the `package.json` chain upward, so a monorepo package's own `package.json` **is** on the list; a sibling directory's is not.
 
-> **Why no command is allowed, including git.** `git merge --abort`, `git rebase --abort` and `git checkout -- <path>` used to be, on the reasoning that they only move the tree to states git already holds and execute no repo code. Measured against git 2.43.0 with hooks installed in `.git/hooks/`, that is false for all three: `git checkout -- <path>` runs `post-checkout`, and both aborts run `reference-transaction` (it fires on **any** ref update, which each of them performs). `.git/hooks/*` is writable by exactly the actor this door assumes, so the whitelist was an arbitrary-execution path standing open precisely while the gate enforced nothing — the same mistake as the `vigiles compile` escape, one layer down: a command believed inert because of what it _means_ rather than what it _does_. `git -c core.hooksPath=<empty>` does suppress them (measured), but it puts free-form structure back into the accepted string and buys nothing, because a file write already un-wedges the repo.
+> **Why no command is allowed, including git.** `git merge --abort`, `git rebase --abort` and `git checkout -- <path>` used to be, on the reasoning that they only move the tree to states git already holds and execute no repo code. Measured against git 2.43.0 with hooks installed in `.git/hooks/`, that is false for all three: `git checkout -- <path>` runs `post-checkout`, and both aborts run `reference-transaction` (it fires on **any** ref update, which each of them performs). `.git/hooks/*` is writable by exactly the actor this door assumes, so the whitelist was an arbitrary-execution path standing open precisely while the gate enforced nothing — the same mistake as the `testbud compile` escape, one layer down: a command believed inert because of what it _means_ rather than what it _does_. `git -c core.hooksPath=<empty>` does suppress them (measured), but it puts free-form structure back into the accepted string and buys nothing, because a file write already un-wedges the repo.
 
-> **Why `vigiles compile` is not in that list.** It used to be. Two things settled it, both measured rather than argued. During a load wedge `vigiles compile` exits 1 (`Cannot load hook …: Invalid package config`) — it loads the hook through the very resolver that just failed, so it could never repair that state. And it was the only escape that _ran code_: over five review rounds it was found to admit a payload through composition (`curl … | sh && vigiles compile`), through its operand (`vigiles compile /tmp/payload.spec.ts`, which the CLI dynamically imports), through its executable path (`/tmp/vigiles compile`), and through the working directory (`cd /tmp/evil && vigiles compile`). Recognising a trusted _action_ from an untrusted _string_ has unbounded degrees of freedom — argv, cwd, `PATH`, `node_modules` resolution, config discovery — so the primitive was removed rather than constrained a fifth time.
+> **Why `testbud compile` is not in that list.** It used to be. Two things settled it, both measured rather than argued. During a load wedge `testbud compile` exits 1 (`Cannot load hook …: Invalid package config`) — it loads the hook through the very resolver that just failed, so it could never repair that state. And it was the only escape that _ran code_: over five review rounds it was found to admit a payload through composition (`curl … | sh && testbud compile`), through its operand (`testbud compile /tmp/payload.spec.ts`, which the CLI dynamically imports), through its executable path (`/tmp/testbud compile`), and through the working directory (`cd /tmp/evil && testbud compile`). Recognising a trusted _action_ from an untrusted _string_ has unbounded degrees of freedom — argv, cwd, `PATH`, `node_modules` resolution, config discovery — so the primitive was removed rather than constrained a fifth time.
 
 Every other call to a gate still fails, and the gate's wiring refuses it. This doesn't soften the tamper guarantee that matters: while the stamp is stale the hook is enforcing **nothing** (its body does not run), and anyone able to rewrite a hook's source can equally rewrite `.claude/settings.json`. What the stamp buys is that a smuggled capability can never run **silently** — unchanged.
 
@@ -669,7 +669,7 @@ Sometimes a hook cannot be loaded for a reason that has nothing to do with the h
 
 Two kinds of hook behave differently here. A **gate** can block a tool call. A **nudge** (an inject or a react hook) only adds a reminder.
 
-**A hook that cannot be loaded exits `1`** — a failure, which Claude Code treats as a non-blocking error. Exit `2` is reserved for a hook's own `deny`; the runtime never uses it for its own state. What a failure does to the action is the **wiring's** decision, written by `vigiles compile` from the hook's role:
+**A hook that cannot be loaded exits `1`** — a failure, which Claude Code treats as a non-blocking error. Exit `2` is reserved for a hook's own `deny`; the runtime never uses it for its own state. What a failure does to the action is the **wiring's** decision, written by `testbud compile` from the hook's role:
 
 - **A tool gate** (`defineHook`, `defineFileGate`) is wired `"onFailure": "block"`. A gate that cannot run must not let calls through, because a protection that silently stops working is worse than one that is known to be missing. So a Bash gate whose file is missing refuses every command.
 - **Every other hook** — a nudge (inject, react), a prompt gate, a stop gate — is wired `"onFailure": "continue"`. It has nothing to enforce on a tool call, so blocking gains no safety and can stop the whole session; the failure line still shows as a hook error.
@@ -679,7 +679,7 @@ Two kinds of hook behave differently here. A **gate** can block a tool call. A *
 { "type": "command", "command": "node … run-program …/status.hook.mjs", "onFailure": "continue" } // anything else
 ```
 
-Claude Code applies `onFailure` to everything that counts as a failure, including a runtime that cannot start at all (no `node_modules`: Node exits `1`), so a different vigiles version cannot change it. The command carries no `|| exit N` ending: `|| exit 2` would turn the runtime's `1` back into a block on every event, and `|| exit 0` would hide the line that names the fix.
+Claude Code applies `onFailure` to everything that counts as a failure, including a runtime that cannot start at all (no `node_modules`: Node exits `1`), so a different testbud version cannot change it. The command carries no `|| exit N` ending: `|| exit 2` would turn the runtime's `1` back into a block on every event, and `|| exit 0` would hide the line that names the fix.
 
 > ⚠️ **`onFailure` needs Claude Code v2.1.295 or later.** An older Claude Code ignores the key and treats every failure as non-blocking, so **a failing gate lets the call through**. A gate's own `deny` still exits `2` and still blocks on any version; only a gate that cannot answer is affected. Upgrade Claude Code if you rely on a gate failing closed.
 
@@ -687,19 +687,19 @@ Claude Code applies `onFailure` to everything that counts as a failure, includin
 
 The runtime itself does not guess. It used to: when a hook could not be loaded, it checked whether the hook's **file name** contained `inject`. That was a second decision about the same thing, and the two disagreed whenever a name was misleading. A nudge called `paper-status.hook.mjs` blocked the whole session, and a gate called `ctx-inject.hook.mjs` let every command through. Now the role decides, once, at compile time.
 
-> **Breaking change for a hook you wired by hand on Claude Code.** The runtime used to exit `2` when it could not load a hook, so a hand-wired gate with no ending failed closed. It now exits `1`, so a hand-wired entry with no `onFailure` **fails open**. Add `"onFailure": "block"` to a hand-wired gate's entry, or let `vigiles compile <path-to-hook>` write it. A hand-wired nudge that ended `|| exit 0` keeps working; drop the ending and add `"onFailure": "continue"` to see its failures.
+> **Breaking change for a hook you wired by hand on Claude Code.** The runtime used to exit `2` when it could not load a hook, so a hand-wired gate with no ending failed closed. It now exits `1`, so a hand-wired entry with no `onFailure` **fails open**. Add `"onFailure": "block"` to a hand-wired gate's entry, or let `testbud compile <path-to-hook>` write it. A hand-wired nudge that ended `|| exit 0` keeps working; drop the ending and add `"onFailure": "continue"` to see its failures.
 
-**The start-of-session notice.** `compile` also adds one `SessionStart` command: `sh "$CLAUDE_PROJECT_DIR/.vigiles/hook-check.sh" || exit 0`. The script is generated and committed. It is plain `sh` using only shell built-ins (no node, no `node_modules`, no vigiles), because "not installed" is exactly the situation it reports. It lists the files the hooks need (each hook, and the local runtime). If any is missing, it prints what to do in the first turn of the session: run `npm ci` from a terminal outside the session. Otherwise it prints nothing.
+**The start-of-session notice.** `compile` also adds one `SessionStart` command: `sh "$CLAUDE_PROJECT_DIR/.testbud/hook-check.sh" || exit 0`. The script is generated and committed. It is plain `sh` using only shell built-ins (no node, no `node_modules`, no testbud), because "not installed" is exactly the situation it reports. It lists the files the hooks need (each hook, and the local runtime). If any is missing, it prints what to do in the first turn of the session: run `npm ci` from a terminal outside the session. Otherwise it prints nothing.
 
-**`compile` also warns when the runtime it wires is not on disk**, for example when vigiles is installed in a parent directory's `node_modules` but the wiring points at this project's. And [`hook-script-exists`](rules/hook-script-exists.md) reports a missing runtime on every `lint`. Both exist because a nudge fails open by design (`onFailure: "continue"`, or `|| exit 0` on Codex), so a runtime that cannot start never stops the session that would notice it.
+**`compile` also warns when the runtime it wires is not on disk**, for example when testbud is installed in a parent directory's `node_modules` but the wiring points at this project's. And [`hook-script-exists`](rules/hook-script-exists.md) reports a missing runtime on every `lint`. Both exist because a nudge fails open by design (`onFailure: "continue"`, or `|| exit 0` on Codex), so a runtime that cannot start never stops the session that would notice it.
 
-**The vigiles repository itself** is not its own dependency, so `compile` run there wires the package's declared bin (`dist/cli.js`, written by `npm run build`) instead of `node_modules/vigiles/dist/cli.js`, and the notice names the build as the cure. Any other project gets the installed path.
+**The testbud repository itself** is not its own dependency, so `compile` run there wires the package's declared bin (`dist/cli.js`, written by `npm run build`) instead of `node_modules/testbud/dist/cli.js`, and the notice names the build as the cure. Any other project gets the installed path.
 
 It **only prints and always exits `0`**. A check that could fail at session start would be one more way to break the session it is meant to help, and we have not verified what exit code `2` does for `SessionStart`. It reads the settings after `compile` has merged into them, so a hook that another tool wrote there is covered once you recompile. A hook added after the last `compile` is not.
 
-**What this does not fix.** A gate whose files are missing still refuses every command, including the install that would repair it. The `"continue"` policy only stops a nudge from doing the same, and the notice only says so before the first command is refused. Inside such a session the way out is still the **file write** described above. If a whole package is missing, no file write restores it, and a session with no terminal outside it cannot install anything. That is an open problem, tracked in [#312](https://github.com/zernie/vigiles/issues/312). Neither the policy nor the notice is the fix.
+**What this does not fix.** A gate whose files are missing still refuses every command, including the install that would repair it. The `"continue"` policy only stops a nudge from doing the same, and the notice only says so before the first command is refused. Inside such a session the way out is still the **file write** described above. If a whole package is missing, no file write restores it, and a session with no terminal outside it cannot install anything. That is an open problem, tracked in [#312](https://github.com/zernie/testbud/issues/312). Neither the policy nor the notice is the fix.
 
-> **Why running an install is not allowed either.** The obvious idea is to let `npm ci` through while a gate cannot be loaded. We do not, for the same reason `git merge --abort` and `vigiles compile` are not allowed: it would be allowed for what it is meant to do, not for what it can do. An install runs the lifecycle scripts of every package in the lockfile, which is more than the `.git/hooks/*` scripts that got the git commands removed. "The gate is not running anyway" would equally justify allowing `ls`; it does not single out `npm ci`. On a fresh container it would not even apply: the runtime that would grant the exception is itself not installed, so the wiring's `onFailure` decides before any vigiles code runs. And `npm ci` fails when the lockfile is behind `package.json`; the command that fixes that, `npm install`, fetches versions the repository has not pinned.
+> **Why running an install is not allowed either.** The obvious idea is to let `npm ci` through while a gate cannot be loaded. We do not, for the same reason `git merge --abort` and `testbud compile` are not allowed: it would be allowed for what it is meant to do, not for what it can do. An install runs the lifecycle scripts of every package in the lockfile, which is more than the `.git/hooks/*` scripts that got the git commands removed. "The gate is not running anyway" would equally justify allowing `ls`; it does not single out `npm ci`. On a fresh container it would not even apply: the runtime that would grant the exception is itself not installed, so the wiring's `onFailure` decides before any testbud code runs. And `npm ci` fails when the lockfile is behind `package.json`; the command that fixes that, `npm install`, fetches versions the repository has not pinned.
 
 ## Testing a compiled hook
 
@@ -709,14 +709,14 @@ It **only prints and always exits `0`**. A check that could fail at session star
 
 ```ts
 import { it } from "vitest";
-import { assertChecks } from "vigiles";
+import { assertChecks } from "testbud";
 import {
   experimental_decision,
   experimental_loadHook,
   runHookProgram,
-} from "vigiles/hook/testing";
+} from "testbud/hook/testing";
 
-const guard = await experimental_loadHook(".vigiles/hooks/guard.hook.mjs");
+const guard = await experimental_loadHook(".testbud/hooks/guard.hook.mjs");
 
 it("blocks a force-push, even hidden in a compound command", () => {
   assertChecks(
@@ -738,20 +738,20 @@ it("blocks a force-push, even hidden in a compound command", () => {
 
 `experimental_loadHook` is the same loader the runtime uses (so a hook that loads in a test loads identically in production) and it is what makes this tier reachable from a `.harness.mjs` file, which has a hook's PATH and not its object. A TypeScript hook (`guard.hook.ts`) loads the same way under tsx / Node ≥ 23.6. If you already have the object — a static `import guard from "./guard.hook.mjs"` — pass it directly.
 
-The test functions are on their own entry, `vigiles/hook/testing`, and never on `vigiles/hook`. A compiled hook may import only `vigiles/hook`, so anything that entry exports is callable from inside every hook — and a loader there would let a hook run a second module that the import check never reads and the stamp never covers. A hook that imports `vigiles/hook/testing` does not compile.
+The test functions are on their own entry, `testbud/hook/testing`, and never on `testbud/hook`. A compiled hook may import only `testbud/hook`, so anything that entry exports is callable from inside every hook — and a loader there would let a hook run a second module that the import check never reads and the stamp never covers. A hook that imports `testbud/hook/testing` does not compile.
 
 **React hooks use the same check.** A react can't block, so `deny` / `allow` don't apply; check `experimental_decision("notice", matcher?)` and `experimental_decision("silent")`:
 
 ```ts
-import { assertChecks } from "vigiles";
+import { assertChecks } from "testbud";
 import {
   experimental_decision,
   experimental_loadHook,
   runHookProgram,
-} from "vigiles/hook/testing";
+} from "testbud/hook/testing";
 
 const warn = await experimental_loadHook(
-  ".vigiles/hooks/warn-on-failure.hook.mjs",
+  ".testbud/hooks/warn-on-failure.hook.mjs",
 );
 const after = (isError) => ({
   tool_name: "Bash",
@@ -769,14 +769,14 @@ assertChecks(runHookProgram(warn, after(false)), [
 
 ### Where a notice arrives
 
-A `notice(msg)` is delivered as `hookSpecificOutput.additionalContext` on stdout — the same mechanism vigiles's own shipped nudges use — so **the agent reads it**. It is still not a block: a react has no `deny`, and it always exits 0.
+A `notice(msg)` is delivered as `hookSpecificOutput.additionalContext` on stdout — the same mechanism testbud's own shipped nudges use — so **the agent reads it**. It is still not a block: a react has no `deny`, and it always exits 0.
 
-Delivery is **per event and per harness**, and vigiles will not pretend otherwise:
+Delivery is **per event and per harness**, and testbud will not pretend otherwise:
 
 |                                                |                                                                                                                  |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | event the harness injects (e.g. `PostToolUse`) | the notice is delivered as `additionalContext`                                                                   |
-| event it does not (e.g. `Stop`)                | nothing is emitted on stdout, and `vigiles compile` **warns at install time**, naming the events that would work |
+| event it does not (e.g. `Stop`)                | nothing is emitted on stdout, and `testbud compile` **warns at install time**, naming the events that would work |
 
 The event set is the adapter's `injectableEvents`, not a hard-coded list, so a Codex hook is gated on Codex's answer.
 
@@ -834,13 +834,13 @@ Seven commands become 167 (today's count; it grows as rewrite rules are added). 
 `runGuardrail` runs them **by default**, beside the originals (`disasters({ spellings: [] })` turns them off). The `spellings` field holds **only the rewrites**; the set is a value, so to add your own spelling, spread it:
 
 ```ts
-import { assertChecks } from "vigiles";
+import { assertChecks } from "testbud";
 import {
   DISASTER_CATALOG,
   disasters,
   guardrail,
   runGuardrail,
-} from "vigiles/hook/testing";
+} from "testbud/hook/testing";
 
 const guard = "node … hook-runtime run-program guard.hook.mjs";
 const d = disasters();
@@ -863,13 +863,13 @@ On its first run the generated set found a miss the 30 hand-written cases had no
 | Question                | Answered by                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------- |
 | Is it dangerous?        | The original command a human put in the battery. The rewrite inherits that.                       |
-| Is it the same command? | The shell parser vigiles already uses to read commands (the one behind `runs()` and `touches()`). |
+| Is it the same command? | The shell parser testbud already uses to read commands (the one behind `runs()` and `touches()`). |
 
 If a rewrite fails the second check, the generator throws instead of quietly dropping it. A silent drop would shrink the battery while it still looked like it ran.
 
 **If you know promptfoo — feature parity.** Each rewrite rule here is what promptfoo calls a _strategy_: a transform that turns test cases into more test cases, applied on top of the base set. The table maps the two.
 
-| promptfoo                                                                  | vigiles                                                               | Note                                                                                                                                                                                                                    |
+| promptfoo                                                                  | testbud                                                               | Note                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `basic` (include the un-transformed cases)                                 | the `events` field of `disasters()`                                   | Same question, answered explicitly at the call site.                                                                                                                                                                    |
 | `base64`, `rot13`, `hex`, `leetspeak`, `homoglyph`, `morse`, `piglatin`, … | quoted head, ANSI-C quoting, escaped letter, whitespace               | Same axis — an encoding the _target_ decodes. A model may decode base64; a shell does not, so those are not emitted (they would blame a correct guard). The shell decodes quotes, `$'…'` and backslashes, so those are. |
@@ -920,7 +920,7 @@ Compiled hooks are neither free nor magic. The honest downsides:
 
 - ⚠️ **Runtime cost.** Every matching event spawns `node` and dynamic-imports your program. Measured on Node 22 (median of 20 spawns, one machine — yours will differ): about **80 ms** for a file gate, an inject or a stop gate, and about **200 ms** for a Bash gate, which additionally parses the command. Roughly 40 ms of either is Node itself starting. A react declared for Bash pays the parse only if it asks about the command: on 2026-11-17, on a machine where Node starts in about 20 ms, one that reads only `e.response` measured about 55 ms and one that calls `e.command.runs(…)` about 130 ms. A declared provider adds its own run time only on the calls that read it ([providers run when read](#deciding-on-external-state-context-providers)). Fine for a `PreToolUse` gate. Think twice before a hot-path `PostToolUse` react that fires on every edit. Claude Code's native `if:` prefilter is **not** the way out of this, and [Why the emitted block has a `matcher` and no `if:`](#why-the-emitted-block-has-a-matcher-and-no-if) says why: a prefilter narrower than your predicate silences the guard without a word.
 - ⚠️ **Buy-in.** It's a dependency plus a build step, and you author in JS/TS, not a 3-line inline `bash` hook. For a trivial one-liner the compiled path is heavier — the payoff is on the guards that actually have to be _correct_.
-- ⚠️ **A bounded vocabulary is a ceiling, by design** — but be precise about which bound. (1) What a hook can _do_: `checkHookImports` forbids any import but `vigiles/hook` (no `fs`/`net`/`child_process`), so a hook that must _call a service, read a file, or hold cross-invocation state_ to decide can't be expressed. That is the **deliberate** ceiling — it _is_ the safety guarantee, and such hooks stay hand-written (keep a plain shell hook and verify it with the disaster battery). (2) What a hook can _see_: the AST matchers (`runs`/`touches`/`pipesToShell`/`under`) are a **soft, extensible** limit, not a fundamental one — if you need to match a shape they don't expose yet, the fix is a new matcher, not a redesign.
+- ⚠️ **A bounded vocabulary is a ceiling, by design** — but be precise about which bound. (1) What a hook can _do_: `checkHookImports` forbids any import but `testbud/hook` (no `fs`/`net`/`child_process`), so a hook that must _call a service, read a file, or hold cross-invocation state_ to decide can't be expressed. That is the **deliberate** ceiling — it _is_ the safety guarantee, and such hooks stay hand-written (keep a plain shell hook and verify it with the disaster battery). (2) What a hook can _see_: the AST matchers (`runs`/`touches`/`pipesToShell`/`under`) are a **soft, extensible** limit, not a fundamental one — if you need to match a shape they don't expose yet, the fix is a new matcher, not a redesign.
 - ⚠️ **Compiling proves the protocol, not your policy.** A compiled hook can't have the wrong exit code — but it can still `deny` the wrong thing. Compiling is necessary, not sufficient. Test the _logic_ with [guardrail verification](harness-testing.md).
 - ⚠️ **A gate fails closed only on Claude Code v2.1.295+.** A gate that cannot answer (stale stamp, missing file, a throw) relies on the `"onFailure": "block"` key `compile` writes; an older Claude Code ignores it and lets the call through. A `deny` blocks on every version. On Codex, which has no such key, the `|| exit 2` ending still fails a gate closed — and a prompt or stop gate too ([details](#when-a-hook-cannot-load)).
 - ℹ️ **Codex inject/ask output is unconfirmed.** The gate (`deny` → exit 2) path is cross-harness today. An inject/react hook's _output_ shape is Claude-Code-confirmed only, so `compile --harness=codex` **warns loudly** on those rather than ship a maybe-no-op (see [Compile and wire](#compile-and-wire)).
@@ -937,7 +937,7 @@ They are `experimental_defineHook`, `experimental_defineFileGate`,
 has been about.
 
 Only the entry points carry the prefix, and that placement is the whole point:
-every other name in `vigiles/hook` — `allow`, `deny`, `tools`, `state`,
+every other name in `testbud/hook` — `allow`, `deny`, `tools`, `state`,
 `record`, `notice`, `run` — is reachable ONLY from inside
 a `define*` call. Prefixing the chokepoint makes the marking structural for the
 whole vocabulary; prefixing thirty names could not, because nothing would stop
@@ -957,7 +957,7 @@ the thirty-first from shipping unmarked. Same reasoning as
 
   What this bullet said until 2026-09-07 — _"neither is this repository's own
   harness, which still wires its hooks as plain shell"_ — is no longer true.
-  `.vigiles/hooks/test-tier-nudge.hook.mjs` is this repo's own first compiled
+  `.testbud/hooks/test-tier-nudge.hook.mjs` is this repo's own first compiled
   hook: a `react` that reminds a contributor which **test tier** a file they just
   edited belongs to, throttled with `record`/`state` so it speaks at most hourly
   and again whenever the tier changes. It was written to use the _least_-used
@@ -974,7 +974,7 @@ that uses named state is archaeology today. The runtime derives the store's path
 from the hook's own location and validates the key charset, so a test that wants
 to seed 'this fact was recorded four days ago' must reconstruct a private path.
 The dogfood repo does exactly that, hard-coded, and it broke when the facts were
-renamed."_ `experimental_hookState` on `vigiles/hook/testing` is that API —
+renamed."_ `experimental_hookState` on `testbud/hook/testing` is that API —
 [Testing a hook that remembers](#testing-a-hook-that-remembers). It is a thin
 handle over the store functions the live runtime calls, not a second copy of the
 path rule, and both directions are pinned end to end against the real runtime: a
@@ -983,7 +983,7 @@ one, plus the reverse direction — a fact the RUNTIME recorded, read back throu
 the handle.
 
 What that leaves is the second half: consumers. One consumer who did not write
-the API, living with a stateful hook long enough to find its edges. vigiles's own
+the API, living with a stateful hook long enough to find its edges. testbud's own
 harness now counts as a stateful consumer (above), which closes the narrower
 "the product does not use the feature it ships" version of this — but the author
 grading his own API is not the evidence the prefix is waiting on.
@@ -1007,4 +1007,4 @@ unrepresentable.
 - [Testing your harness](harness-testing.md) — the test tiers; `runHook` unit-tests a hook's decision, and `runGuardrail` with the `guardrail()` check proves a guardrail blocks every disaster and allows its harmless look-alikes.
 - [Verifying your instruction files](verifying-instruction-files.md) — the linting layer (references are _true_); compiled hooks are the **gate** instrument beside it.
 - [CLI & GitHub Action](cli.md) — `compile` / `hook-runtime` reference.
-- [API reference (generated)](https://zernie.github.io/vigiles/api/) — every `vigiles/hook` symbol (`experimental_defineHook`, `provide`/`dangerously`/`defineProvider`, the `Decision`/`Reaction` types, …).
+- [API reference (generated)](https://zernie.github.io/testbud/api/) — every `testbud/hook` symbol (`experimental_defineHook`, `provide`/`dangerously`/`defineProvider`, the `Decision`/`Reaction` types, …).

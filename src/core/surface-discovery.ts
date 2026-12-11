@@ -8,7 +8,7 @@
  * once — it is the DIALECT (what the harness understands) and the SEARCH PATH
  * (where to look) — so a repo whose skills sit somewhere no shipped layout names
  * was not merely unread, it was graded anyway. Measured by an outside adopter
- * (#240, vigiles 27.2.0): 37 skills, 24 over-budget descriptions and 14 missing
+ * (#240, testbud 27.2.0): 37 skills, 24 over-budget descriptions and 14 missing
  * bundled resources under `.ai/` produced
  *
  *     Detected harness: codex
@@ -23,7 +23,7 @@
  * Discovery is the DOMAIN's job and an adapter cannot widen it. A harness
  * adapter answers only the pure question `claims(path)` — "is this path mine?" —
  * so it can LABEL what was already found and nothing else. The property:
- * **registering a new adapter cannot make vigiles read more in anyone's
+ * **registering a new adapter cannot make testbud read more in anyone's
  * repository.** The rejected alternative (each adapter declares roots, the audit
  * walks the union) inverts that: adding a Cursor adapter would start reading
  * `.cursor/rules` in every user's repo, and a surface no adapter declared would
@@ -55,7 +55,7 @@
  * to the repository root; this bound covers `<root>/.agents/skills` only, so a
  * subdirectory's own `.agents/skills` stays invisible. Reaching it means walking
  * arbitrary directories, which is exactly what the paragraph above refuses. For
- * the normal case — `vigiles audit` at the repo root — the root IS the whole
+ * the normal case — `testbud audit` at the repo root — the root IS the whole
  * walk-up chain, so the gap is a monorepo subpackage, not the common shape.
  *
  * Pure, IO-free and Node-free ON PURPOSE, exactly as `surface-scopes.ts` is: the
@@ -277,7 +277,7 @@ export function layoutClaims(layout: PluginLayout, path: string): boolean {
  * is an ERROR the owner can act on ({@link unresolvedDeclaredRoots}).
  *
  * ⚠️ A declaration is the REPO OWNER's, never an adapter's. Nothing here lets a
- * harness widen what vigiles reads in someone else's repository — the property
+ * harness widen what testbud reads in someone else's repository — the property
  * the module header exists to protect. See `research/audit-harness-dx.md` §9.
  */
 export function declaredRootClaims(
@@ -328,7 +328,7 @@ export interface DeclaredRootScope {
  * 🔴 WHY THIS IS AN ERROR AND NOT A WARNING. A root under a harness whose layout
  * keeps that surface somewhere else is not a near-miss, it is a statement that
  * cannot be true: `{"codex": {"roots": [".ai"]}}` over a `.ai/skills/` tree makes
- * vigiles look at `.ai/.agents/skills/` and `.ai/prompts/`, finds neither, reads
+ * testbud look at `.ai/.agents/skills/` and `.ai/prompts/`, finds neither, reads
  * nothing, and changes not one line of the report. The owner wrote a line
  * believing their skills were now graded. Silence there is the tool agreeing.
  *
@@ -352,7 +352,7 @@ export function unresolvedDeclaredRoots(
       const looked = declaredRootDirs(scope.layout, [root]);
       if (looked.some((d) => dirExists(d))) continue;
       out.push(
-        `.vigilesrc.json: harnesses["${scope.harness}"].roots names "${root}", ` +
+        `.testbudrc.json: harnesses["${scope.harness}"].roots names "${root}", ` +
           `but ${scope.harness} reads no surface there — nothing would be graded and ` +
           `nothing would be said.\n` +
           `  Looked for: ${looked.length === 0 ? "(this harness declares no surface dirs)" : looked.map((d) => `${d}/`).join(", ")}\n` +
@@ -368,7 +368,7 @@ export function unresolvedDeclaredRoots(
  * The discovered surfaces NO registered harness claims — the finding.
  *
  * `claimers` is every registered adapter's `claims`, so "unclaimed" means "no
- * harness vigiles knows about reads this", not "the detected harness does not".
+ * harness testbud knows about reads this", not "the detected harness does not".
  * That distinction is the whole point of discovering before detecting: a repo
  * carrying both `.claude/skills` and `.agents/skills` has each half claimed by a
  * different adapter and neither is a finding, while #240's `.ai/skills` is
@@ -473,7 +473,7 @@ function knownHomes(
  * the claim rule would come to disagree.
  *
  * `declared` is the repo owner's opt-in: one entry per harness declared in
- * `.vigilesrc.json#harnesses`, each carrying the roots declared under it and the
+ * `.testbudrc.json#harnesses`, each carrying the roots declared under it and the
  * LAYOUT those roots are read with. It joins the claimers rather than filtering
  * the findings afterwards, so "no harness reads this" and "this is read" stay
  * ONE question with one answer. Omitted by the browser scan, which has no
@@ -511,11 +511,11 @@ export function unclaimedSurfaceFindings(
   ).map((d) => ({
     ...d,
     message:
-      `${d.dir}/ holds ${plural(d.kind, d.count)} that no harness vigiles knows about reads, ` +
+      `${d.dir}/ holds ${plural(d.kind, d.count)} that no harness testbud knows about reads, ` +
       `so none of it is in this grade. Three ways out: keep it where it is and say so in ` +
-      `.vigilesrc.json (\`{"harnesses":{"${exampleHarness}":{"roots":["${d.root === "" ? "." : d.root}"]}}}\` ` +
+      `.testbudrc.json (\`{"harnesses":{"${exampleHarness}":{"roots":["${d.root === "" ? "." : d.root}"]}}}\` ` +
       `— see docs/configuration.md), audit it on its own ` +
-      `(\`vigiles audit ${d.root === "" ? "." : d.root}\`), or move it somewhere a harness ` +
+      `(\`testbud audit ${d.root === "" ? "." : d.root}\`), or move it somewhere a harness ` +
       `loads from (${knownHomes(layouts, d.kind)
         .map((h) => `\`${h}/\``)
         .join(", ")}).`,
@@ -542,7 +542,7 @@ export interface LayoutHelpers {
 }
 
 /**
- * The layout helpers, grouped: `vigiles/harness/kit` exports this as `layouts`.
+ * The layout helpers, grouped: `testbud/harness/kit` exports this as `layouts`.
  *
  * @public
  */

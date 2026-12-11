@@ -3,7 +3,7 @@ name: switch-name-format
 description: Switch name rendering to "last, first"
 ---
 
-<!-- vigiles:result "npm test" -->
+<!-- testbud:result "npm test" -->
 
 # Switch to "last, first" name format
 

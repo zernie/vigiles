@@ -1,6 +1,6 @@
 /**
  * Did the project's instruction files reach the model? — the per-trial evidence
- * `runEval` scores a trial on (vigiles#416).
+ * `runEval` scores a trial on (testbud#416).
  *
  * 🔴 WHY THIS EXISTS. A trial answers "how does the model behave WITH these
  * instructions", so a scored trial needs evidence the instructions were there.
@@ -37,7 +37,7 @@ export interface ExpectedInstruction {
 export type UnobservableWhy =
   /** The harness has a channel, but this run wrote no request body to read. */
   | "no-request-body"
-  /** The harness has no request-body channel vigiles can read. */
+  /** The harness has no request-body channel testbud can read. */
   | "harness-has-no-channel"
   /** The eval spec set `experimental_contextCheck: false`. */
   | "opted-out"

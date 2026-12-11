@@ -34,7 +34,7 @@
  *      > as aliases.
  *
  *    and ships `tools: Agent(worker, researcher), Read, Bash` as a worked
- *    example. vigiles rejected the current name, accepted the deprecated one,
+ *    example. testbud rejected the current name, accepted the deprecated one,
  *    and told orchestrator subagents to delete the one tool they exist to use.
  *  - FOUR NAMES WE HELD DO NOT EXIST. `MultiEdit`, `BashOutput`, `KillBash` and
  *    `LS` appear ZERO times across all six vendor doc pages fetched (hooks,
@@ -60,7 +60,7 @@
  *   > Your exact tool set depends on your provider, platform, and settings.
  *
  * Availability is therefore a function of foreground/background, spawn depth,
- * `permissionMode`, model, provider and settings — none of which vigiles can
+ * `permissionMode`, model, provider and settings — none of which testbud can
  * read off a `tools:` line. `conditional` records the condition and reports it
  * as a note. Evaluating those conditions (two of them are decidable from
  * frontmatter we already parse — `ExitPlanMode` against the agent's own
@@ -131,7 +131,7 @@ export const claudeCodeHookEventNames = [
 
 /**
  * The 19 built-ins the vendor names as the set a BACKGROUND subagent keeps —
- * the default case, and the only tool set vigiles can assume without reading
+ * the default case, and the only tool set testbud can assume without reading
  * conditions it cannot see.
  */
 export const claudeCodeAvailableAgentTools = [
@@ -187,11 +187,11 @@ const BACKGROUND_AND_MODEL =
  * Tools the platform removes only under a stated condition — the qualified
  * entries of the first filter, plus the built-ins that survive in the
  * foreground but not in the background. Declaring one is legitimate, so none
- * of these is scored; the condition is reported and vigiles stops there.
+ * of these is scored; the condition is reported and testbud stops there.
  */
 export const claudeCodeConditionalAgentToolNames = [
   "Agent",
-  // The rename runs the OTHER WAY from what vigiles used to encode: `Task` is
+  // The rename runs the OTHER WAY from what testbud used to encode: `Task` is
   // the old name and still works as an alias, `Agent` is the current one.
   "Task",
   "ExitPlanMode",

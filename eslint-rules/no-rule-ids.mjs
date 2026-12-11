@@ -1,5 +1,5 @@
 /**
- * An ESLint check on vigiles' OWN source code. vigiles ships product rules
+ * An ESLint check on testbud' OWN source code. testbud ships product rules
  * (`skill-resource-resolves`, `hook-events`, …) that it runs on users'
  * repositories; this check stops generic code — core, app, the CLI, tests —
  * from hardcoding the NAME of one of those product rules, so a rule's id lives
@@ -32,7 +32,7 @@
  *
  * The mechanism is `./no-foreign-names.mjs`, shared with `local/no-harness-names`.
  * Today's sites are grandfathered in `eslint-suppressions.json` (ESLint 10
- * refuses to let a file's count grow); reaching zero is vigiles#390.
+ * refuses to let a file's count grow); reaching zero is testbud#390.
  */
 import { foreignNamesRule } from "./no-foreign-names.mjs";
 

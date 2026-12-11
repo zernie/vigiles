@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PROJECT_DIR}/.vigiles/hook-check.sh\" || exit 0"
+            "command": "sh \"${CLAUDE_PROJECT_DIR}/.testbud/hook-check.sh\" || exit 0"
           }
         ]
       }
@@ -36,7 +36,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty') && case \"$(basename \"$FILE\")\" in eslint.config.*|.eslintrc*|package.json|pyproject.toml|Cargo.toml) npx vigiles generate-types 2>&1 || true ;; esac && case \"$FILE\" in *.spec.ts) npx vigiles compile 2>&1 || true ;; esac"
+            "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty') && case \"$(basename \"$FILE\")\" in eslint.config.*|.eslintrc*|package.json|pyproject.toml|Cargo.toml) npx testbud generate-types 2>&1 || true ;; esac && case \"$FILE\" in *.spec.ts) npx testbud compile 2>&1 || true ;; esac"
           }
         ]
       },
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/dist/cli.js\" hook-runtime run-program \"${CLAUDE_PROJECT_DIR}/.vigiles/hooks/docs-drift-nudge.hook.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/dist/cli.js\" hook-runtime run-program \"${CLAUDE_PROJECT_DIR}/.testbud/hooks/docs-drift-nudge.hook.mjs\"",
             "onFailure": "continue"
           }
         ]
@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/dist/cli.js\" hook-runtime run-program \"${CLAUDE_PROJECT_DIR}/.vigiles/hooks/test-tier-nudge.hook.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/dist/cli.js\" hook-runtime run-program \"${CLAUDE_PROJECT_DIR}/.testbud/hooks/test-tier-nudge.hook.mjs\"",
             "onFailure": "continue"
           }
         ]
@@ -76,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty') && case \"$FILE\" in *.md) [ -f \"$FILE\" ] && head -1 \"$FILE\" | grep -q 'vigiles:sha256:' && { SPEC=$(head -1 \"$FILE\" | sed -n 's/.*compiled from \\(.*\\) -->/\\1/p'); echo \"BLOCKED: Edit $SPEC instead.\" >&2; exit 2; } ;; esac; exit 0"
+            "command": "FILE=$(cat | jq -r '.tool_input.file_path // empty') && case \"$FILE\" in *.md) [ -f \"$FILE\" ] && head -1 \"$FILE\" | grep -q 'testbud:sha256:' && { SPEC=$(head -1 \"$FILE\" | sed -n 's/.*compiled from \\(.*\\) -->/\\1/p'); echo \"BLOCKED: Edit $SPEC instead.\" >&2; exit 2; } ;; esac; exit 0"
           }
         ]
       }

@@ -1,5 +1,5 @@
 /**
- * vigiles — Deterministic proof system for self-evolving specifications.
+ * testbud — Deterministic proof system for self-evolving specifications.
  *
  * Six algorithms that verify spec mutations without any LLM dependency:
  *

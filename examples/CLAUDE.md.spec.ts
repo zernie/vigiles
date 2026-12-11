@@ -1,14 +1,14 @@
 /**
- * Example: CLAUDE.md specification for the vigiles project itself.
+ * Example: CLAUDE.md specification for the testbud project itself.
  *
  * This is the source of truth. CLAUDE.md is a compiled build artifact.
- * Run `vigiles compile` to generate CLAUDE.md from this spec.
+ * Run `testbud compile` to generate CLAUDE.md from this spec.
  */
 import { instructionFile, guidance, file, prose } from "../src/core/spec.js";
 
 export default instructionFile({
   sections: {
-    positioning: `vigiles compiles \`.spec.ts\` files to instruction files (CLAUDE.md, AGENTS.md, or any markdown target). The spec is the source of truth. The markdown is a build artifact.
+    positioning: `testbud compiles \`.spec.ts\` files to instruction files (CLAUDE.md, AGENTS.md, or any markdown target). The spec is the source of truth. The markdown is a build artifact.
 
 The linter cross-referencing engine is the core of the tool: \`enforce("@typescript-eslint/no-floating-promises")\` verifies the rule exists AND is enabled in your linter config. Same across 11 catalogs — ESLint, Stylelint, Ruff, Clippy, Pylint, RuboCop, Cedar, detekt, ktlint, Checkstyle, and golangci-lint.
 
@@ -17,7 +17,7 @@ The linter cross-referencing engine is the core of the tool: \`enforce("@typescr
     // Pointers sit next to the decisions they belong to, as file() refs —
     // verified at compile time. (No `keyFiles` map: it is deprecated, and a
     // list of where files are is something the agent finds by itself.)
-    architecture: prose`Three rule kinds in specs: \`enforce()\` (delegated to an external linter — vigiles verifies the rule exists and is enabled), \`guard()\` (a path→command guard, e.g. recompile when a spec changes), and \`guidance()\` (prose only).
+    architecture: prose`Three rule kinds in specs: \`enforce()\` (delegated to an external linter — testbud verifies the rule exists and is enabled), \`guard()\` (a path→command guard, e.g. recompile when a spec changes), and \`guidance()\` (prose only).
 
 A spec change starts in ${file("src/core/spec.ts")} (types + builders) and is compiled to markdown with a SHA-256 hash by ${file("src/core/compile.ts")}. Linter cross-referencing (11 catalogs incl. Cedar + JVM/Go) is ${file("src/core/linters.ts")}; the \`.d.ts\` that turns typos into type errors comes from ${file("src/core/generate-types.ts")}.`,
   },
@@ -31,7 +31,7 @@ A spec change starts in ${file("src/core/spec.ts")} (types + builders) and is co
 
   rules: {
     "zero-config-by-default": guidance(
-      "vigiles compile should work with just a .spec.ts file. Config exists only for overrides (maxRules, maxTokens).",
+      "testbud compile should work with just a .spec.ts file. Config exists only for overrides (maxRules, maxTokens).",
     ),
 
     "never-skip-tests": guidance(
@@ -39,7 +39,7 @@ A spec change starts in ${file("src/core/spec.ts")} (types + builders) and is co
     ),
 
     "dont-reimplement-linters": guidance(
-      "Architectural linting belongs in ast-grep/Dependency Cruiser/Steiger. Per-file code rules belong in ESLint/Ruff/Clippy. vigiles owns: compilation, linter cross-referencing, type generation, and stale reference detection.",
+      "Architectural linting belongs in ast-grep/Dependency Cruiser/Steiger. Per-file code rules belong in ESLint/Ruff/Clippy. testbud owns: compilation, linter cross-referencing, type generation, and stale reference detection.",
     ),
 
     "format-before-commit": guidance(
@@ -50,7 +50,7 @@ A spec change starts in ${file("src/core/spec.ts")} (types + builders) and is co
       "This is a public repo. Claude Code session URLs are private and must not appear in commits or PRs.",
     ),
 
-    // Example: an enforce() rule delegates to a real linter — vigiles verifies
+    // Example: an enforce() rule delegates to a real linter — testbud verifies
     // the rule exists AND is enabled at compile time. (Commented out because
     // this is a demo spec, not the project's actual spec — see the root
     // CLAUDE.md.spec.ts for the full set, including guard() rules.)

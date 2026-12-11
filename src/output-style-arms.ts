@@ -34,7 +34,7 @@ export interface OutputStyleArms {
 /**
  * The with/without arms for the style at `path`, on a given adapter, after one
  * free run on `host` proved the style reaches the model. The public door is
- * `experimental_outputStyleArms` on `vigiles/eval`, which drives the default
+ * `experimental_outputStyleArms` on `testbud/eval`, which drives the default
  * harness on the real machine.
  */
 export async function outputStyleArmsWith(
@@ -43,7 +43,7 @@ export async function outputStyleArmsWith(
   host: WorldHost,
 ): Promise<OutputStyleArms> {
   // Every harness-test run has a throwaway HOME: this run happens on every
-  // import of an eval file (even `vigiles eval --check`), so it must not read
+  // import of an eval file (even `testbud eval --check`), so it must not read
   // the machine's user config or run as the session that imported it.
   const preflight = await runHarnessTestOn(host, adapter, {
     project: { files: {} },

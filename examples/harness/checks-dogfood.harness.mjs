@@ -8,7 +8,7 @@
  *
  * This is the revamped surface used for real (not just unit-tested with fakes).
  * Runs with the `claude` CLI and NO key:
- *   npx vigiles test examples/harness/checks-dogfood.harness.mjs
+ *   npx testbud test examples/harness/checks-dogfood.harness.mjs
  */
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";

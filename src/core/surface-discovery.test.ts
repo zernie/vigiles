@@ -77,7 +77,7 @@ test("a surface no registered harness claims is a finding; a claimed one is not"
   assert.equal(findings[0].dir, ".ai/skills");
   assert.equal(findings[0].count, 2);
   assert.equal(findings[0].kind, "skill");
-  assert.match(findings[0].message, /vigiles audit \.ai/);
+  assert.match(findings[0].message, /testbud audit \.ai/);
 });
 
 /**

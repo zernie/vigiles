@@ -60,7 +60,7 @@ const flat: HookProtocol = {
 
 const site = {
   harness: "fake",
-  packageDir: "node_modules/vigiles",
+  packageDir: "node_modules/testbud",
   packageManager: "pnpm",
 };
 
@@ -82,10 +82,10 @@ describe("the row", () => {
   test("runs the installed entry, anchored when the harness has a project dir", () => {
     // Guards: a row that does not run the entry, or whose path moves with the cwd.
     expect(initHookCommand(nested, "pre-edit", site)).toBe(
-      'node "$ROOT"/node_modules/vigiles/dist/hook-entry.js fake pre-edit || true',
+      'node "$ROOT"/node_modules/testbud/dist/hook-entry.js fake pre-edit || true',
     );
     expect(initHookCommand(flat, "post-edit", site)).toBe(
-      "node node_modules/vigiles/dist/hook-entry.js fake post-edit || true",
+      "node node_modules/testbud/dist/hook-entry.js fake post-edit || true",
     );
   });
 
@@ -103,7 +103,7 @@ describe("ownership is a closed set", () => {
     const owned = ownedInitCommands("fake", nested, 2);
     const member = {
       harness: "fake",
-      packageDir: "../../node_modules/vigiles",
+      packageDir: "../../node_modules/testbud",
       packageManager: "bun",
     };
     // Guards: a row an earlier run wrote for another manager or member read as foreign, so kept twice.

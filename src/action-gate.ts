@@ -1,5 +1,5 @@
 /**
- * vigiles — Action gates (the dynamic-workflow reframe).
+ * testbud — Action gates (the dynamic-workflow reframe).
  *
  * A skill gate is bound to a *step* (a fixed position in a plan). When the plan
  * is generated at runtime (dynamic workflows), the step is the wrong unit. An
@@ -9,10 +9,10 @@
  *
  * It is the same deterministic gate primitive (reuses `runGate` + the
  * author-time reference resolution), re-anchored from step → action. Delivered
- * as a PostToolUse hook (`vigiles hook-runtime action`): exit 2 blocks the action and
+ * as a PostToolUse hook (`testbud hook-runtime action`): exit 2 blocks the action and
  * feeds the reason back, exit 0 allows it.
  *
- * Config: `.vigiles/action-gates.json` → `{ "gates": [ { on, gate, when? } ] }`.
+ * Config: `.testbud/action-gates.json` → `{ "gates": [ { on, gate, when? } ] }`.
  * The gate command may contain `{file}`, substituted with the action's path.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -85,9 +85,9 @@ export function evaluateAction(
   return { allow: true, message: "" };
 }
 
-/** Load action gates from `.vigiles/action-gates.json`. */
+/** Load action gates from `.testbud/action-gates.json`. */
 export function loadActionGates(cwd: string): ActionGate[] {
-  const p = resolve(cwd, ".vigiles/action-gates.json");
+  const p = resolve(cwd, ".testbud/action-gates.json");
   if (!existsSync(p)) return [];
   try {
     const parsed = JSON.parse(readFileSync(p, "utf-8")) as {

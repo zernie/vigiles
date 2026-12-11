@@ -1,7 +1,7 @@
 /**
  * Claude Code's request-body channel — what the eval's per-trial context check
  * reads to see whether the project's instruction files reached the model
- * (vigiles#416).
+ * (testbud#416).
  *
  * The channel, measured on Claude Code 2.1.330 with the mock model
  * (`CLAUDE_CODE_ENABLE_TELEMETRY=1` + `OTEL_LOG_RAW_API_BODIES=file:<dir>`): the
@@ -123,7 +123,7 @@ export function captureEnv(dir: string): Readonly<Record<string, string>> {
  * trial's work dir and never in it, so no cache snapshot can carry a body.
  */
 function openChannel(): RequestChannel {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-requests-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-requests-"));
   return {
     env: captureEnv(dir),
     dir,

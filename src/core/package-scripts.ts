@@ -29,7 +29,7 @@ export interface NpmProject {
   readonly hasServerJs: boolean;
 }
 
-// Only the part vigiles reads is checked; every other key passes through.
+// Only the part testbud reads is checked; every other key passes through.
 // A `scripts` that is not a string→string map is malformed even though the
 // JSON parses (`"scripts": []`, `"scripts": {"test": 1}`).
 const PackageJson = z.looseObject({

@@ -1,18 +1,18 @@
 /**
  * Cross-runner constraint: the harness helpers + matchers work under **jest**.
  *
- * Same `vigilesMatchers` object as the vitest test — proving the integration is
- * genuinely runner-agnostic. vigiles is an ES module package; jest requires its
+ * Same `testbudMatchers` object as the vitest test — proving the integration is
+ * genuinely runner-agnostic. testbud is an ES module package; jest requires its
  * CommonJS copies through package.json `exports`, by package name, as a user
  * would (no ESM flags, no babel — see jest.config.cjs `transform: {}`). Pure — no
  * model, no claude.
  *
  *   npm run test:jest
  */
-const { compare, assertImproves } = require("vigiles/eval");
-const { check, assertChecks } = require("vigiles");
+const { compare, assertImproves } = require("testbud/eval");
+const { check, assertChecks } = require("testbud");
 const checksCases = require("./checks-cases.cjs");
-// Matchers are registered by the `vigiles/jest` entry via setupFilesAfterEnv
+// Matchers are registered by the `testbud/jest` entry via setupFilesAfterEnv
 // (jest.config.cjs) — this file asserts that wiring works end-to-end.
 
 const report = {
@@ -34,7 +34,7 @@ const result = {
   cleanup: () => {},
 };
 
-test("vigilesMatchers register and work under jest", () => {
+test("testbudMatchers register and work under jest", () => {
   expect(result).toHaveCreated("DONE");
   expect(result).not.toHaveCreated("MISSING");
   expect(report).toBeatBaseline("vanilla", "gated", "caught");

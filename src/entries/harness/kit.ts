@@ -1,22 +1,22 @@
-// 🔴 PUBLIC ENTRY POINT `vigiles/harness/kit` — every export here is a promise to users. The default for a
+// 🔴 PUBLIC ENTRY POINT `testbud/harness/kit` — every export here is a promise to users. The default for a
 // symbol is INTERNAL. It is exported only if (a) a NAMED external consumer uses it, or (b) it is
 // a deliberate extension point listed in STABILITY.md (the adapter kit is the example). "Might
-// be useful" is neither. Review point: the diff of `api-surface/vigiles-harness-kit.api.md`, which
+// be useful" is neither. Review point: the diff of `api-surface/testbud-harness-kit.api.md`, which
 // `npm run api:check` fails on.
 /**
- * `vigiles/harness/kit` — the harness-adapter authoring kit.
+ * `testbud/harness/kit` — the harness-adapter authoring kit.
  *
- * Everything you need to teach vigiles a new harness, in one import: the five
+ * Everything you need to teach testbud a new harness, in one import: the five
  * port interfaces to implement, the `HarnessAdapter` bundle that groups them,
  * the conformance kit to validate yours, and the driver ports the test and
- * eval runners call. vigiles ships a Claude Code adapter; building your own is welcome and
+ * eval runners call. testbud ships a Claude Code adapter; building your own is welcome and
  * supported — see `docs/authoring-an-adapter.md`.
  *
  *   import {
  *     type HarnessAdapter, type HarnessDialect, type PluginLayout,
  *     type HarnessRuntime, type HookProtocol, type ModelMock,
  *     conformance,
- *   } from "vigiles/harness/kit";
+ *   } from "testbud/harness/kit";
  *
  *   export const myHarnessAdapter = {
  *     name: "my-harness", …
@@ -227,7 +227,7 @@ export type {
 } from "../../adapter-conformance.js";
 // The capability probes: each key of the adapter's `harnessTest` record proven
 // on the real binary (declared present) or refused by the runner (declared
-// absent). The runner is passed in: `runHarnessTest` from `vigiles`.
+// absent). The runner is passed in: `runHarnessTest` from `testbud`.
 export {
   experimental_runCapabilityProbe,
   type CapabilityKey,

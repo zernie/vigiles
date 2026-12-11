@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { withVigilesRunner } from "./core/eval-load-phase.js";
+import { withTestbudRunner } from "./core/eval-load-phase.js";
 import type { RegressionCaseSpec } from "./core/regression-case.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { caseWorldHost } from "./host/case-world.io.js";
@@ -155,7 +155,7 @@ const qualify = (
   r: Repo,
   s: RegressionCaseSpec = spec(r),
 ): Promise<Qualification> =>
-  withVigilesRunner("eval-cli", () =>
+  withTestbudRunner("eval-cli", () =>
     qualifyCase(host, { top: r.repo, lock: scoringLock() }, s),
   );
 
@@ -309,7 +309,7 @@ describe("qualifyCase: faults", () => {
     expect(roots.map(existsSync)).toEqual([false]);
   });
 
-  it("throws when a control vigiles built is not scored as built", async () => {
+  it("throws when a control testbud built is not scored as built", async () => {
     const r = fixture();
     const { host, roots } = recording({
       // Every control reads as an untouched tree: gold's edit was lost.

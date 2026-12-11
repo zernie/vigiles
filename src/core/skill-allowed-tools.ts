@@ -14,7 +14,7 @@
  *    the main session ({@link skillToolVocabulary});
  *  - an MCP tool (the dialect's `mcpToolPattern`);
  *  - an unknown name with no near match (`MultiEdit`, `BashOutput`, a tool
- *    newer than the catalog): vigiles cannot tell a retired or new tool from
+ *    newer than the catalog): testbud cannot tell a retired or new tool from
  *    an invented one, and this check claims only typos;
  *  - a case-only difference (`read`): whether the harness matches case-blind is
  *    unverified ({@link typoOf});

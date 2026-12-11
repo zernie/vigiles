@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * A minimal but REAL MCP server over stdio (newline-delimited JSON-RPC 2.0),
- * for deterministic, offline tests of vigiles' MCP tool-reference verification
+ * for deterministic, offline tests of testbud' MCP tool-reference verification
  * (src/mcp.ts). It speaks the actual protocol — initialize + tools/list — and
  * exposes two tools (`echo`, `add`). No deps, no network.
  */

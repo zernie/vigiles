@@ -1,5 +1,5 @@
 
-=== vigiles ecosystem benchmark v0 (model: sonnet, 2 skill(s) × 5 task(s) × 5 trial(s)) ===
+=== testbud ecosystem benchmark v0 (model: sonnet, 2 skill(s) × 5 task(s) × 5 trial(s)) ===
 Metric triple: BILL (cost$) · TARGET (output tokens) · BLAST RADIUS (correctness).
 
 

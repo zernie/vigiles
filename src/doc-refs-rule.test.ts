@@ -37,7 +37,7 @@ let dir: string;
  * ref could not be checked at all, and an unchecked ref is not a finding (#742).
  */
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-doc-refs-rule-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-doc-refs-rule-"));
   writeFileSync(
     join(dir, "CLAUDE.md"),
     ["# Fixture", "", "```ts", 'cmd("npm run nope");', "```", ""].join("\n"),
@@ -56,7 +56,7 @@ function lintWith(rules: string | undefined): {
   out: string;
   exitCode: number;
 } {
-  const cfg = join(dir, ".vigilesrc.json");
+  const cfg = join(dir, ".testbudrc.json");
   if (rules === undefined) rmSync(cfg, { force: true });
   else writeFileSync(cfg, rules);
   const r = spawnSync("node", [CLI, "lint"], {

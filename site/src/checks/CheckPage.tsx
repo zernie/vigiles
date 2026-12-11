@@ -77,7 +77,7 @@ export function CheckPage({ slug }: { slug: string }) {
         className="inline-flex items-center gap-2 text-sm text-muted-foreground no-underline transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        vigiles checks
+        testbud checks
       </a>
 
       <div className="mt-8">
@@ -115,7 +115,7 @@ export function CheckPage({ slug }: { slug: string }) {
           Grade your own harness against this check and every other:
         </p>
         <code className="mt-3 inline-block rounded-md border border-border bg-card px-3 py-2 font-mono text-sm text-foreground">
-          $ npx vigiles audit
+          $ npx testbud audit
         </code>
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <a href="../../" className="text-accent no-underline hover:underline">

@@ -1,5 +1,5 @@
 /**
- * Adoptability preview — "what would vigiles catch in YOUR repo?"
+ * Adoptability preview — "what would testbud catch in YOUR repo?"
  *
  * The audit's adoption front door for a NON-adopter: instead of grading the hygiene
  * of an already-adopted spec, it shows the concrete bugs a spec WOULD catch today.
@@ -220,7 +220,7 @@ async function startDraft(
  * The prompt carries an instruction file that may be a stranger's, so the
  * model it starts is one whose actions nobody chose. It used to be the raw
  * runner with the user's real folder and env: the repo's hooks ran, any file
- * was readable and edits passed (vigiles#1158). Now the only runner accepted
+ * was readable and edits passed (testbud#1158). Now the only runner accepted
  * is one built from a sandboxed place, and the run's folder is a throwaway
  * one made here, so no option can point it at the user's tree.
  */
@@ -343,7 +343,7 @@ export function formatAdoptability(
   r: AdoptabilityResult,
   instructionFile: string,
 ): string {
-  const lines = ["Adoptability — what vigiles would lock in"];
+  const lines = ["Adoptability — what testbud would lock in"];
   if (r.total === 0) {
     lines.push(
       `  no machine-verifiable references found in ${instructionFile}.`,
@@ -351,7 +351,7 @@ export function formatAdoptability(
     return lines.join("\n");
   }
   lines.push(
-    `  vigiles drafted a spec from ${instructionFile}: ${String(r.total)} verifiable reference(s) found`,
+    `  testbud drafted a spec from ${instructionFile}: ${String(r.total)} verifiable reference(s) found`,
   );
   if (r.broken === 0) {
     lines.push("  ✓ all resolve right now — adopt a spec to keep it that way.");
@@ -362,7 +362,7 @@ export function formatAdoptability(
     lines.push(`    ✗ ${b.issue}`);
   }
   lines.push(
-    "  → run `vigiles init` to adopt the spec and catch these at edit time.",
+    "  → run `testbud init` to adopt the spec and catch these at edit time.",
   );
   return lines.join("\n");
 }

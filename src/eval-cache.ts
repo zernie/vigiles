@@ -1,5 +1,5 @@
 /**
- * vigiles — record/replay cache for the eval tier.
+ * testbud — record/replay cache for the eval tier.
  *
  * A real-model eval is slow and costs money, yet most iteration is on the
  * `measure` function, not the model call. This cache records each trial's raw
@@ -29,7 +29,7 @@ import { basename, join, relative, resolve, dirname } from "node:path";
 import { sha256short, type SHA256Hash } from "./core/hash.js";
 import {
   EVAL_CACHE_DIR,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "./local-files.js";
 import type { RunOut } from "./eval.js";
@@ -69,7 +69,7 @@ export interface CacheKeyInput {
   /** The resolved `.claude/settings.json` for the arm (or undefined). */
   readonly settings: unknown;
   /**
-   * Per-run env that affects model behaviour (e.g. `VIGILES_INTERCEPT_TOOLS`).
+   * Per-run env that affects model behaviour (e.g. `TESTBUD_INTERCEPT_TOOLS`).
    * Keyed because two intercept configs that share tool names — so produce
    * identical merged `settings` — still differ in their `when`/`denyReason`, which
    * lives only in the env. Omit when there's no model-affecting env.
@@ -116,7 +116,7 @@ export interface CacheRecord {
    */
   readonly stubCalls?: readonly StubCall[];
   /**
-   * Whether the run's instruction files reached the model (vigiles#416) — the
+   * Whether the run's instruction files reached the model (testbud#416) — the
    * evidence only, never the request body. Absent on a record made before the
    * check existed; a replay of one says "not checked".
    */
@@ -152,7 +152,7 @@ export function canonical(value: unknown): unknown {
  *
  * 4: a run the timeout killed used to be recorded as `code: 0` (`code ?? 0`);
  * it is now `-1` with `timedOut`, so a replayed old record would bring the clean
- * exit back (vigiles#416).
+ * exit back (testbud#416).
  *
  * 5: the key names the trial's world by digest (`subject`) instead of the
  * files written into a fixture dir, since an arm's project is now a copy.
@@ -222,8 +222,8 @@ export function readCache(dir: string, key: SHA256Hash): CacheRecord | null {
 
 /**
  * Write a cached record by key (creating the cache dir as needed). When `dir` is
- * the default `.vigiles/eval-cache`, the recorded runs are per-checkout, so the
- * `.vigiles/.gitignore` is kept current; a `cacheDir` the spec chose elsewhere is
+ * the default `.testbud/eval-cache`, the recorded runs are per-checkout, so the
+ * `.testbud/.gitignore` is kept current; a `cacheDir` the spec chose elsewhere is
  * the author's to place and is left alone.
  */
 export function writeCache(
@@ -234,7 +234,7 @@ export function writeCache(
   mkdirSync(dir, { recursive: true });
   if (
     basename(dir) === EVAL_CACHE_DIR &&
-    basename(dirname(dir)) === VIGILES_DIR
+    basename(dirname(dir)) === TESTBUD_DIR
   ) {
     ensureLocalFilesIgnored(dirname(dir));
   }

@@ -71,7 +71,7 @@ function Row({ row }: { row: ComparisonRow }) {
           className="mt-2 inline-block text-sm text-primary hover:underline"
           href={`../checks/${row.slug}/`}
         >
-          How vigiles checks it →
+          How testbud checks it →
         </a>
       )}
     </div>
@@ -98,7 +98,7 @@ export function ComparisonPage() {
         href="../"
         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> vigiles
+        <ArrowLeft className="h-4 w-4" /> testbud
       </a>
 
       <h1 className="mt-8 text-3xl font-bold tracking-tight sm:text-4xl">
@@ -137,9 +137,9 @@ export function ComparisonPage() {
           .
         </p>
         {/* ONE line, not a two-column header: at 390px the two-column version
-            collapsed into a four-line stack ("VIGILES / CATCHES / EVERY / ROW"). */}
+            collapsed into a four-line stack ("TESTBUD / CATCHES / EVERY / ROW"). */}
         <p className="mt-8 text-sm text-foreground">
-          vigiles catches every row below. The verdict on each is{" "}
+          testbud catches every row below. The verdict on each is{" "}
           <code className="rounded bg-muted/60 px-1 py-0.5 font-mono text-xs">
             {snapshot.tool}
           </code>{" "}
@@ -204,7 +204,7 @@ export function ComparisonPage() {
           read.
         </p>
         <pre className="mt-4 whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-background p-3 font-mono text-sm">
-          npx vigiles audit
+          npx testbud audit
         </pre>
       </section>
 

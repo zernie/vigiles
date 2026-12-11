@@ -1,5 +1,5 @@
 /**
- * Every `.vigilesrc.json` snippet the CLI prints for the user to paste is a
+ * Every `.testbudrc.json` snippet the CLI prints for the user to paste is a
  * config the real loader accepts (#764). The set of printers is the subject:
  * the audit hint once told the user to set `"harness"`, a key the schema had
  * replaced, so pasting the advice made `audit` and `lint` exit 2.

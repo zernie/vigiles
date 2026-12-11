@@ -16,7 +16,7 @@
  * names `site/` explicitly — but no rendering prompt is asserted quiet for
  * `landing-site`; the overlap is a `measureSelectionMatrix` question.
  *
- *   npx vigiles eval examples/harness/dogfood/screenshot.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/screenshot.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; runs where a key is. The thresholds are the
@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 const skillsDir = fileURLToPath(
   new URL("../../../.claude/skills/", import.meta.url),
 );
-const skill = "vigiles-loose-skills:screenshot";
+const skill = "testbud-loose-skills:screenshot";
 
 export default defineEval({
   measureTriggerRate: {
@@ -55,7 +55,7 @@ export default defineEval({
       "Crop and compress the screenshots in docs/.",
       "Add alt text to the images in the changelog.",
       "Rewrite the headline on the landing page; it reads cryptic.",
-      "Regenerate the vigiles logo with a darker palette.",
+      "Regenerate the testbud logo with a darker palette.",
       "Convert the hero PNG to a WebP.",
       "Fix the off-by-one in the frontmatter reader when the file starts with a BOM.",
       "Why is the site build failing on the Tailwind step?",

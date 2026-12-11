@@ -1,9 +1,9 @@
 /**
- * vigiles — eval regression gating (Phase C).
+ * testbud — eval regression gating (Phase C).
  *
  * The eval tier reports mean ± se per arm; `src/stats.ts` turns a gap into a
  * significance verdict. This module points that machinery at a *committed
- * baseline*: record one run's `EvalReport`s to `.vigiles/eval-baseline.json`,
+ * baseline*: record one run's `EvalReport`s to `.testbud/eval-baseline.json`,
  * then on a later run flag any arm×metric that moved **significantly in the bad
  * direction** vs. that baseline. "jest snapshots for agent behaviour, with a real
  * noise floor" — a bare pass-rate can't tell a true regression from sampling

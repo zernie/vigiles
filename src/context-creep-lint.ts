@@ -11,7 +11,7 @@
  * composition root fills with the file system, so this module does no I/O of
  * its own.
  *
- * WHY THE STORE IS COMMITTED, unlike `.vigiles/coverage.json`. Coverage records
+ * WHY THE STORE IS COMMITTED, unlike `.testbud/coverage.json`. Coverage records
  * what tests ran on THIS machine. The store records a property of the COMMIT:
  * every number in it is built from `committedTotal` and committed settings,
  * which leave out per-machine files, so two clones of one commit compute
@@ -96,7 +96,7 @@ export type MeasuredBundle =
 
 /** The rule's options that change what is measured against. */
 export interface ContextCreepLimits {
-  /** Per-part limits from `.vigilesrc.json`; each one missing keeps the harness's. */
+  /** Per-part limits from `.testbudrc.json`; each one missing keeps the harness's. */
   readonly limits?: LimitOverrides;
   /** The opt-in absolute ceiling on the scored instructions; no baseline lifts it. */
   readonly max?: number;
@@ -652,8 +652,8 @@ export function recordIfMissing(
 function compileStatus(line: StoreLine | undefined): string {
   if (line?.status === "ok") return "held at the baseline";
   if (line?.status === "finding")
-    return "grew past the baseline — `vigiles lint` fails";
-  return "not a finding — `vigiles lint` says why";
+    return "grew past the baseline — `testbud lint` fails";
+  return "not a finding — `testbud lint` says why";
 }
 
 /**

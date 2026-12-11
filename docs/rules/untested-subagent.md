@@ -40,11 +40,11 @@ It installs `<name>/SKILL.md` **skills** and decides "fired" by skill
 **selection** (`check.skill`), so an agent is not a surface it can address. The
 loose-skills form throws; the plugin form returns a _number_ for a surface it
 never installed, which is worse than an error. "Does Claude pick this subagent
-when it should?" is a real question — vigiles has no API for it yet.
+when it should?" is a real question — testbud has no API for it yet.
 
 ⚠️ `runEval` drives Claude Code and takes **no**
 `evalDriver` (only `measureTriggerRate` has that seam, and `runEvalWith` is not
-exported from `vigiles/eval`). On a harness other than Claude Code the eval
+exported from `testbud/eval`). On a harness other than Claude Code the eval
 tier has no public dispatch for a subagent yet — Codex has no subagent dir at all
 (its layout names no `agent` surface), so in practice this concerns OpenCode.
 
@@ -58,7 +58,7 @@ tier has no public dispatch for a subagent yet — Codex has no subagent dir at 
 
 | Value              | Behavior                                                |
 | ------------------ | ------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero when an agent is untested |
+| `"error"`          | `testbud lint` exits non-zero when an agent is untested |
 | `"warn"` (default) | Prints a warning, exits 0 — a nudge, not a gate         |
 | `false`            | Skip agent coverage entirely                            |
 
@@ -71,7 +71,7 @@ Scans `agents/*.md` and `.claude/agents/*.md`.
 
 ## What counts as "tested"
 
-**A recorded run first** (`.vigiles/coverage.json`), then **colocation** as the
+**A recorded run first** (`.testbud/coverage.json`), then **colocation** as the
 fallback — `agents/bar.harness.mjs` next to `agents/bar.md`. A test elsewhere
 that merely NAMES the agent does not count (that tier was removed 2026-08-11).
 See
@@ -94,7 +94,7 @@ must be this repo's own plugin name — another plugin's `bar` is not yours.
 ## Exemptions
 
 Every agent is held to this; the only opt-out is an explicit
-`<!-- vigiles:ignore-test -->` marker in the agent file, reported as `exempt`.
+`<!-- testbud:ignore-test -->` marker in the agent file, reported as `exempt`.
 
 ## Why
 

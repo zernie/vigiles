@@ -1,19 +1,19 @@
 /**
- * The hook command lines vigiles WRITES, and the one way they are recognised:
+ * The hook command lines testbud WRITES, and the one way they are recognised:
  * by IDENTITY with what `compile` would write (#361, #362).
  *
- * 🔴 VIGILES NEVER PARSES A HAND-WRITTEN HOOK COMMAND LINE. Two branches of
+ * 🔴 TESTBUD NEVER PARSES A HAND-WRITTEN HOOK COMMAND LINE. Two branches of
  * this repository tried: #359 taught `resolveScript` one more shell shape
  * (`$CLAUDE_PROJECT_DIR`), and #361's first version parsed the line as shell
  * and kept an interpreter list to find "the script". Each shape it learned
  * exposed the next one it did not (`env X=1 cmd`, `sh -c '…'`, `cd d && ./x`,
  * `bash -x x.sh`), and even a perfect parse answers only "does one path exist",
- * never "does the hook work". Both were removed (#362). The lines vigiles owns
+ * never "does the hook work". Both were removed (#362). The lines testbud owns
  * need no parse: `compile` is their only writer, so a line is `compiled`
  * exactly when it equals the line the plan below says compile would write for
  * one of this repo's hook sources. Everything else is hand-written, and the
  * answer to a hand-written hook is to compile it. Whether any hook works is
- * answered by running it (`runHook`, `vigiles test`).
+ * answered by running it (`runHook`, `testbud test`).
  *
  * Enforced by `no-restricted-imports` in eslint.config.mjs: this module and the
  * scan's hook readers may not import the shell parser.
@@ -27,7 +27,7 @@ import type { HookFailureWiring } from "./layout.js";
 import type { HookFailurePolicy } from "./hook-protocol.js";
 
 /** Where `compile` writes the start-of-session check. Committed, next to the hook sources. */
-export const HOOK_CHECK_REF = ".vigiles/hook-check.sh";
+export const HOOK_CHECK_REF = ".testbud/hook-check.sh";
 
 /** The CLI verb every compiled hook line starts the runtime with. */
 export const HOOK_RUNTIME_VERB = "hook-runtime";
@@ -38,11 +38,11 @@ export const RUN_PROGRAM_KIND = "run-program";
 /**
  * The lines `init` wires for a harness with no plugin store (Codex): the
  * shipped nudges, started through npx. Data, so the plan below knows them as
- * vigiles's own without reading their text.
+ * testbud's own without reading their text.
  */
 export const INIT_NUDGE_COMMANDS = {
-  evalLock: "npx --no-install vigiles hook-runtime eval-lock-nudge",
-  refs: "npx --no-install vigiles hook-runtime refs",
+  evalLock: "npx --no-install testbud hook-runtime eval-lock-nudge",
+  refs: "npx --no-install testbud hook-runtime refs",
 } as const;
 
 /**
@@ -62,7 +62,7 @@ export function runProgramCommand(
  * 🔴 MEASURED 2026-09-19, warm cache, five runs each:
  *
  *     node <local>/dist/cli.js hook-runtime run-program …   193 ms
- *     npx vigiles              hook-runtime run-program …  2545 ms
+ *     npx testbud              hook-runtime run-program …  2545 ms
  *
  * Thirteen times, on every tool call, because `npx` re-resolves the package on
  * each invocation — local, then global, then the registry. That search is the
@@ -93,16 +93,16 @@ export interface HookRuntime {
   readonly cure: string;
 }
 
-/** A consumer's runtime: the vigiles it installed as a dependency. */
+/** A consumer's runtime: the testbud it installed as a dependency. */
 export const INSTALLED_HOOK_RUNTIME: HookRuntime = {
-  path: "node_modules/vigiles/dist/cli.js",
+  path: "node_modules/testbud/dist/cli.js",
   cure: "npm ci (or npm install)",
 };
 
 /**
  * The runtime a project with this `package.json` can actually start.
  *
- * 🔴 THE VIGILES REPOSITORY IS NOT ITS OWN DEPENDENCY. It compiles its own hooks,
+ * 🔴 THE TESTBUD REPOSITORY IS NOT ITS OWN DEPENDENCY. It compiles its own hooks,
  * and the installed path above does not exist in it: nothing puts a package into
  * its own `node_modules`. Measured 2026-10-11: both of the repository's compiled
  * nudges had died with MODULE_NOT_FOUND on every tool call since #260
@@ -117,10 +117,10 @@ export const INSTALLED_HOOK_RUNTIME: HookRuntime = {
  * path that is only true on the machine that ran `compile`.
  */
 export function hookRuntimeFor(manifest: unknown): HookRuntime {
-  if (fieldOf(manifest, "name") !== "vigiles") return INSTALLED_HOOK_RUNTIME;
+  if (fieldOf(manifest, "name") !== "testbud") return INSTALLED_HOOK_RUNTIME;
   const bin = fieldOf(manifest, "bin");
-  // npm's two spellings: `"bin": "x.js"` or `"bin": { "vigiles": "x.js" }`.
-  const declared = typeof bin === "string" ? bin : fieldOf(bin, "vigiles");
+  // npm's two spellings: `"bin": "x.js"` or `"bin": { "testbud": "x.js" }`.
+  const declared = typeof bin === "string" ? bin : fieldOf(bin, "testbud");
   if (typeof declared !== "string" || declared === "")
     return INSTALLED_HOOK_RUNTIME;
   return {
@@ -214,11 +214,11 @@ export function sessionCheckCommand(
 
 /**
  * A hook source and what its last compile recorded about it. `role` comes from
- * the stamp sidecar; a source never compiled (or compiled by a vigiles that did
+ * the stamp sidecar; a source never compiled (or compiled by a testbud that did
  * not record it) has none, and so has no planned line.
  */
 export interface HookSourceRecord {
-  /** Repo-relative path of the hook source (`.vigiles/hooks/x.hook.mjs`). */
+  /** Repo-relative path of the hook source (`.testbud/hooks/x.hook.mjs`). */
   readonly ref: string;
   readonly role?: DispatchKind;
 }
@@ -239,7 +239,7 @@ export interface PlannedHookLine {
   /**
    * The failure policy `compile` writes beside the command, on a harness that
    * carries it as a handler key; absent where the harness has none (it rides on
-   * the command's `|| exit N` ending) and on vigiles's own wiring. Part of the
+   * the command's `|| exit N` ending) and on testbud's own wiring. Part of the
    * line's identity: a gate whose `"block"` was removed or turned to
    * `"continue"` is not the line compile writes.
    */
@@ -251,13 +251,13 @@ export interface PlannedHookLine {
 
 /**
  * What a planned line runs: an author's hook source (repo-relative — the one
- * file a test of that hook is about), or vigiles's own wiring (the
+ * file a test of that hook is about), or testbud's own wiring (the
  * start-of-session check, the shipped nudges), which runs no program of the
  * author's.
  */
 export type HookLineRuns =
   | { readonly kind: "program"; readonly ref: string }
-  | { readonly kind: "vigiles-wiring" };
+  | { readonly kind: "testbud-wiring" };
 
 /**
  * The lines `compile` and `init` would write in a repo, and the hook sources
@@ -329,19 +329,19 @@ export function plannedHookLines(
     {
       command: sessionCheckCommand(tokens),
       files: [anchored(HOOK_CHECK_REF, tokens)],
-      runs: VIGILES_WIRING,
+      runs: TESTBUD_WIRING,
     },
     ...[...Object.values(INIT_NUDGE_COMMANDS), ...(input.initRows ?? [])].map(
       (command): PlannedHookLine => ({
         command,
         files: [],
-        runs: VIGILES_WIRING,
+        runs: TESTBUD_WIRING,
       }),
     ),
   ];
 }
 
-const VIGILES_WIRING: HookLineRuns = { kind: "vigiles-wiring" };
+const TESTBUD_WIRING: HookLineRuns = { kind: "testbud-wiring" };
 
 /** The line `compile` writes for one recorded hook source; none without a role. */
 function compiledLine(

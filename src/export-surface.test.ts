@@ -67,9 +67,9 @@ test("package.json exports: every entry module mirrors its export path under src
   );
 });
 
-// The CommonJS door must not be a second copy of vigiles under Node. A copy
+// The CommonJS door must not be a second copy of testbud under Node. A copy
 // carries its own module state, and the eval-load guard (core/eval-load-phase.ts)
-// is module state: a `.eval.cjs` file that `require`s `vigiles/eval` would see a
+// is module state: a `.eval.cjs` file that `require`s `testbud/eval` would see a
 // guard the runner never armed, and a leftover top-level paid call would spend
 // (Codex P1 on #534). Checked in a plain `node`, as a user's code runs: vitest's
 // own loader would make a second instance of anything it imports. Needs the
@@ -110,7 +110,7 @@ test("under Node, each CommonJS door IS its ES module: one instance, one guard",
   assert.deepEqual("different" in out ? out.different : null, []);
 });
 
-test("the guard battery lives on vigiles/hook/testing, not the root", () => {
+test("the guard battery lives on testbud/hook/testing, not the root", () => {
   for (const name of [
     "runGuardrail",
     "guardrail",
@@ -120,12 +120,12 @@ test("the guard battery lives on vigiles/hook/testing, not the root", () => {
     "experimental_hookState",
     "experimental_runPluginGuards",
   ]) {
-    assert.ok(has(hookTesting, name), `vigiles/hook/testing exports ${name}`);
+    assert.ok(has(hookTesting, name), `testbud/hook/testing exports ${name}`);
     assert.ok(!has(root, name), `the root no longer exports ${name}`);
   }
 });
 
-test("v53: names say the role — a runner and a check; the parsers left vigiles/hook", () => {
+test("v53: names say the role — a runner and a check; the parsers left testbud/hook", () => {
   // checks named after what they observe; a reader is not a check
   for (const gone of ["hookFired", "egressOnly", "skillContract"])
     assert.ok(!(gone in root.check), `check.${gone} is gone`);
@@ -161,20 +161,20 @@ test("v53: names say the role — a runner and a check; the parsers left vigiles
       assert.ok(!has(door, gone), `${gone} is internal`);
 });
 
-test("the eval-report readers live on vigiles/eval, folded", () => {
+test("the eval-report readers live on testbud/eval, folded", () => {
   for (const name of [
     "compare",
     "assertRates",
     "assertImproves",
     "assertNoRegression",
   ]) {
-    assert.ok(has(evalDoor, name), `vigiles/eval exports ${name}`);
+    assert.ok(has(evalDoor, name), `testbud/eval exports ${name}`);
     assert.ok(!has(root, name), `the root no longer exports ${name}`);
   }
   // folded in v52: a trigger-rate report gates through assertRates, and the
   // baseline file is assertNoRegression's `baseline` option
   for (const gone of ["assertTriggerRate", "readBaseline", "writeBaseline"]) {
-    assert.ok(!has(evalDoor, gone), `vigiles/eval no longer exports ${gone}`);
+    assert.ok(!has(evalDoor, gone), `testbud/eval no longer exports ${gone}`);
     assert.ok(!has(root, gone), `the root does not export ${gone}`);
   }
   for (const gone of [
@@ -189,22 +189,22 @@ test("the eval-report readers live on vigiles/eval, folded", () => {
     "experimental_verdict",
   ]) {
     assert.ok(!has(root, gone), `the root no longer exports ${gone}`);
-    assert.ok(!has(evalDoor, gone), `vigiles/eval does not export ${gone}`);
+    assert.ok(!has(evalDoor, gone), `testbud/eval does not export ${gone}`);
   }
 });
 
-test("compiled-hook tests live on vigiles/hook/testing, never on vigiles/hook; subagent outcomes on vigiles/spec", () => {
+test("compiled-hook tests live on testbud/hook/testing, never on testbud/hook; subagent outcomes on testbud/spec", () => {
   // Both families are experimental: the hook tests ride on the experimental
   // hook vocabulary, the outcome assertions on `experimental_agent`'s contract.
-  // The hook tests are OFF `vigiles/hook` because that entry is a compiled hook's
+  // The hook tests are OFF `testbud/hook` because that entry is a compiled hook's
   // only import: a loader there is a loader inside every hook (Codex P1, #510).
   for (const name of [
     "experimental_loadHook",
     "experimental_decision",
     "runHookProgram",
   ]) {
-    assert.ok(has(hookTesting, name), `vigiles/hook/testing exports ${name}`);
-    assert.ok(!has(hook, name), `vigiles/hook does not export ${name}`);
+    assert.ok(has(hookTesting, name), `testbud/hook/testing exports ${name}`);
+    assert.ok(!has(hook, name), `testbud/hook does not export ${name}`);
     assert.ok(!has(root, name), `the root does not export ${name}`);
   }
   // only the throwing form that narrows stays an assertion; the error track
@@ -213,7 +213,7 @@ test("compiled-hook tests live on vigiles/hook/testing, never on vigiles/hook; s
   for (const name of ["assertAgentOk", "assertAgentErr", "assertAgentResult"]) {
     assert.ok(
       !has(spec, name),
-      `vigiles/spec no longer exports the bare ${name}`,
+      `testbud/spec no longer exports the bare ${name}`,
     );
     assert.ok(!has(root, name), `the root no longer exports ${name}`);
   }
@@ -221,7 +221,7 @@ test("compiled-hook tests live on vigiles/hook/testing, never on vigiles/hook; s
     "experimental_assertAgentErr",
     "experimental_assertAgentResult",
   ]) {
-    assert.ok(!has(spec, name), `vigiles/spec no longer exports ${name}`);
+    assert.ok(!has(spec, name), `testbud/spec no longer exports ${name}`);
     assert.ok(!has(root, name), `the root does not export ${name}`);
   }
   assert.ok("experimental_agentResult" in root.check);
@@ -347,7 +347,7 @@ test("shape C: the root is verbs plus one callable check — no flat check funct
   }
 });
 
-test("test infrastructure lives on vigiles/fixtures; eval arms on vigiles/eval", () => {
+test("test infrastructure lives on testbud/fixtures; eval arms on testbud/eval", () => {
   for (const name of [
     "experimental_stub",
     "experimental_startServices",
@@ -355,7 +355,7 @@ test("test infrastructure lives on vigiles/fixtures; eval arms on vigiles/eval",
     "makeTmpDir",
     "cleanupTmpDir",
   ]) {
-    assert.ok(has(fixtures, name), `vigiles/fixtures exports ${name}`);
+    assert.ok(has(fixtures, name), `testbud/fixtures exports ${name}`);
     assert.ok(!has(root, name), `the root no longer exports ${name}`);
   }
   assert.ok(has(evalDoor, "experimental_outputStyleArms"));
@@ -378,16 +378,16 @@ test("the root's runtime exports are exactly the test-author verbs", () => {
     "runScript",
     "sandboxAvailable",
     "skip",
-    "vigilesMatchers",
+    "testbudMatchers",
   ]);
 });
 
 test("the adapter registry is the CLI's, not a public door", () => {
   for (const gone of ["ADAPTERS", "getAdapter", "detectAdapter"]) {
-    assert.ok(!has(adapter, gone), `vigiles/harness/kit hides ${gone}`);
+    assert.ok(!has(adapter, gone), `testbud/harness/kit hides ${gone}`);
   }
   for (const port of ["conformance", "layouts", "settingsCodecs"]) {
-    assert.ok(has(adapter, port), `vigiles/harness/kit exports ${port}`);
+    assert.ok(has(adapter, port), `testbud/harness/kit exports ${port}`);
   }
 });
 

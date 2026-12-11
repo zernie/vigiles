@@ -1,13 +1,13 @@
 /**
  * Dogfood — the `subagent` (nested-trace) check on a REAL subagent.
  *
- * vigiles's own plugin ships no subagents, so we dogfood on the vendored,
+ * testbud's own plugin ships no subagents, so we dogfood on the vendored,
  * pinned **oh-my-claudecode** plugin, which registers a `code-reviewer` agent.
  * `runEval` drives a task that should dispatch it via the `Task` tool;
  * `check.subagent("code-reviewer", [checks])` then runs the check vocabulary over what
  * the SUBAGENT did (recovered from `parent_tool_use_id` — see parseSubagents).
  *
- *   npx vigiles eval examples/harness/subagent.eval.mjs
+ *   npx testbud eval examples/harness/subagent.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.

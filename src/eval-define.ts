@@ -1,5 +1,5 @@
 /**
- * `defineEval` — an eval file DESCRIBES its eval; `vigiles eval` runs it.
+ * `defineEval` — an eval file DESCRIBES its eval; `testbud eval` runs it.
  *
  * ## The defect this shape removes
  *
@@ -22,7 +22,7 @@
  *
  * `defineEval` builds a plain value. There is nothing in it to run, so importing
  * it starts nothing — not "is discouraged from starting"; there is no call. The
- * paid runners are reached only by `eval-entry.ts`, the module `vigiles
+ * paid runners are reached only by `eval-entry.ts`, the module `testbud
  * eval` spawns. After the migration, ZERO of this repo's 19 eval files import a
  * runner at all: the paid subpath is no longer part of an eval file's vocabulary.
  * (18 were already named `*.eval.*`; `from-promptfoo.mjs` was renamed in, because
@@ -71,7 +71,7 @@ import type {
  * a descriptor still reads as one across two copies of the package on disk —
  * the shape a monorepo produces routinely.
  */
-export const EVAL_DEFINITION = Symbol.for("vigiles.eval.definition");
+export const EVAL_DEFINITION = Symbol.for("testbud.eval.definition");
 
 /**
  * `measureSelectionMatrix`'s two arguments as one declarable object.
@@ -106,7 +106,7 @@ export interface EvalMeasurements {
   readonly measureTriggerRate?: TriggerRateSpec;
   /**
    * The N×N skill-selection collision matrix — `measureSelectionMatrix` from
-   * `vigiles/harness/claude-code`. Declared here because a description is a description
+   * `testbud/harness/claude-code`. Declared here because a description is a description
    * whatever harness answers it; only `eval-entry.ts` resolves it to a runner.
    */
   readonly measureSelectionMatrix?: SelectionMatrixSpec;
@@ -152,7 +152,7 @@ export interface EvalHooks<K extends EvalKind> {
    * Drive the measurement with this harness instead of the real `claude` CLI —
    * the declarative home for the second argument of
    * `measureTriggerRate(spec, { evalDriver })`, e.g. `paid_codexEvalDriver` from
-   * `vigiles/harness/codex`, or a fake runner in a test.
+   * `testbud/harness/codex`, or a fake runner in a test.
    *
    * ⚠️ `measureTriggerRate` ONLY. That is not a limitation of this shape but of
    * the product as it stands: `measureTriggerRate` is the one measurement with a
@@ -302,7 +302,7 @@ export function moduleDefault(mod: unknown): unknown {
  * path node was started with, which no stray configuration can forge.
  *
  *   node x.eval.mjs                 → the file            → true
- *   vigiles eval x.eval.mjs         → dist/eval-entry.js  → false
+ *   testbud eval x.eval.mjs         → dist/eval-entry.js  → false
  *   node -e 'import("x.eval.mjs")'  → undefined           → false
  *   npx vitest run                  → …/vitest/…/forks.js → false
  *
@@ -322,8 +322,8 @@ export function ranAsEntryRefusal(argv1: string): string {
   return (
     `\`node ${f}\` no longer runs this eval — the file DESCRIBES one.\n` +
     `  An eval file that ran itself spent real money on a plain import, so the work moved\n` +
-    `  into \`vigiles eval\`, which is the only thing that runs a description.\n` +
-    `  → run it:      npx vigiles eval ${argv1}\n` +
+    `  into \`testbud eval\`, which is the only thing that runs a description.\n` +
+    `  → run it:      npx testbud eval ${argv1}\n` +
     `  → check syntax without running anything: node --check ${argv1}`
   );
 }
@@ -333,8 +333,8 @@ export function ranAsEntryRefusal(argv1: string): string {
  * nothing, spends nothing, and touches no filesystem.
  *
  * ```js
- * import { defineEval, check } from "vigiles";
- * import { assertRates } from "vigiles/eval";
+ * import { defineEval, check } from "testbud";
+ * import { assertRates } from "testbud/eval";
  *
  * export default defineEval({
  *   runEval: {

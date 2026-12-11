@@ -1,6 +1,6 @@
 /**
  * The skill fence end to end on the BUILT CLI, in a throwaway repo that
- * resolves `vigiles` to this checkout: `compile` writes the forked skill and its
+ * resolves `testbud` to this checkout: `compile` writes the forked skill and its
  * companion agent, `lint` fails when the agent goes missing or is edited, and a
  * skill a harness without a fence reads is refused with nothing written.
  *
@@ -84,7 +84,7 @@ function writeSpec(
   mkdirSync(join(dir, dirname(spec)), { recursive: true });
   writeFileSync(
     join(dir, spec),
-    `import { experimental_skill } from "vigiles/spec";\n` +
+    `import { experimental_skill } from "testbud/spec";\n` +
       `export default experimental_skill({\n` +
       `  name: "probe",\n` +
       `  description: "Read the repo and report what it finds.",\n` +
@@ -102,7 +102,7 @@ beforeEach(() => {
     JSON.stringify({ name: "fence-fixture", version: "0.0.0", type: "module" }),
   );
   mkdirSync(join(dir, "node_modules"));
-  symlinkSync(REPO, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO, join(dir, "node_modules", "testbud"), "dir");
 });
 
 afterEach(() => {
@@ -183,7 +183,7 @@ function compiledTemplate(paths: {
     JSON.stringify({ name: "fence-fixture", version: "0.0.0", type: "module" }),
   );
   mkdirSync(join(t, "node_modules"));
-  symlinkSync(REPO, join(t, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO, join(t, "node_modules", "testbud"), "dir");
   dir = t;
   try {
     writeSpec(paths.skill, FENCED?.name ?? "");
@@ -241,7 +241,7 @@ test("an excluded hand-written agent at the companion's path is not overwritten"
   mkdirSync(dirname(agent), { recursive: true });
   writeFileSync(agent, mine);
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
+    join(dir, ".testbudrc.json"),
     JSON.stringify({ exclude: [under(FENCED.layout, "agent", "**")] }),
   );
   // Guards: the harness does not read `exclude`, so the clash check does not either.

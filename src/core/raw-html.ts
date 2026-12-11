@@ -1,7 +1,7 @@
 /**
  * The raw HTML of a markdown document, line by line, as CommonMark reads it.
  *
- * Every vigiles mark is an HTML comment, so a reader of marks needs exactly
+ * Every testbud mark is an HTML comment, so a reader of marks needs exactly
  * this: what the parser takes as HTML, and nothing it takes as code. A line
  * scanner cannot tell the two apart (#1055): it read a comment inside a list
  * item's fence, an indented block, a quote's fence, or a code span that

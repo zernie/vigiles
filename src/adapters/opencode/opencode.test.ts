@@ -180,7 +180,7 @@ const holding = (...files: string[]) => ({
 
 test("AGENTS.md never decides for OpenCode either: its declared sharedPaths, not the registry, says so (#1025)", () => {
   // Alone, nothing else reads AGENTS.md, so only the DECLARED list can make
-  // it shared: the readers vigiles does not model are invisible to derivation.
+  // it shared: the readers testbud does not model are invisible to derivation.
   const alone = harnessEvidence([opencodeAdapter], holding("AGENTS.md"));
   assert.equal(alone.kind, "shared-only");
   // Beside the registered harnesses, it is one more candidate, never the pick.

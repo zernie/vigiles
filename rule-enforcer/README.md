@@ -1,15 +1,15 @@
-# @vigiles/rule-enforcer
+# @testbud/rule-enforcer
 
-The opt-in **rule-enforcer** tier of vigiles. It turns a natural-language agent
+The opt-in **rule-enforcer** tier of testbud. It turns a natural-language agent
 rule (from a `CLAUDE.md` / `AGENTS.md`) into a self-tested lint rule, and — this
 is the point — **refuses to ship a checker it can't prove sound.**
 
-This package is loaded **only** by vigiles's opt-in power tier (behind an
+This package is loaded **only** by testbud's opt-in power tier (behind an
 explicit consent, alongside the live-MCP and skill-firing executing checks). The
-default `vigiles audit` / `lint` surface stays deterministic and model-free; the
+default `testbud audit` / `lint` surface stays deterministic and model-free; the
 package boundary is what keeps that promise. The deterministic half — mapping a
 prose rule to an _existing_ off-the-shelf lint rule and reporting whether it's
-enforced — already ships in `vigiles audit` as the **rule inventory**
+enforced — already ships in `testbud audit` as the **rule inventory**
 (`src/rule-inventory.ts`). This tier does the part that inventory can't: the
 model-based **synthesis** of a rule for the residue, gated.
 

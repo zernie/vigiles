@@ -377,14 +377,14 @@ describe("workspace refusals: the spec", () => {
 describe("workspace refusals: the harness", () => {
   it("refuses a repo that declares only harnesses paid_runEval does not drive", async () => {
     const src = repo({
-      ".vigilesrc.json": JSON.stringify({ harnesses: { [OTHER]: {} } }),
+      ".testbudrc.json": JSON.stringify({ harnesses: { [OTHER]: {} } }),
     });
     expect(await refusal(spec(ws(src), noMetrics))).toBe("harness-not-driven");
   });
 
   it("runs a repo that declares the driven harness beside another", async () => {
     const src = repo({
-      ".vigilesrc.json": JSON.stringify({
+      ".testbudrc.json": JSON.stringify({
         harnesses: { [OTHER]: {}, [DRIVEN]: {} },
       }),
       "src/a.ts": "x\n",
@@ -394,9 +394,9 @@ describe("workspace refusals: the harness", () => {
     ).resolves.toBeDefined();
   });
 
-  it("runs a repo whose .vigilesrc.json does not parse or declares no harnesses", async () => {
+  it("runs a repo whose .testbudrc.json does not parse or declares no harnesses", async () => {
     for (const text of ["{ not json", JSON.stringify({ exclude: [] })]) {
-      const src = repo({ ".vigilesrc.json": text, "src/a.ts": "x\n" });
+      const src = repo({ ".testbudrc.json": text, "src/a.ts": "x\n" });
       // Guards: an unreadable config declares nothing, so nothing is refused for it.
       await expect(
         runEvalWith(spec(ws(src), noMetrics), editingRunner(), evalHost),

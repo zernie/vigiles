@@ -60,7 +60,7 @@ export function configFor(root, entry) {
     ),
     packageJsonFullPath: path.join(root, "package.json"),
     // Give each entry a DISTINCT package identity (every export otherwise reports
-    // as "vigiles", which collides when API Documenter merges the doc models into
+    // as "testbud", which collides when API Documenter merges the doc models into
     // one reference site). The name is cosmetic — it only labels the report/page.
     packageJson: { name: entry.name, version: "1.0.0" },
   });

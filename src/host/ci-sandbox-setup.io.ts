@@ -1,5 +1,5 @@
 /**
- * The sandbox step of `vigiles test`'s preflight, and the install runner `init`
+ * The sandbox step of `testbud test`'s preflight, and the install runner `init`
  * shares with it. The decision is pure (`ciSandboxSetup` in
  * `src/core/ci-sandbox-setup.ts`); this file reads the machine's facts, runs
  * the commands that decision names, and re-probes.
@@ -80,7 +80,7 @@ export interface SandboxPreflightDeps {
 /** One line for a preflight that could not even read the machine. */
 export function preflightErrorText(error: unknown): string {
   const why = error instanceof Error ? error.message : String(error);
-  return `vigiles: could not check the sandbox before the tests (${why}); the tests run anyway.`;
+  return `testbud: could not check the sandbox before the tests (${why}); the tests run anyway.`;
 }
 
 /** One line for an install that left the sandbox unusable. */
@@ -95,16 +95,16 @@ export function installFailedText(
     after.kind === "usable"
       ? "the sandbox is usable now"
       : unusableWhy({ missing: after.missing, release });
-  return `vigiles: installing the sandbox on this GitHub-hosted runner did not make it usable: ${step}; ${why}. The tests run anyway; a run that needs the sandbox refuses at its file.`;
+  return `testbud: installing the sandbox on this GitHub-hosted runner did not make it usable: ${step}; ${why}. The tests run anyway; a run that needs the sandbox refuses at its file.`;
 }
 
 /** The line printed after a successful install. */
 export const INSTALLED_TEXT =
-  "vigiles: installed the sandbox on this GitHub-hosted runner; hook tests and evals run confined.";
+  "testbud: installed the sandbox on this GitHub-hosted runner; hook tests and evals run confined.";
 
 /** Run one install command inside a GitHub log group; its exit status. */
 function runGrouped(command: string, deps: SandboxPreflightDeps): number {
-  deps.say(`::group::vigiles: ${command}`);
+  deps.say(`::group::testbud: ${command}`);
   const status = deps.run(command);
   deps.say("::endgroup::");
   return status ?? 1;
@@ -149,7 +149,7 @@ function readFacts(
 }
 
 /**
- * The sandbox step of `vigiles test`'s preflight. Prints what it did through
+ * The sandbox step of `testbud test`'s preflight. Prints what it did through
  * `say` and returns it; it never throws and never decides an exit code.
  */
 export function sandboxPreflight(deps: SandboxPreflightDeps): SandboxPreflight {

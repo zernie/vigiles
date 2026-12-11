@@ -1,4 +1,4 @@
-/** Unit tests for the pure `vigiles init` plan logic. */
+/** Unit tests for the pure `testbud init` plan logic. */
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
@@ -18,11 +18,11 @@ import {
   projectConfigState,
   rerunScope,
   dryRunReport,
-  missingVigilesDevDep,
-  keptVigilesSpecNote,
+  missingTestbudDevDep,
+  keptTestbudSpecNote,
   fullSetupFollowUps as followUpsFor,
   starterHarnessName,
-  writesVigilesImport,
+  writesTestbudImport,
   STARTER_HARNESS_NAMES,
   type AskFn,
   type WorkflowRewrite,
@@ -38,7 +38,7 @@ import { RULES, RULE_GROUPS } from "./rules/index.js";
 /** What `init` writes, derived from the shipped groups as the CLI derives it. */
 const POLICY = initPolicyOf(RULES, RULE_GROUPS);
 const CONFIG = configFor(RULES, RULE_GROUPS);
-const parseVigilesConfig = (raw: unknown) => CONFIG.parse(raw);
+const parseTestbudConfig = (raw: unknown) => CONFIG.parse(raw);
 const mergeProjectConfig = (
   existing: Readonly<Record<string, unknown>>,
   opts: Omit<Parameters<typeof mergeWith>[1], "policy">,
@@ -49,7 +49,7 @@ const fullSetupFollowUps = (gap: Parameters<typeof followUpsFor>[0]) =>
 const RECOMMENDED_RULES = POLICY.presetRules;
 const WORKFLOW_RULES = POLICY.strictRules;
 const EXPERIMENTAL_RULES = RULES.map((r) => r.id).filter(
-  (id) => id in presetRulesOf(RULES, RULE_GROUPS)("vigiles:experimental"),
+  (id) => id in presetRulesOf(RULES, RULE_GROUPS)("testbud:experimental"),
 );
 
 test("defaults: both pillars, CI, plugin, non-strict", () => {
@@ -111,7 +111,7 @@ test("parseSetupArgs reads --warn-only and --dry-run", () => {
 });
 
 test("rerunScope: --dry-run previews the run the other flags select, it widens nothing", () => {
-  const adopted = { kind: "adopted", evidence: ".vigilesrc.json" } as const;
+  const adopted = { kind: "adopted", evidence: ".testbudrc.json" } as const;
   assert.equal(rerunScope(parseSetupArgs(["--dry-run"]), adopted), "minimal");
   assert.equal(
     rerunScope(parseSetupArgs(["--dry-run", "--full"]), adopted),
@@ -165,15 +165,15 @@ test("dryRunReport: a full run lists every write and ends by saying nothing was 
       addDevDep: "^60",
       skillHomes: ["agent/skills"],
     },
-    "vigiles:recommended",
+    "testbud:recommended",
   ).join("\n");
   // Guards: each planned write is named by its path.
   for (const path of [
-    ".github/workflows/vigiles.yml",
+    ".github/workflows/testbud.yml",
     "CLAUDE.md",
     "AGENTS.md",
-    ".vigiles/schema.json",
-    ".vigilesrc.json",
+    ".testbud/schema.json",
+    ".testbudrc.json",
     "package.json",
     "agent/skills",
   ])
@@ -186,18 +186,18 @@ test("dryRunReport: a minimal run lists only its local writes, then what --full 
     {
       ...DRY_FACTS,
       scope: "minimal",
-      evidence: ".vigilesrc.json",
+      evidence: ".testbudrc.json",
       gap: { ...EMPTY_GAP, workflow: true },
       config: "create",
       compiled: { creates: ["CLAUDE.md"], rewrites: ["AGENTS.md"] },
       regenerated: true,
     },
-    "vigiles:recommended",
+    "testbud:recommended",
   );
   const head = lines.slice(0, lines.indexOf(""));
   // Guards: the full setup's writes are never presented as this run's.
   assert.ok(
-    !head.some((l) => l.includes(".vigilesrc.json (")),
+    !head.some((l) => l.includes(".testbudrc.json (")),
     head.join("\n"),
   );
   assert.ok(!head.some((l) => /compile|regenerate/.test(l)), head.join("\n"));
@@ -217,7 +217,7 @@ test("dryRunReport: the package step lists every file it creates and the install
       },
       hookFiles: [".codex/config.toml"],
     },
-    "vigiles:recommended",
+    "testbud:recommended",
   ).join("\n");
   // Guards: a dry run that hides a write, the install command or the lockfile it creates.
   for (const named of [
@@ -230,18 +230,18 @@ test("dryRunReport: the package step lists every file it creates and the install
     assert.ok(lines.includes(named), named);
 });
 
-test("dryRunReport: an install that adds vigiles says it writes package.json (#751)", () => {
+test("dryRunReport: an install that adds testbud says it writes package.json (#751)", () => {
   const preview = (addsDependency: boolean) =>
     dryRunReport(
       {
         ...DRY_FACTS,
         packageStep: {
           ...DRY_FACTS.packageStep,
-          install: "npm install --save-dev vigiles@^1",
+          install: "npm install --save-dev testbud@^1",
           addsDependency,
         },
       },
-      "vigiles:recommended",
+      "testbud:recommended",
     ).join("\n");
   // Guards: a preview that hides the package.json edit the add makes.
   assert.ok(preview(true).includes("package.json"));
@@ -256,12 +256,12 @@ test("parseSetupArgs: --no-install turns the package install off", () => {
 
 test("dryRunReport: a forced workflow rewrite is listed as an overwrite (#797)", () => {
   const lines = (workflowRewrite: WorkflowRewrite) =>
-    dryRunReport({ ...DRY_FACTS, workflowRewrite }, "vigiles:recommended")
-      .filter((l) => l.includes(".github/workflows/vigiles.yml"))
+    dryRunReport({ ...DRY_FACTS, workflowRewrite }, "testbud:recommended")
+      .filter((l) => l.includes(".github/workflows/testbud.yml"))
       .join("\n");
   // Guards: each rewrite names the file and says it is overwritten.
   const swap = lines({ kind: "subcommand", sub: "old", replacement: "new" });
-  assert.match(swap, /vigiles old → vigiles new/);
+  assert.match(swap, /testbud old → testbud new/);
   assert.match(swap, /overwrites it/);
   assert.match(lines({ kind: "regenerate" }), /overwrites it/);
   assert.equal(lines({ kind: "none" }), "");
@@ -270,14 +270,14 @@ test("dryRunReport: a forced workflow rewrite is listed as an overwrite (#797)",
 test("dryRunReport: --target previews the one spec it scaffolds", () => {
   const lines = dryRunReport(
     { kind: "spec", spec: "AGENTS.md.spec.ts" },
-    "vigiles:recommended",
+    "testbud:recommended",
   ).join("\n");
   assert.ok(lines.includes("AGENTS.md.spec.ts"));
   assert.match(lines, /nothing was written/);
 });
 
 test("dryRunReport: nothing to do says so", () => {
-  const lines = dryRunReport(DRY_FACTS, "vigiles:recommended");
+  const lines = dryRunReport(DRY_FACTS, "testbud:recommended");
   assert.match(lines[0] ?? "", /write nothing/);
 });
 
@@ -316,24 +316,24 @@ test("--ci-only: the explicit gate-only opt-in (no plugin, no spec, no test)", (
   assert.equal(shouldPrompt(parseSetupArgs(["--ci-only"]), true), false);
 });
 
-test("writesVigilesImport: the CI-only gate writes no file that imports vigiles (#1162)", async () => {
+test("writesTestbudImport: the CI-only gate writes no file that imports testbud (#1162)", async () => {
   // Guards: --ci-only and the wizard's "gate" leave package.json and the
-  // lockfile alone, because nothing they write imports vigiles.
+  // lockfile alone, because nothing they write imports testbud.
   assert.equal(
-    writesVigilesImport(resolvePlan(parseSetupArgs(["--ci-only"]))),
+    writesTestbudImport(resolvePlan(parseSetupArgs(["--ci-only"]))),
     false,
   );
   const { ask } = fakeAsk({ "Setup mode": "gate" });
   const gate = { ...defaultPlan(false), ...(await collectSetupAnswers(ask)) };
-  assert.equal(writesVigilesImport(gate), false);
-  // Guards: a run that writes a spec or a starter test still declares vigiles.
-  assert.equal(writesVigilesImport(resolvePlan(parseSetupArgs([]))), true);
+  assert.equal(writesTestbudImport(gate), false);
+  // Guards: a run that writes a spec or a starter test still declares testbud.
+  assert.equal(writesTestbudImport(resolvePlan(parseSetupArgs([]))), true);
   assert.equal(
-    writesVigilesImport(resolvePlan(parseSetupArgs(["--test"]))),
+    writesTestbudImport(resolvePlan(parseSetupArgs(["--test"]))),
     true,
   );
   assert.equal(
-    writesVigilesImport(resolvePlan(parseSetupArgs(["--lint"]))),
+    writesTestbudImport(resolvePlan(parseSetupArgs(["--lint"]))),
     true,
   );
 });
@@ -477,16 +477,16 @@ test("shouldPrompt: only a TTY human with unpinned choices", () => {
   );
 });
 
-// --- mergeProjectConfig: what `vigiles init` writes to .vigilesrc.json ---
+// --- mergeProjectConfig: what `testbud init` writes to .testbudrc.json ---
 
-const RECOMMENDED = { extends: "vigiles:recommended" } as const;
+const RECOMMENDED = { extends: "testbud:recommended" } as const;
 
 test("mergeProjectConfig: default init extends the recommended preset instead of writing rules", () => {
   const out = mergeProjectConfig(
     {},
     { harnesses: ["claude-code"], strict: false },
   );
-  // No per-rule lines: the preset is read at load time, so a rule vigiles adds
+  // No per-rule lines: the preset is read at load time, so a rule testbud adds
   // to it later reaches this repo on upgrade (#338).
   assert.deepEqual(out, { harnesses: { "claude-code": {} }, ...RECOMMENDED });
 });
@@ -587,7 +587,7 @@ test("mergeProjectConfig: --strict adds the workflow-forcing tier on top of the 
 });
 
 test("WORKFLOW_RULES is untested-*; nudge rules are NOT gated", () => {
-  // A spec per instruction file moved to the preset (`vigiles:recommended`):
+  // A spec per instruction file moved to the preset (`testbud:recommended`):
   // one group owns each rule, so `--strict` does not write it a second time.
   assert.ok(!new Set<string>(WORKFLOW_RULES).has("require-instructions-spec"));
   assert.ok(WORKFLOW_RULES.includes("untested-skill"));
@@ -611,7 +611,7 @@ test("no init mode turns the experimental group on", () => {
     { strict: false, warnOnly: true },
   ]) {
     const out = mergeProjectConfig({}, { harnesses: ["h"], ...mode });
-    const parsed = parseVigilesConfig(out);
+    const parsed = parseTestbudConfig(out);
     assert.ok(parsed.success);
     for (const r of EXPERIMENTAL_RULES)
       assert.equal(
@@ -622,21 +622,21 @@ test("no init mode turns the experimental group on", () => {
   }
 });
 
-test("mergeProjectConfig: a repo extending only vigiles:experimental gets recommended first", () => {
+test("mergeProjectConfig: a repo extending only testbud:experimental gets recommended first", () => {
   const out = mergeProjectConfig(
-    { extends: "vigiles:experimental" },
+    { extends: "testbud:experimental" },
     { harnesses: ["h"], strict: false },
   );
   assert.deepEqual(out?.extends, [
-    "vigiles:recommended",
-    "vigiles:experimental",
+    "testbud:recommended",
+    "testbud:experimental",
   ]);
   // Already extending both (in any form): nothing to add.
   assert.equal(
     mergeProjectConfig(
       {
         harnesses: { h: {} },
-        extends: ["vigiles:experimental", "vigiles:recommended"],
+        extends: ["testbud:experimental", "testbud:recommended"],
       },
       { harnesses: ["h"], strict: false },
     ),
@@ -783,7 +783,7 @@ test("collectSetupAnswers: declining CI / plugin / strict is honored", async () 
 
 // --- re-running init on an adopted repo (#338) ---
 
-test("adoptionState: a set-up .vigilesrc.json or a spec beside an instruction file means adopted", () => {
+test("adoptionState: a set-up .testbudrc.json or a spec beside an instruction file means adopted", () => {
   const absent = projectConfigState(null);
   assert.deepEqual(adoptionState({ config: absent, specs: [] }), {
     kind: "fresh",
@@ -793,7 +793,7 @@ test("adoptionState: a set-up .vigilesrc.json or a spec beside an instruction fi
       config: projectConfigState('{"maxRules":200}'),
       specs: [],
     }),
-    { kind: "adopted", evidence: ".vigilesrc.json" },
+    { kind: "adopted", evidence: ".testbudrc.json" },
   );
   assert.deepEqual(
     adoptionState({ config: absent, specs: ["CLAUDE.md.spec.ts"] }),
@@ -801,7 +801,7 @@ test("adoptionState: a set-up .vigilesrc.json or a spec beside an instruction fi
   );
 });
 
-test("adoptionState: a .vigilesrc.json of remembered answers only is not a setup (#1159)", () => {
+test("adoptionState: a .testbudrc.json of remembered answers only is not a setup (#1159)", () => {
   // Guards: #1159 audit's remembered no (`audit.measure: false`) turning init minimal.
   for (const text of [
     '{"audit":{"measure":false}}',
@@ -826,7 +826,7 @@ test("adoptionState: a .vigilesrc.json of remembered answers only is not a setup
 test("projectConfigState: any other key is a setup; a file that is not a JSON object is unreadable and adopted", () => {
   assert.deepEqual(
     projectConfigState(
-      '{"audit":{"measure":false},"extends":"vigiles:recommended"}',
+      '{"audit":{"measure":false},"extends":"testbud:recommended"}',
     ),
     { kind: "set-up" },
   );
@@ -836,7 +836,7 @@ test("projectConfigState: any other key is a setup; a file that is not a JSON ob
     // Guards: a malformed user config read as fresh, so init's full path would rewrite it.
     assert.deepEqual(adoptionState({ config, specs: [] }), {
       kind: "adopted",
-      evidence: ".vigilesrc.json",
+      evidence: ".testbudrc.json",
     });
   }
 });
@@ -846,7 +846,7 @@ test("rerunScope: a fresh repo is always the full setup", () => {
 });
 
 test("rerunScope: an adopted repo is minimal unless a flag asks for more", () => {
-  const adopted = { kind: "adopted", evidence: ".vigilesrc.json" } as const;
+  const adopted = { kind: "adopted", evidence: ".testbudrc.json" } as const;
   for (const narrowing of [[], ["--yes"], ["--no-gha"], ["--harness=other"]]) {
     assert.equal(
       rerunScope(parseSetupArgs(narrowing), adopted),
@@ -872,42 +872,42 @@ test("rerunScope: an adopted repo is minimal unless a flag asks for more", () =>
   }
 });
 
-test("missingVigilesDevDep: adds only when no field declares vigiles, never edits a pin", () => {
+test("missingTestbudDevDep: adds only when no field declares testbud, never edits a pin", () => {
   assert.deepEqual(
-    missingVigilesDevDep({ devDependencies: { eslint: "^9" } }, "^34"),
-    { eslint: "^9", vigiles: "^34" },
+    missingTestbudDevDep({ devDependencies: { eslint: "^9" } }, "^34"),
+    { eslint: "^9", testbud: "^34" },
   );
   assert.equal(
-    missingVigilesDevDep({ devDependencies: { vigiles: "^33.3.0" } }, "^34"),
+    missingTestbudDevDep({ devDependencies: { testbud: "^33.3.0" } }, "^34"),
     null,
   );
   assert.equal(
-    missingVigilesDevDep({ dependencies: { vigiles: "github:x/y" } }, "^34"),
+    missingTestbudDevDep({ dependencies: { testbud: "github:x/y" } }, "^34"),
     null,
   );
 });
 
-test("keptVigilesSpecNote: names the upgrade only when the kept spec differs (#750)", () => {
+test("keptTestbudSpecNote: names the upgrade only when the kept spec differs (#750)", () => {
   // Guards: a declaration that differs gets an upgrade hint, never a rewrite.
   assert.match(
-    keptVigilesSpecNote({ devDependencies: { vigiles: "^33.3.0" } }, "^34") ??
+    keptTestbudSpecNote({ devDependencies: { testbud: "^33.3.0" } }, "^34") ??
       "",
-    /vigiles@\^33\.3\.0.*npm install -D vigiles@\^34/,
+    /testbud@\^33\.3\.0.*npm install -D testbud@\^34/,
   );
   assert.match(
-    keptVigilesSpecNote({ dependencies: { vigiles: "github:x/y" } }, "^34") ??
+    keptTestbudSpecNote({ dependencies: { testbud: "github:x/y" } }, "^34") ??
       "",
-    /vigiles@github:x\/y/,
+    /testbud@github:x\/y/,
   );
-  // Guards: nothing to say when it already matches, is absent, or is vigiles itself.
+  // Guards: nothing to say when it already matches, is absent, or is testbud itself.
   assert.equal(
-    keptVigilesSpecNote({ devDependencies: { vigiles: "^34" } }, "^34"),
+    keptTestbudSpecNote({ devDependencies: { testbud: "^34" } }, "^34"),
     null,
   );
-  assert.equal(keptVigilesSpecNote({}, "^34"), null);
+  assert.equal(keptTestbudSpecNote({}, "^34"), null);
   assert.equal(
-    keptVigilesSpecNote(
-      { name: "vigiles", devDependencies: { vigiles: "^1" } },
+    keptTestbudSpecNote(
+      { name: "testbud", devDependencies: { testbud: "^1" } },
       "^34",
     ),
     null,
@@ -935,24 +935,24 @@ test("fullSetupFollowUps: names each missing piece, then the flag", () => {
     unspecced: ["CLAUDE.md"],
   });
   assert.equal(lines[0], "A full setup would also:");
-  assert.ok(lines.some((l) => l.includes(".github/workflows/vigiles.yml")));
-  assert.ok(lines.some((l) => l.includes('"extends": "vigiles:recommended"')));
+  assert.ok(lines.some((l) => l.includes(".github/workflows/testbud.yml")));
+  assert.ok(lines.some((l) => l.includes('"extends": "testbud:recommended"')));
   assert.ok(lines.some((l) => l.includes("1 hand-written file(s): CLAUDE.md")));
-  assert.match(lines.at(-1) ?? "", /npx vigiles init --full/);
+  assert.match(lines.at(-1) ?? "", /npx testbud init --full/);
 });
 
 test("starterHarnessName: TypeScript whenever something can run it, else JavaScript", () => {
-  assert.equal(starterHarnessName(true, undefined), "vigiles.harness.ts");
-  assert.equal(starterHarnessName(true, "{}"), "vigiles.harness.ts");
+  assert.equal(starterHarnessName(true, undefined), "testbud.harness.ts");
+  assert.equal(starterHarnessName(true, "{}"), "testbud.harness.ts");
   assert.equal(
     starterHarnessName(true, '{"type":"module"}'),
-    "vigiles.harness.ts",
+    "testbud.harness.ts",
   );
-  assert.equal(starterHarnessName(false, undefined), "vigiles.harness.mjs");
+  assert.equal(starterHarnessName(false, undefined), "testbud.harness.mjs");
   assert.deepEqual(STARTER_HARNESS_NAMES, [
-    "vigiles.harness.ts",
-    "vigiles.harness.mts",
-    "vigiles.harness.mjs",
+    "testbud.harness.ts",
+    "testbud.harness.mts",
+    "testbud.harness.mjs",
   ]);
 });
 
@@ -961,22 +961,22 @@ test("starterHarnessName: an explicit CommonJS package gets .mts, which Node run
   // starter's `import` then throws; `.mts` is ESM whatever the package says.
   assert.equal(
     starterHarnessName(true, '{"type":"commonjs"}'),
-    "vigiles.harness.mts",
+    "testbud.harness.mts",
   );
   // With nothing able to run TypeScript the answer stays JavaScript.
   assert.equal(
     starterHarnessName(false, '{"type":"commonjs"}'),
-    "vigiles.harness.mjs",
+    "testbud.harness.mjs",
   );
 });
 
 test("fullSetupFollowUps: names the starter file it would scaffold", () => {
   const lines = fullSetupFollowUps({
     ...NO_GAP,
-    harnessTest: "vigiles.harness.ts",
+    harnessTest: "testbud.harness.ts",
   });
   assert.ok(
-    lines.some((l) => l.includes("scaffold vigiles.harness.ts")),
+    lines.some((l) => l.includes("scaffold testbud.harness.ts")),
     lines.join("\n"),
   );
 });

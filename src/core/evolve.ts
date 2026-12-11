@@ -1,5 +1,5 @@
 /**
- * vigiles — Evolution engine for self-evolving specifications.
+ * testbud — Evolution engine for self-evolving specifications.
  *
  * @internal Research-stage / experimental — NOT exported from any public entry
  * point and NOT part of the frozen public surface (pre-1.0). Kept for the

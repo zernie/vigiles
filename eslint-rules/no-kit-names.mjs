@@ -1,5 +1,5 @@
 /**
- * An ESLint check on vigiles' OWN source code: the generic half of rule-proof
+ * An ESLint check on testbud' OWN source code: the generic half of rule-proof
  * (`src/core/rule-proof/*.ts` — the steps, the ports, the pair verdict) may not
  * spell the name of a linter kit (`"eslint"`, `ruffKit`, …). Registered as
  * `local/no-kit-names`.

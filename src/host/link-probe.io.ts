@@ -1,5 +1,5 @@
 /**
- * The link check of a repo workspace (vigiles#416): build ONE trial the way
+ * The link check of a repo workspace (testbud#416): build ONE trial the way
  * every trial is built (clone the template, copy the installs), walk it
  * without following any link, and judge each link found where it really
  * sits. Part of the host adapter of core's `WorkspaceHost` port.

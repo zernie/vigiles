@@ -1,7 +1,7 @@
 /**
  * `dist/hook-entry.js` on Claude Code, run the way a repo's own hooks config
  * runs it: the REAL row string through `sh -c`, with `|| true` on the end and
- * `$CLAUDE_PROJECT_DIR` pointing at a project whose `node_modules/vigiles` is
+ * `$CLAUDE_PROJECT_DIR` pointing at a project whose `node_modules/testbud` is
  * this repository. If the row's quoting, the fail-open or the JSON-at-exit-0
  * contract broke, it breaks here exactly as it would in a session.
  *
@@ -19,19 +19,19 @@ import { claudeCodeHookProtocol } from "./hook-protocol.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..", "..");
 const row = (kind: string): string =>
-  `node "$CLAUDE_PROJECT_DIR"/node_modules/vigiles/dist/hook-entry.js claude-code ${kind} || true`;
+  `node "$CLAUDE_PROJECT_DIR"/node_modules/testbud/dist/hook-entry.js claude-code ${kind} || true`;
 
 const REFS_RULE =
   RULES.find((r) => r.detector === "collectRefIssues")?.id ?? "";
 const STAMP =
-  "<!-- vigiles:sha256:0123abcd compiled from CLAUDE.md.spec.ts -->";
+  "<!-- testbud:sha256:0123abcd compiled from CLAUDE.md.spec.ts -->";
 
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) cleanupTmpDir(d);
 });
 
-/** A project with vigiles installed (a symlink to this repo) and `files`. */
+/** A project with testbud installed (a symlink to this repo) and `files`. */
 function project(
   files: Readonly<Record<string, string>>,
   installed = true,
@@ -40,7 +40,7 @@ function project(
   dirs.push(dir);
   if (installed) {
     mkdirSync(join(dir, "node_modules"));
-    symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+    symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
   }
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
@@ -106,7 +106,7 @@ describe("pre-edit through the real row", () => {
     expect(r).toEqual({ code: 0, stdout: "", stderr: "" });
   });
 
-  test("a project without vigiles installed is not blocked", () => {
+  test("a project without testbud installed is not blocked", () => {
     const dir = project({ "CLAUDE.md": `${STAMP}\n\n# x\n` }, false);
     const r = sh(dir, "pre-edit", write("CLAUDE.md"));
     // Guards: a missing install fails open through `|| true`.
@@ -121,7 +121,7 @@ describe("post-edit through the real row", () => {
       "package.json": JSON.stringify({ name: "p", private: true }),
       ".claude/skills/s/SKILL.md":
         "---\nname: s\ndescription: Use when testing.\n---\n\nEnforce `eslint/no-console` here.\n",
-      ".vigilesrc.json": JSON.stringify({ rules: { [REFS_RULE]: "error" } }),
+      ".testbudrc.json": JSON.stringify({ rules: { [REFS_RULE]: "error" } }),
     });
     const r = sh(dir, "post-edit", edited(".claude/skills/s/SKILL.md"));
     // Guards: two answering steps become ONE decision line, never two.
@@ -145,9 +145,9 @@ describe("post-edit through the real row", () => {
 });
 
 describe("session-start through the real row", () => {
-  test("a project that uses vigiles gets the lint summary on stdout", () => {
+  test("a project that uses testbud gets the lint summary on stdout", () => {
     const dir = project({
-      "package.json": JSON.stringify({ devDependencies: { vigiles: "*" } }),
+      "package.json": JSON.stringify({ devDependencies: { testbud: "*" } }),
       "CLAUDE.md": "# Project\n",
     });
     const r = sh(dir, "session-start", { hook_event_name: "SessionStart" });
@@ -156,7 +156,7 @@ describe("session-start through the real row", () => {
     expect(r.stdout.trim()).not.toBe("");
   });
 
-  test("a project that does not use vigiles gets nothing", () => {
+  test("a project that does not use testbud gets nothing", () => {
     const dir = project({ "package.json": JSON.stringify({ name: "p" }) });
     const r = sh(dir, "session-start", { hook_event_name: "SessionStart" });
     // Guards: the summary is opt-in by dependency.

@@ -167,7 +167,7 @@ export type SectionPart =
   | { readonly kind: "file"; readonly path: string }
   | { readonly kind: "dir"; readonly path: string };
 
-/** The helper a ref part compiles through, named as `vigiles/spec` exports it. */
+/** The helper a ref part compiles through, named as `testbud/spec` exports it. */
 type RefHelper = Exclude<SectionPart["kind"], "text">;
 
 /** What a backticked token adopts as: a ref helper, or nothing (stays prose). */
@@ -228,7 +228,7 @@ function lineParts(
  * `rules: {}`, every reference left as inert prose — on the stated grounds that
  * cross-referencing is `strengthen`'s later job. An adopter measured what that
  * trade actually costs (2026-08-28, a 51-skill monorepo): running
- * `vigiles init --target=CLAUDE.md` turned the file into one opaque template with
+ * `testbud init --target=CLAUDE.md` turned the file into one opaque template with
  * zero refs extracted, so "the price is paid immediately — the file becomes a
  * build artifact, hand edits are blocked by a hook, every backtick is escaped —
  * while the benefit is deferred until a human rewrites every reference by hand."
@@ -303,14 +303,14 @@ export function renderSection(parts: readonly SectionPart[]): {
   return { source: helpers.size > 0 ? "prose" + body : body, helpers };
 }
 
-/** The `vigiles/spec` names a spec using `helpers` imports, in a fixed order. */
+/** The `testbud/spec` names a spec using `helpers` imports, in a fixed order. */
 function specImports(helpers: ReadonlySet<RefHelper>): string {
   const names = [
     "instructionFile",
     ...(helpers.size > 0 ? ["prose"] : []),
     ...(["file", "dir"] as const).filter((h) => helpers.has(h)),
   ];
-  return `import { ${names.join(", ")} } from "vigiles/spec";`;
+  return `import { ${names.join(", ")} } from "testbud/spec";`;
 }
 
 function renderSpecSource(
@@ -348,7 +348,7 @@ function renderSpecSource(
   const sectionsBlock = entries
     ? `\n  sections: {\n${entries}\n  },`
     : `\n  sections: {},`;
-  const source = `// Adopted from ${spec.target} by \`vigiles init\`. Each section is the file's own
+  const source = `// Adopted from ${spec.target} by \`testbud init\`. Each section is the file's own
 // text, heading included, and \`layout: "verbatim"\` compiles them back byte for
 // byte. No rules were inferred: the \`/strengthen\` skill upgrades prose to
 // verified enforce()/guard() rules.

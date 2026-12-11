@@ -18,7 +18,7 @@ export type OptOutRoute =
 
 /**
  * `sandbox: { external }`, routed on the env's facts alone (no probe): it
- * runs without srt, confirmed or not, except that `VIGILES_EXPECT_SANDBOX=1`
+ * runs without srt, confirmed or not, except that `TESTBUD_EXPECT_SANDBOX=1`
  * needs a container marker or a GitHub-hosted runner to confirm it. The
  * battery has its own bypass and never reads `sandbox`.
  */

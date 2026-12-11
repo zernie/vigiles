@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { allChecks } from "../src/checks/checks.ts";
 
 const COMPARISON_GIST =
-  "Every harness failure vigiles checks for — a dropped tool, a hook on an event that does not exist, a script nobody committed — and whether `claude plugin validate` catches it. Measured, with the command to re-run.";
+  "Every harness failure testbud checks for — a dropped tool, a hook on an event that does not exist, a script nobody committed — and whether `claude plugin validate` catches it. Measured, with the command to re-run.";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const siteRoot = join(here, "..");
@@ -31,7 +31,7 @@ const esc = (s: string): string =>
     .replaceAll('"', "&quot;");
 
 const page = (slug: string, title: string, gist: string): string => {
-  const pageTitle = `${title} — vigiles checks`;
+  const pageTitle = `${title} — testbud checks`;
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -65,7 +65,7 @@ const comparison = `<!doctype html>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="../logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>What breaks in an agent harness — and what notices | vigiles</title>
+    <title>What breaks in an agent harness — and what notices | testbud</title>
     <meta name="description" content="${esc(COMPARISON_GIST)}" />
     <meta property="og:title" content="What breaks in an agent harness — and what notices" />
     <meta property="og:description" content="${esc(COMPARISON_GIST)}" />
@@ -87,7 +87,7 @@ const reportPage = `<!doctype html>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="../logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Audit report | vigiles</title>
+    <title>Audit report | testbud</title>
     <meta name="robots" content="noindex" />
   </head>
   <body>

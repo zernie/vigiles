@@ -1,5 +1,5 @@
 /**
- * Dogfood — does vigiles's OWN `debug-my-harness` skill trigger (and only then)?
+ * Dogfood — does testbud's OWN `debug-my-harness` skill trigger (and only then)?
  *
  * `debug-my-harness` is model-invocable so the agent reaches for it when the user
  * asks why the harness misbehaved (read the flight-recorder ledger). This eval is
@@ -8,7 +8,7 @@
  * (precision). Pairs with the free load gate in
  * src/adapters/claude-code/skills-dogfood.test.ts.
  *
- *   npx vigiles eval examples/harness/dogfood/debug-my-harness.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/debug-my-harness.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.
@@ -19,7 +19,7 @@ import { assertRates } from "../../../dist/entries/eval.js";
 import { fileURLToPath } from "node:url";
 
 const pluginDir = fileURLToPath(new URL("../../../", import.meta.url));
-const skill = "vigiles:debug-my-harness";
+const skill = "testbud:debug-my-harness";
 
 export default defineEval({
   measureTriggerRate: {

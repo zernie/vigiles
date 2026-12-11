@@ -3,7 +3,7 @@
  *
  * pillar-2 evals and the unit `planPluginInstall` tests assert WHICH command we
  * run; this proves the command actually installs, for real, against the live
- * cross-agent `skills` CLI + the GitHub `zernie/vigiles` repo. It needs npx +
+ * cross-agent `skills` CLI + the GitHub `zernie/testbud` repo. It needs npx +
  * network (the top of the pyramid), so it is named `*.e2e.test.ts` and self-skips
  * (loudly, via vitest's skipIf) where the CLI/network isn't reachable — e.g. an
  * offline sandbox — instead of failing red.
@@ -56,7 +56,7 @@ function isNetworkFailure(e: unknown): boolean {
 test.skipIf(!skillsOk)(
   "codex install: the planned `skills add … -a codex -g -y` installs globally, not into the repo",
   (ctx) => {
-    // The command we assert is exactly the one `vigiles init` would run. It
+    // The command we assert is exactly the one `testbud init` would run. It
     // scopes the install to the SHIPPED skills with `-s <list>` (dogfood I2, so a
     // contributor-only skill isn't leaked) while still installing GLOBALLY (-g -y).
     const [plan] = planPluginInstall(["codex"]);
@@ -65,11 +65,11 @@ test.skipIf(!skillsOk)(
     // comma list would be one literal skill name that matches nothing → exit 1.
     assert.match(
       cmd,
-      /^npx --yes skills add zernie\/vigiles -a codex -s (?:[\w][\w-]* )+-g -y$/,
+      /^npx --yes skills add zernie\/testbud -a codex -s (?:[\w][\w-]* )+-g -y$/,
     );
     // Isolated HOME + cwd so the global install can't touch the real machine.
-    const home = mkdtempSync(join(tmpdir(), "vigiles-codex-home-"));
-    const work = mkdtempSync(join(tmpdir(), "vigiles-codex-work-"));
+    const home = mkdtempSync(join(tmpdir(), "testbud-codex-home-"));
+    const work = mkdtempSync(join(tmpdir(), "testbud-codex-work-"));
     try {
       try {
         execSync(cmd, {
@@ -100,7 +100,7 @@ test.skipIf(!skillsOk)(
       const installed = readdirSync(store);
       assert.ok(
         installed.length > 0,
-        `expected installed vigiles skills, got ${JSON.stringify(installed)}`,
+        `expected installed testbud skills, got ${JSON.stringify(installed)}`,
       );
 
       // The whole point of `-g`: nothing vendored into the working tree.

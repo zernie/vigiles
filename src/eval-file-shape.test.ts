@@ -177,7 +177,7 @@ describe("the gate fires on the shape it replaced", () => {
   test("a top-level await is caught, and one inside a function is NOT", () => {
     const bad = parse(
       "x.eval.mjs",
-      `import { paid_runEval } from "vigiles/eval";\nconst report = await paid_runEval({});\n`,
+      `import { paid_runEval } from "testbud/eval";\nconst report = await paid_runEval({});\n`,
     );
     assert.equal(topLevelAwaits(bad).length, 1);
 
@@ -204,7 +204,7 @@ describe("the gate fires on the shape it replaced", () => {
       importedNames(
         parse(
           "x.eval.mjs",
-          `import { defineEval, check } from "vigiles";\nimport { assertRates } from "vigiles/eval";\n`,
+          `import { defineEval, check } from "testbud";\nimport { assertRates } from "testbud/eval";\n`,
         ),
       ).filter((n) => (PAID as readonly string[]).includes(n)),
       [],

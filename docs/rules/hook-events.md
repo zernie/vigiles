@@ -2,7 +2,7 @@
 
 Cross-reference each hook's **event name** against the harness event catalog — a
 hook registered under a name the platform doesn't define silently **never fires**,
-a dead registration no generic JSON linter catches. Same detector `vigiles audit`
+a dead registration no generic JSON linter catches. Same detector `testbud audit`
 uses (`verifyHookEvents` / `confidentHookEventIssues` in
 `src/core/hook-events.ts`); one detector, two callers, no drift.
 
@@ -35,7 +35,7 @@ The real Claude Code events: `PreToolUse`, `PostToolUse`, `UserPromptSubmit`,
 
 | Value              | Behavior                                                 |
 | ------------------ | -------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a typo'd hook event |
+| `"error"`          | `testbud lint` exits non-zero (2) on a typo'd hook event |
 | `"warn"` (default) | Prints a warning, exits 0                                |
 | `false`            | Skip the check                                           |
 

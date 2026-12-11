@@ -1,10 +1,10 @@
-<!-- vigiles:sha256:754ca0df850adec2 compiled from src/rules/CLAUDE.md.spec.ts -->
+<!-- testbud:sha256:8f02724570e07d6a compiled from src/rules/CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
 ## Scope
 
-Working in `src/rules/`? This is the RULE layer — vigiles' product lint rules as data, outside core like the adapters. A rule is a module `<id>.ts` implementing core's `RuleSpec` (`src/core/rule.ts`); `groups.ts` is the group record; `index.ts` is the set, which still holds the not-yet-migrated rules as rows (#390). Only a composition root (`src/cli-main.ts`, the browser demo's `runAudit`, the JSON-Schema build) imports `index.ts` and hands the set to core.
+Working in `src/rules/`? This is the RULE layer — testbud' product lint rules as data, outside core like the adapters. A rule is a module `<id>.ts` implementing core's `RuleSpec` (`src/core/rule.ts`); `groups.ts` is the group record; `index.ts` is the set, which still holds the not-yet-migrated rules as rows (#390). Only a composition root (`src/cli-main.ts`, the browser demo's `runAudit`, the JSON-Schema build) imports `index.ts` and hands the set to core.
 
 ## Rules
 

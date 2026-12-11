@@ -22,7 +22,7 @@
  * reproducible by this same script.
  *
  * FAIRNESS — WHAT IS NOT ASKED. Only defects a general plugin validator could
- * reasonably be expected to catch are planted. vigiles rules about vigiles's OWN
+ * reasonably be expected to catch are planted. testbud rules about testbud's OWN
  * artifacts (its SHA integrity stamp, `.spec.ts` adoption, `untested-*` coverage,
  * doc refs) are deliberately absent: asking another product whether it checks our
  * hash is a rigged row, and `gate-first-adoption` requires grading others fairly.
@@ -58,7 +58,7 @@ const skill = (body, name = "demo") => ({ kind: "skill", name, body });
 const agent = (body, name = "rev") => ({ kind: "agent", name, body });
 
 /**
- * The planted defects. `rule` names the vigiles rule that reports the same thing,
+ * The planted defects. `rule` names the testbud rule that reports the same thing,
  * so a consumer can join this snapshot to `src/core/rule-meta.ts` by key rather
  * than by matching prose.
  */
@@ -295,7 +295,7 @@ const version = execFileSync("claude", ["--version"], {
   encoding: "utf8",
 }).trim();
 const versionNumber = /^([\d.]+)/.exec(version)?.[1] ?? version;
-const tmp = mkdtempSync(join(tmpdir(), "vigiles-validate-probe-"));
+const tmp = mkdtempSync(join(tmpdir(), "testbud-validate-probe-"));
 
 const SHAPES = [
   ["plain", false],

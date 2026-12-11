@@ -1,4 +1,4 @@
-# `vigiles/harness/claude-code`
+# `testbud/harness/claude-code`
 
 The Claude Code pieces of a harness test: the adapter object, the plugin loader,
 the scripted Anthropic Messages mock, the parsers of Claude Code's output, the
@@ -6,11 +6,11 @@ skill-selection matrix, and the typed spec builders checked against Claude Code'
 tool catalog.
 
 **For:** test authors targeting Claude Code. The harness-agnostic runners and
-checks (`runHarnessTest`, `runHook`, `check`) live on the `vigiles` root; this
+checks (`runHarnessTest`, `runHook`, `check`) live on the `testbud` root; this
 entry is what you pass them when the harness is Claude Code. Codex has its own
-entry, [`vigiles/harness/codex`](harness-codex.md).
+entry, [`testbud/harness/codex`](harness-codex.md).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 Guides: [Claude Code harness testing](../harness-testing-claude-code.md) and the
 [testing API](README.md#picking-a-runner).
 
@@ -22,8 +22,8 @@ No key, no cost: `claude` talks to an in-process mock that plays your turns in
 order. A run that asks for a turn past the end of the script fails.
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks } from "testbud";
+import { scriptModel, claudeCodeAdapter } from "testbud/harness/claude-code";
 
 await using r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -51,7 +51,7 @@ assertChecks(r, [check.writes({ include: ["DONE"] })]);
 lists the surfaces only a real model can drive in `warnings`.
 
 ```ts
-import { loadPlugin } from "vigiles/harness/claude-code";
+import { loadPlugin } from "testbud/harness/claude-code";
 
 const plugin = loadPlugin("./my-plugin");
 console.log(plugin.settings.hooks, Object.keys(plugin.files), plugin.warnings);
@@ -63,8 +63,8 @@ Claude Code sends an absolute `file_path`; hand-written relative events hide bug
 `fileToolEvents` returns both.
 
 ```ts
-import { runHook } from "vigiles";
-import { fileToolEvents } from "vigiles/harness/claude-code";
+import { runHook } from "testbud";
+import { fileToolEvents } from "testbud/harness/claude-code";
 
 for (const event of fileToolEvents("src/index.ts")) {
   const result = runHook("node .claude/hooks/guard.mjs", event);
@@ -81,14 +81,14 @@ matrix whose diagonal is recall and whose off-diagonal mass is collision. It is
 Claude Code only, because only Claude Code reports which skill the selector chose;
 on another harness the report says `available: false` rather than passing.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { defineEval } from "vigiles";
+import { defineEval } from "testbud";
 import {
   assertNoCollision,
   type SelectionReport,
-} from "vigiles/harness/claude-code";
+} from "testbud/harness/claude-code";
 
 export default defineEval({
   measureSelectionMatrix: { pluginDir: "./my-plugin", trials: 1 },
@@ -100,7 +100,7 @@ export default defineEval({
 });
 ```
 
-This calls a real model, so it runs only inside `npx vigiles eval <file>`. Prompts are derived from each skill's description
+This calls a real model, so it runs only inside `npx testbud eval <file>`. Prompts are derived from each skill's description
 unless you pass `prompts` (a `{ skill: { prompts: [...] } }` map).
 
 - **Zero-setup** — omit `prompts` and they're derived from descriptions (the same
@@ -117,7 +117,7 @@ unless you pass `prompts` (a `{ skill: { prompts: [...] } }` map).
 ### Get a compile-time error for a bad tool and purity pair
 
 ```ts
-import { experimental_agent } from "vigiles/harness/claude-code";
+import { experimental_agent } from "testbud/harness/claude-code";
 
 experimental_agent({
   name: "reader",
@@ -167,7 +167,7 @@ experimental_agent({
 
 ### Typed spec builders
 
-- `experimental_agent`: the same builder as in [`vigiles/spec`](spec.md), typed `AgentBuilder<ClaudeCodeToolVocabulary>`, so `tools` are checked against Claude Code's tool catalog at each purity level.
+- `experimental_agent`: the same builder as in [`testbud/spec`](spec.md), typed `AgentBuilder<ClaudeCodeToolVocabulary>`, so `tools` are checked against Claude Code's tool catalog at each purity level.
 - `experimental_skill`: the same skill builder, typed `SkillBuilder<ClaudeCodeToolVocabulary>`, with the same check.
 - `claudeCodeAdapter.experimental_skillTarget({ context: "fork", agent: { tools }, model? })`: the Claude Code entry for a skill's `harnesses`, which makes `purity: "pure"` compile to a forked skill plus an agent with only those tools; see [pure skills](../skills.md#pure-skills--purity--experimental).
 - `ClaudeCodeSkillOptions`: what `experimental_skillTarget` takes: `context: "fork"`, `agent.tools` (a non-empty list of read-only built-in tools) and an optional `model` for the fork.

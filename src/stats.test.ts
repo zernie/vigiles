@@ -181,7 +181,7 @@ test("verdictOf: a non-0/1 sample with 0/1-looking moments stays on Welch", () =
   assert.ok(v.kind === "worse" && v.test === "welch");
 });
 
-// vigiles#416: on a 0/1 metric every trial agreeing gave se = 0 on both arms,
+// testbud#416: on a 0/1 metric every trial agreeing gave se = 0 on both arms,
 // and the t-test read that as p = 0 — "significant" on a single trial.
 test("verdictOf: a 0/1 metric is judged by Wilson, not by se = 0", () => {
   assert.equal(verdictOf(binary(1, 1), binary(0, 1)).kind, "no-signal");

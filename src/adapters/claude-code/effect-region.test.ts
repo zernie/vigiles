@@ -16,7 +16,7 @@ import {
 } from "./effect-region.js";
 
 function makeTmpDir(): string {
-  return mkdtempSync(join(tmpdir(), "vigiles-effect-test-"));
+  return mkdtempSync(join(tmpdir(), "testbud-effect-test-"));
 }
 
 describe("setEffectActive / readEffectActive / clearEffectActive", () => {
@@ -53,27 +53,27 @@ describe("setEffectActive / readEffectActive / clearEffectActive", () => {
     assert.equal(readEffectActive(dir), false);
   });
 
-  it("setEffectActive creates the .vigiles/ directory if missing", () => {
+  it("setEffectActive creates the .testbud/ directory if missing", () => {
     dir = makeTmpDir();
-    // No .vigiles/ pre-created — setEffectActive must make it
+    // No .testbud/ pre-created — setEffectActive must make it
     setEffectActive(dir);
     assert.equal(readEffectActive(dir), true);
   });
 
   it("tolerates a malformed effect-active.json (returns false)", () => {
     dir = makeTmpDir();
-    const vigilesDir = join(dir, ".vigiles");
-    mkdirSync(vigilesDir, { recursive: true });
-    writeFileSync(join(vigilesDir, "effect-active.json"), "not-json!!");
+    const testbudDir = join(dir, ".testbud");
+    mkdirSync(testbudDir, { recursive: true });
+    writeFileSync(join(testbudDir, "effect-active.json"), "not-json!!");
     assert.equal(readEffectActive(dir), false);
   });
 
   it("returns false when file exists but active !== true", () => {
     dir = makeTmpDir();
-    const vigilesDir = join(dir, ".vigiles");
-    mkdirSync(vigilesDir, { recursive: true });
+    const testbudDir = join(dir, ".testbud");
+    mkdirSync(testbudDir, { recursive: true });
     writeFileSync(
-      join(vigilesDir, "effect-active.json"),
+      join(testbudDir, "effect-active.json"),
       JSON.stringify({ active: false }),
     );
     assert.equal(readEffectActive(dir), false);
@@ -82,7 +82,7 @@ describe("setEffectActive / readEffectActive / clearEffectActive", () => {
 
 describe("hasEffectBoundary", () => {
   it("returns true when markdown contains the open marker", () => {
-    const md = `# Header\n\n<!-- vigiles:effect -->\n\nSome content.\n\n<!-- /vigiles:effect -->\n`;
+    const md = `# Header\n\n<!-- testbud:effect -->\n\nSome content.\n\n<!-- /testbud:effect -->\n`;
     assert.equal(hasEffectBoundary(md), true);
   });
 

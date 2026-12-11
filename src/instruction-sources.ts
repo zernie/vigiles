@@ -80,7 +80,7 @@ const FIXTURE_DIR_PREFIX =
  * Is this (repo-relative) instruction-file path fixture/demo/build/test noise?
  * True when any DIRECTORY segment (never the filename) is a build/deps/test dir
  * OR starts with a demo/example/sample/fixture/bench/mock/scratch/tmp prefix.
- * Conventional + general (not vigiles-specific), precision over recall.
+ * Conventional + general (not testbud-specific), precision over recall.
  */
 export function isFixturePath(relPath: string): boolean {
   const segs = relPath.split(/[/\\]/).slice(0, -1); // directories only

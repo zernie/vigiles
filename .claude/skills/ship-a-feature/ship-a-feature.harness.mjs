@@ -1,9 +1,9 @@
 /**
- * ship-a-feature — colocated harness, run by `vigiles test` (free tier).
+ * ship-a-feature — colocated harness, run by `testbud test` (free tier).
  *
- *   npx vigiles test .claude/skills/ship-a-feature/ship-a-feature.harness.mjs
+ *   npx testbud test .claude/skills/ship-a-feature/ship-a-feature.harness.mjs
  *
- * NAMED AFTER THE SKILL AND IN ITS OWN DIRECTORY on purpose: vigiles credits
+ * NAMED AFTER THE SKILL AND IN ITS OWN DIRECTORY on purpose: testbud credits
  * coverage by placement (`isColocatedTest` — `<name>.harness.*` beside the
  * SKILL.md), not by a test that merely mentions the surface.
  *
@@ -23,7 +23,7 @@
  * prompt and stays quiet on a bug fix. That needs a real model —
  * `examples/harness/dogfood/ship-a-feature.trigger.eval.mjs`.
  */
-import { runScript, runHarnessTest } from "vigiles";
+import { runScript, runHarnessTest } from "testbud";
 // `scriptModel` / `claudeAvailable` are Claude-Code-specific and live behind the
 // per-harness door, not the agnostic root — the same REACHABLE question this
 // skill asks, answered the hard way while writing its own harness.
@@ -31,7 +31,7 @@ import {
   scriptModel,
   claudeAvailable,
   claudeCodeAdapter,
-} from "vigiles/harness/claude-code";
+} from "testbud/harness/claude-code";
 import { packageSkillsDir } from "../../../dist/eval.js";
 import {
   existsSync,
@@ -390,9 +390,9 @@ const cases = [
         },
         timeoutMs: 180_000,
         allowedTools: ["Skill", "Read"],
-        prompt: "I am adding a new export to vigiles.",
+        prompt: "I am adding a new export to testbud.",
         model: scriptModel([
-          { tool: "Skill", input: { skill: `vigiles-loose-skills:${NAME}` } },
+          { tool: "Skill", input: { skill: `testbud-loose-skills:${NAME}` } },
           { text: "done" },
         ]),
       });

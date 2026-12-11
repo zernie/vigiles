@@ -5,7 +5,7 @@
  *
  * Every rule below is quoted from the vendor page
  * (`https://code.claude.com/docs/en/memory`, fetched 2026-09-21 and recorded
- * verbatim in zernie/vigiles#262) rather than paraphrased, because two of them
+ * verbatim in zernie/testbud#262) rather than paraphrased, because two of them
  * reverse what `alwaysLoaded` did:
  *
  * > All discovered files are **concatenated into context rather than overriding
@@ -171,7 +171,7 @@ const PATH_SCOPE_KEY = "paths";
  *
  * 🔴 IT IS A LITERAL HERE, AND DELIBERATELY NOT A FIELD ON `PluginLayout`.
  * `layout.instructionFile` answers "which file does this harness WRITE and
- * own"; the answer is still `CLAUDE.md` — that is what `vigiles init` compiles
+ * own"; the answer is still `CLAUDE.md` — that is what `testbud init` compiles
  * into and what `detect` scores on. `AGENTS.md` is a file this harness READS
  * and another harness owns, which is a different question, and putting it in
  * the layout would make `layoutClaims` say Claude Code claims `AGENTS.md` —

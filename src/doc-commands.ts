@@ -10,7 +10,7 @@
  * nothing compares them. It is a rule nobody checks, turned on the author's own
  * document, and it is the smallest possible instance of one.
  *
- * vigiles cannot INFER such a rule — no tool reads "always use -g" and derives
+ * testbud cannot INFER such a rule — no tool reads "always use -g" and derives
  * which flag is mandatory. What was missing is not cleverness but a cheap way to
  * DECLARE it. Measured 2026-08-11 on a real skill: expressing one rule took ~95
  * lines of hand-rolled markdown parsing (pull fenced blocks, separate a command

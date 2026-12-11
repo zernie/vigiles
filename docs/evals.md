@@ -1,14 +1,14 @@
 # Evals: does a skill or plugin actually help?
 
 > The README has the pitch (the only way to put a real number on cost). This is
-> the full guide. vigiles A/Bs a skill, plugin, model, or rule change on **real
+> the full guide. testbud A/Bs a skill, plugin, model, or rule change on **real
 > coding tasks** and tells you whether it moved the needle, on your **Claude
 > subscription**, not metered API. Other tools A/B a skill or a plugin too
 > (`claude plugin eval`, `@vercel/agent-eval`). Here an arm can be your harness
 > as it ships, the project's own `CLAUDE.md`, hooks and settings, which
 > `claude plugin eval` does not load.
 
-> **No warranty.** An eval lets a real model run tools on your machine. vigiles
+> **No warranty.** An eval lets a real model run tools on your machine. testbud
 > is provided as is ([MIT licence](../LICENSE)), and its sandbox is best effort,
 > not a security boundary: some eval modes run without it.
 > [What each mode can touch](safety.md#evals).
@@ -19,7 +19,7 @@ confined trial the sandbox: macOS (built in) or Linux with `bubblewrap` and
 `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it unconfined with your reason in the report. Codex evals are refused by
 default ([what each entry point can touch](safety.md#what-each-entry-point-can-touch)).
 
-The agentic-coding ecosystem runs on vibes: "65% fewer tokens," "3× faster," "the best skills", stars and zero measurement. vigiles answers the only question that matters: _does this actually help **my** repo, and at what cost?_
+The agentic-coding ecosystem runs on vibes: "65% fewer tokens," "3× faster," "the best skills", stars and zero measurement. testbud answers the only question that matters: _does this actually help **my** repo, and at what cost?_
 
 It does that by running the thing under test on both sides of an A/B and reading the result.
 
@@ -64,9 +64,9 @@ This is `runEval`, arms × trials → mean ± se, and a delta only counts if it 
 |                        | Runs on                 | Cost                            |
 | ---------------------- | ----------------------- | ------------------------------- |
 | promptfoo, DeepEval, … | metered API SDK         | billed **per token, every run** |
-| **vigiles**            | your Claude Pro/Max sub | **$0 extra** beyond your sub    |
+| **testbud**            | your Claude Pro/Max sub | **$0 extra** beyond your sub    |
 
-That's why vigiles can measure continuously, on every change, not once, while a per-token competitor cannot. Most of vigiles needs no model at all. Only this measurement tier does, and it runs where your subscription already is.
+That's why testbud can measure continuously, on every change, not once, while a per-token competitor cannot. Most of testbud needs no model at all. Only this measurement tier does, and it runs where your subscription already is.
 
 ### What a run reports, and the metered-API warning
 
@@ -78,33 +78,33 @@ A real-model run tells you **exactly what it spent**, so a paid run is never sil
 ```
 
 - **Tokens + API-equivalent `$`**: `total_cost_usd`, i.e. what the run _would_ cost at metered API rates. On your subscription you pay **$0 beyond the sub**. The `$` is just the yardstick.
-- **The billed-to line**: if you have an `ANTHROPIC_API_KEY` set, the run is billed **per token**, and vigiles says so loudly:
+- **The billed-to line**: if you have an `ANTHROPIC_API_KEY` set, the run is billed **per token**, and testbud says so loudly:
 
 ```text
   ⚠ Billed to: METERED API (ANTHROPIC_API_KEY is set) — you paid ~$0.42 this run.
      Run it free on your Claude subscription: unset ANTHROPIC_API_KEY, then `claude login`.
 ```
 
-- **No "% of your plan."** Anthropic doesn't expose a subscription's quota (the real limits are rolling rate windows, not a dollar bucket), so vigiles won't invent a percentage. Tokens + the API-equivalent `$` + how you were billed is the honest, complete picture: plus a running session tally across the runs in one sitting.
+- **No "% of your plan."** Anthropic doesn't expose a subscription's quota (the real limits are rolling rate windows, not a dollar bucket), so testbud won't invent a percentage. Tokens + the API-equivalent `$` + how you were billed is the honest, complete picture: plus a running session tally across the runs in one sitting.
 
 The numbers also live on the report, `report.usage` for a trigger-rate run (`measureTriggerRate`) or `report.arms[*].usage` per arm (`runEval`, `default` when it has no `arms`), and the `test-harness` skill relays them to you after any run it does on your behalf.
 
 ## Worked example
 
-This file is [`examples/harness/skill-cost.eval.mjs`](../examples/harness/skill-cost.eval.mjs). It describes the A/B. The CLI runs it (in a vigiles checkout, `npm run build` first, since the `vigiles` import resolves to the built package):
+This file is [`examples/harness/skill-cost.eval.mjs`](../examples/harness/skill-cost.eval.mjs). It describes the A/B. The CLI runs it (in a testbud checkout, `npm run build` first, since the `testbud` import resolves to the built package):
 
 ```bash
-npx vigiles eval examples/harness/skill-cost.eval.mjs
+npx testbud eval examples/harness/skill-cost.eval.mjs
 ```
 
 The skill under test, `terse-handoff`, cuts the explanation after the code. `check(ctx)` loads the `slug.js` the agent wrote and calls `slugify` on two inputs, so a cheaper run that broke the code scores `correct: 0`.
 
 ```js
 // Does a "be terse" skill cut the bill without breaking the code it writes?
-//   npx vigiles eval examples/harness/skill-cost.eval.mjs
+//   npx testbud eval examples/harness/skill-cost.eval.mjs
 // Real model, real cost: needs the `claude` CLI and model auth.
 import { createContext, runInContext } from "node:vm";
-import { defineEval } from "vigiles";
+import { defineEval } from "testbud";
 
 const THE_SKILL = `---
 name: terse-handoff
@@ -204,12 +204,12 @@ Seed paths are relative to HOME, stay inside it, and may not overwrite the harne
 
 ## Ending every process an attempt started: `docker`
 
-An agent can start a process that outlives its trial: a dev server, a watcher, a `sleep 300 &` in a Bash call. On your machine that process keeps running after the agent exits, and can still write into the trial's folder while vigiles scores it. The score then depends on timing.
+An agent can start a process that outlives its trial: a dev server, a watcher, a `sleep 300 &` in a Bash call. On your machine that process keeps running after the agent exits, and can still write into the trial's folder while testbud scores it. The score then depends on timing.
 
-`env: { kind: "docker" }` runs each attempt in a fresh Docker container. vigiles stops the container, and checks that it is gone, **before** the attempt is scored. Everything the agent started ends with it.
+`env: { kind: "docker" }` runs each attempt in a fresh Docker container. testbud stops the container, and checks that it is gone, **before** the attempt is scored. Everything the agent started ends with it.
 
 ```typescript
-import { defineEval } from "vigiles";
+import { defineEval } from "testbud";
 
 export default defineEval({
   runEval: {
@@ -232,13 +232,13 @@ With `kind: "local"`, attempts run on your machine. The report then carries `con
 
 | Needs                                                                                                                                                                         | Why                                                                                    | If it is missing                                                            |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| **Docker**, Docker Desktop on macOS, the docker service on Linux (Colima cannot mount the attempt's temp workspace yet: [#894](https://github.com/zernie/vigiles/issues/894)) | each attempt is a container                                                            | the run stops before trial 1: `needs Docker, and no Docker daemon answered` |
-| **[testcontainers](https://node.testcontainers.org/)**, `npm i -D testcontainers`                                                                                             | the library vigiles drives Docker with. Loaded only for `env: { kind: "docker" }`      | the run stops before trial 1, naming the install command                    |
-| **Node 22.22 or newer**                                                                                                                                                       | testcontainers 12 needs it (vigiles itself needs Node 22.12)                           | the run stops before trial 1: `needs Node 22.22 or newer`                   |
-| **Ryuk**, the testcontainers reaper (on by default)                                                                                                                           | removes the container if vigiles itself is killed mid-attempt                          | the run stops if `TESTCONTAINERS_RYUK_DISABLED` is set                      |
+| **Docker**, Docker Desktop on macOS, the docker service on Linux (Colima cannot mount the attempt's temp workspace yet: [#894](https://github.com/zernie/testbud/issues/894)) | each attempt is a container                                                            | the run stops before trial 1: `needs Docker, and no Docker daemon answered` |
+| **[testcontainers](https://node.testcontainers.org/)**, `npm i -D testcontainers`                                                                                             | the library testbud drives Docker with. Loaded only for `env: { kind: "docker" }`      | the run stops before trial 1, naming the install command                    |
+| **Node 22.22 or newer**                                                                                                                                                       | testcontainers 12 needs it (testbud itself needs Node 22.12)                           | the run stops before trial 1: `needs Node 22.22 or newer`                   |
+| **Ryuk**, the testcontainers reaper (on by default)                                                                                                                           | removes the container if testbud itself is killed mid-attempt                          | the run stops if `TESTCONTAINERS_RYUK_DISABLED` is set                      |
 | macOS only: a token in the environment (`claude setup-token`, then export it)                                                                                                 | your Claude Code login sits in the macOS Keychain, which a Linux container cannot read | the run stops before trial 1, naming `claude setup-token`                   |
 
-Before trial 1, vigiles starts one container to check all of this: Docker answers, every directory the attempt uses can be mounted, written and read back from inside, and the image has the harness and vigiles in it. Each failure stops the run with one line naming the cure. Nothing is spent first.
+Before trial 1, testbud starts one container to check all of this: Docker answers, every directory the attempt uses can be mounted, written and read back from inside, and the image has the harness and testbud in it. Each failure stops the run with one line naming the cure. Nothing is spent first.
 
 ### What happens per attempt
 
@@ -249,16 +249,16 @@ Before trial 1, vigiles starts one container to check all of this: Docker answer
                                          paths)
 ```
 
-- **One container per attempt**, retries included. A cache hit starts no attempt container, but the run still checks Docker and builds the image before its first trial. `vigiles eval --check`, which replays a committed lock, needs no Docker at all.
+- **One container per attempt**, retries included. A cache hit starts no attempt container, but the run still checks Docker and builds the image before its first trial. `testbud eval --check`, which replays a committed lock, needs no Docker at all.
 - **If the stop cannot be confirmed**, the attempt is an error. It is never scored, cached or locked.
 - **Your trial directories are mounted at the same paths** (the working dir, the throwaway HOME, the arm's plugin read-only), so paths in the agent's output mean the same thing inside and out. The container runs as your own uid:gid, so files it writes stay yours.
-- **Only the run's own environment goes in**, the same as `inherit: "none"`: your shell's variables do not. The run's variables are set on the one command vigiles executes, never on the container, so `docker inspect` of the container does not show a key.
+- **Only the run's own environment goes in**, the same as `inherit: "none"`: your shell's variables do not. The run's variables are set on the one command testbud executes, never on the container, so `docker inspect` of the container does not show a key.
 
 ### The image
 
-The first container run builds an image: `node:24-slim`, plus `git`, plus Claude Code **at the version installed on your machine**, plus this copy of vigiles (its hooks run inside). The first build took **about 49 s** in our measurement, and the image is about 1.7 GB. It is named by a hash of what went into it and reused while that hash holds. A new Claude Code or vigiles version builds a new one.
+The first container run builds an image: `node:24-slim`, plus `git`, plus Claude Code **at the version installed on your machine**, plus this copy of testbud (its hooks run inside). The first build took **about 49 s** in our measurement, and the image is about 1.7 GB. It is named by a hash of what went into it and reused while that hash holds. A new Claude Code or testbud version builds a new one.
 
-To use an image of your own instead, give `image`. It must contain `claude` on its PATH and vigiles installed under `/opt/vigiles`. A preflight check refuses it otherwise.
+To use an image of your own instead, give `image`. It must contain `claude` on its PATH and testbud installed under `/opt/testbud`. A preflight check refuses it otherwise.
 
 ### Options
 
@@ -286,7 +286,7 @@ A container on Docker's default bridge network **can reach the internet**, and i
 Before trial 1, the preflight check asks from inside a container whether it can reach where Claude Code will send model requests: `ANTHROPIC_BASE_URL` when you set one, else `https://api.anthropic.com`. Any HTTP answer counts as reachable. Under Bedrock, Vertex or Foundry (`CLAUDE_CODE_USE_BEDROCK` and its siblings) the environment names no host, so nothing is asked and nothing is refused.
 
 - `networkMode: "none"` cuts all network access, **including the model API**, so a real-model run cannot work with it. The preflight check stops the run and says so.
-- **Behind a proxy that decrypts HTTPS** (common on company networks), set `NODE_EXTRA_CA_CERTS` to the proxy's CA file, the same one your own `node` uses. vigiles copies that file into the image and trusts it there. It reads no other variable. Without it the preflight check stops the run, naming the certificate error. A file it names that cannot be read stops the run too, naming the file.
+- **Behind a proxy that decrypts HTTPS** (common on company networks), set `NODE_EXTRA_CA_CERTS` to the proxy's CA file, the same one your own `node` uses. testbud copies that file into the image and trusts it there. It reads no other variable. Without it the preflight check stops the run, naming the certificate error. A file it names that cannot be read stops the run too, naming the file.
 
 ### Limits
 
@@ -301,8 +301,8 @@ Before trial 1, the preflight check asks from inside a container whether it can 
 A skill that files an issue runs `gh issue create`. A status script it runs calls `gh api repos/…/issues`. Put a stub for `gh` first on the run's `PATH` and both get a recorded answer instead of the real service. A stub answers **per invocation**, by rules over the argv tokens:
 
 ```typescript
-import { defineEval } from "vigiles";
-import { experimental_stub } from "vigiles/fixtures";
+import { defineEval } from "testbud";
+import { experimental_stub } from "testbud/fixtures";
 
 const { rest } = experimental_stub;
 const gh = experimental_stub("gh", [
@@ -347,7 +347,7 @@ How a rule matches:
 - **`contains`** lists tokens that must appear after the prefix, in any order: for flags a model writes either way (`--repo o/r` or `-R o/r`).
 - **First match wins.** `always` gives every matching call the same answer; `inOrder` gives call _k_ the _k_-th answer, counted from the call log. **Calls that run at the same time can race on that count:** a script that fires several `gh api …` under `Promise.all` can hand the same answer to two of them, and the exhaustion that should have fired one call later does not. Use `inOrder` for callers that go one after another. For parallel callers write one `always` rule per argv (the endpoint differs, so each rule has its own answer and nothing is counted).
 
-**An invocation no rule answers fails the eval.** The agent sees one neutral line on stderr and a non-zero exit (97). No new trials start, the report lists the call (`unansweredStubCalls`), `vigiles eval` exits 2 even if your `assert` checks nothing, and `--update` writes no lock. The eval file itself exits 78, its own code, so the runner prints "unanswered stub call(s) in <file>, not a usage error" and not the usage error that shares the 2. `runEval` prints the calls once, to stderr, when it returns, also when you call it directly, without `vigiles eval`. Read `unansweredStubCalls` yourself if you need the calls in code. The message names the argv and the rule to add:
+**An invocation no rule answers fails the eval.** The agent sees one neutral line on stderr and a non-zero exit (97). No new trials start, the report lists the call (`unansweredStubCalls`), `testbud eval` exits 2 even if your `assert` checks nothing, and `--update` writes no lock. The eval file itself exits 78, its own code, so the runner prints "unanswered stub call(s) in <file>, not a usage error" and not the usage error that shares the 2. `runEval` prints the calls once, to stderr, when it returns, also when you call it directly, without `testbud eval`. Read `unansweredStubCalls` yourself if you need the calls in code. The message names the argv and the rule to add:
 
 ```text
 1 stub call(s) went unanswered — the agent ran a command no rule scripts, so the trial measured an answer nobody wrote:
@@ -359,7 +359,7 @@ How a rule matches:
 
 Why a miss fails instead of printing a default: a stub that printed one issue URL for every argv also answered a status script's `gh api …` read with that URL, the script failed to parse it, and a model that read the stub stopped trusting it. A default answer is an observation nobody made.
 
-Every call is recorded in `ctx.stubCalls`, including calls a script makes itself, which never appear as a tool call. The record is a file in the stub directory (under the system temp dir, beside the run's working dir), appended to by the stub process, so **that directory must be writable from the agent's shell**. When the append fails the stub does not answer: the agent gets the same neutral line and exit 97 as for a miss, never a vigiles error. The run also counts, as unanswered, every occurrence of that exact neutral line in the agent's tool results beyond what the log holds, so a shell that can write nowhere outside its working dir (a sandboxed arm) still fails the run. The message says the argv is unknown and asks whether the stub directory is writable. That covers a call whose miss line reaches a tool result. A script that swallows the stub's stderr inside a confined shell is not seen.
+Every call is recorded in `ctx.stubCalls`, including calls a script makes itself, which never appear as a tool call. The record is a file in the stub directory (under the system temp dir, beside the run's working dir), appended to by the stub process, so **that directory must be writable from the agent's shell**. When the append fails the stub does not answer: the agent gets the same neutral line and exit 97 as for a miss, never a testbud error. The run also counts, as unanswered, every occurrence of that exact neutral line in the agent's tool results beyond what the log holds, so a shell that can write nowhere outside its working dir (a sandboxed arm) still fails the run. The message says the argv is unknown and asks whether the stub directory is writable. That covers a call whose miss line reaches a tool result. A script that swallows the stub's stderr inside a confined shell is not seen.
 
 `experimental_stub.called` counts **answered** calls only: a create that came back as the miss line filed nothing, so it is not counted (the message says how many matching calls went unanswered, and the run fails on them anyway). `ctx.stubCalls` lists every recorded call, answered or not. Write the answers from the real tool (run it once and copy the output). An invented output looks plausible and is not what the tool says. A stub shadows `PATH` only: a tool called by absolute path, or a library call instead of a binary, is not stubbed.
 
@@ -382,20 +382,20 @@ Output was about 0.6% of session tokens but about 20% of the bill, so even a per
 
 ## Experimental: real side-effect testing
 
-> ⚠️ **Experimental & unstable.** Import from `vigiles`, R3 starts containers rather than calling a model, so it is not behind the paid `vigiles/eval` door. This surface is **not** covered by the [stability guarantee](../STABILITY.md), it may change shape or be removed without a major-version bump. Don't build a production workflow on it yet.
+> ⚠️ **Experimental & unstable.** Import from `testbud`, R3 starts containers rather than calling a model, so it is not behind the paid `testbud/eval` door. This surface is **not** covered by the [stability guarantee](../STABILITY.md), it may change shape or be removed without a major-version bump. Don't build a production workflow on it yet.
 
 The tiers above cover a skill's **output** and its **side-effect safety**, did it call / not call a tool, write / not write a file, with no container. What they don't yet do turnkey is let a skill **actually perform a side effect against a real service and verify the resulting state**: apply a migration to a real Postgres, then check the row landed.
 
-That's this tier. vigiles **composes with a throwaway container** rather than reinventing a sandbox: a `ServiceSpec` declares a disposable service, it's started fresh, and it's force-removed on teardown.
+That's this tier. testbud **composes with a throwaway container** rather than reinventing a sandbox: a `ServiceSpec` declares a disposable service, it's started fresh, and it's force-removed on teardown.
 
 ### Safety: read this before running R3
 
-R3 runs your skill **for real**, and a skill is model-driven, the model picks the actions, so it can do anything the run environment allows. vigiles gives you a **throwaway container and deletes it afterwards. That is the only isolation it provides.** It does **not** stop a skill from touching other systems your environment leaves reachable. **Treat an R3 run like running an untrusted script, the safety is on the environment you run it in, not on vigiles.**
+R3 runs your skill **for real**, and a skill is model-driven, the model picks the actions, so it can do anything the run environment allows. testbud gives you a **throwaway container and deletes it afterwards. That is the only isolation it provides.** It does **not** stop a skill from touching other systems your environment leaves reachable. **Treat an R3 run like running an untrusted script, the safety is on the environment you run it in, not on testbud.**
 
 | Do                                                                                                                                                                                              | Don't                                                                                                                                                          |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Run it in a **disposable environment**, a CI job, a throwaway container/VM, or a dev box with no production access.                                                                             | **Run it against production**, or in a shell where `DATABASE_URL` / `AWS_*` / `~/.ssh` point at real systems, a model that finds a real credential may use it. |
-| Point the task at the **disposable service's connection string only**.                                                                                                                          | Assume vigiles sandboxes the filesystem or network here, it provisions and disposes the **container**, nothing more.                                           |
+| Point the task at the **disposable service's connection string only**.                                                                                                                          | Assume testbud sandboxes the filesystem or network here, it provisions and disposes the **container**, nothing more.                                           |
 | **Scrub real credentials** from the run, pair it with the eval tier's `env: { kind: "local", inherit: "none" }` (throwaway HOME + cleared env) so there are no prod keys for the model to find. | Rely on the `endpoints` as a network wall, that's a **future** hardening, not applied yet.                                                                     |
 
 - ✅ **Guaranteed:** the service is created fresh and force-removed on teardown, even on failure.
@@ -410,11 +410,11 @@ R3 runs your skill **for real**, and a skill is model-driven, the model picks th
 import {
   experimental_startServices,
   experimental_dockerRuntime,
-} from "vigiles/fixtures";
+} from "testbud/fixtures";
 // The eval DOES call a model — hence the other door, and the `paid_`. It takes
-// an eval description (`defineEval`), and runs as `vigiles eval` would run it.
-import { defineEval } from "vigiles";
-import { paid_runEval } from "vigiles/eval";
+// an eval description (`defineEval`), and runs as `testbud eval` would run it.
+import { defineEval } from "testbud";
+import { paid_runEval } from "testbud/eval";
 
 const svc = await experimental_startServices(
   {
@@ -477,11 +477,11 @@ try {
 
 Runnable versions: [`side-effect-r3.mjs`](../examples/harness/side-effect-r3.mjs) (the primitive) and [`measure-with-service.mjs`](../examples/harness/measure-with-service.mjs) (the `runEval` composition above).
 
-**What ships today vs later.** Today: the types, the `ContainerRuntime` port, `experimental_startServices`, and a Docker backend, all on `vigiles/fixtures`, each name carrying the `experimental_` prefix. Deferred: a first-class `services` option on `runEval` (+ `ctx.service(name)`), **per-trial** reset (today the container lives for the whole run, make your task self-contained or use `trials: 1`), and the egress wall. Requires Docker (Linux-first), stays an explicit opt-in, and is **never** part of `vigiles audit`, `audit` stays side-effect-free.
+**What ships today vs later.** Today: the types, the `ContainerRuntime` port, `experimental_startServices`, and a Docker backend, all on `testbud/fixtures`, each name carrying the `experimental_` prefix. Deferred: a first-class `services` option on `runEval` (+ `ctx.service(name)`), **per-trial** reset (today the container lives for the whole run, make your task self-contained or use `trials: 1`), and the egress wall. Requires Docker (Linux-first), stays an explicit opt-in, and is **never** part of `testbud audit`, `audit` stays side-effect-free.
 
 ## Coming from promptfoo
 
-If you already A/B skills with promptfoo and the **metered-API bill** is the pain, this maps your setup onto vigiles: the same questions, run on your **Claude subscription** (`$0` beyond the sub), loading your **real Claude Code / Codex harness** as it ships. A runnable version of the worked example below is [`examples/harness/from-promptfoo.eval.mjs`](../examples/harness/from-promptfoo.eval.mjs).
+If you already A/B skills with promptfoo and the **metered-API bill** is the pain, this maps your setup onto testbud: the same questions, run on your **Claude subscription** (`$0` beyond the sub), loading your **real Claude Code / Codex harness** as it ships. A runnable version of the worked example below is [`examples/harness/from-promptfoo.eval.mjs`](../examples/harness/from-promptfoo.eval.mjs).
 
 ### Why move
 
@@ -497,13 +497,13 @@ testing it has two structural costs:
   can't reproduce that, and the #1 skill question, _does the description actually
   fire?_, isn't something completion-grading reaches.
 
-vigiles runs the same behavioral checks on the subscription you already pay for,
+testbud runs the same behavioral checks on the subscription you already pay for,
 against the harness loaded the way a user installs it. See
 [why it's affordable](#why-you-can-afford-to-run-it).
 
 ### Concept mapping
 
-| promptfoo                                                | vigiles                                               | Notes                                                    |
+| promptfoo                                                | testbud                                               | Notes                                                    |
 | -------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------- |
 | `providers: [anthropic:messages:claude-…]` (metered API) | `model: "sonnet"` on the sub (`apiKeySource: "none"`) | The cost win, your own `claude` CLI, no metered billing. |
 | `prompts:` + `tests[].vars`                              | the `task` (+ `measureTriggerRate` prompts)           | One prompt or a varied set.                              |
@@ -514,24 +514,24 @@ against the harness loaded the way a user installs it. See
 
 ### Assertion mapping
 
-Each promptfoo `assert` entry maps to a vigiles check (from `vigiles`, except
-`paid_judged`, which calls a model and lives on `vigiles/eval`):
+Each promptfoo `assert` entry maps to a testbud check (from `testbud`, except
+`paid_judged`, which calls a model and lives on `testbud/eval`):
 
-| promptfoo `assert.type` | vigiles check                  | Notes                                                                        |
+| promptfoo `assert.type` | testbud check                  | Notes                                                                        |
 | ----------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
 | `contains`              | `check.output("substring")`    | A string matcher is a substring test.                                        |
 | `icontains`             | `check.output(/substring/i)`   | Case-insensitive → a regex.                                                  |
 | `regex`                 | `check.output(/pattern/)`      |                                                                              |
 | `equals`                | `check.output(/^exact$/)`      | Anchor the regex.                                                            |
 | `llm-rubric`            | `paid_judged("rubric", …)`     | Model-graded, on the sub. `threshold` → `min`.                               |
-| `cost`                  | `check.cost({ maxUsd })`       | vigiles reads the real `total_cost_usd`.                                     |
+| `cost`                  | `check.cost({ maxUsd })`       | testbud reads the real `total_cost_usd`.                                     |
 | `latency`               | `check.latency({ maxMs })`     |                                                                              |
 | `javascript` / `python` | a custom `measure((ctx) => …)` | Not auto-portable, read `ctx.file()`/`ctx.output` and return `1/0` yourself. |
 | `similar` (embeddings)  | n/a                            | No direct equivalent. Use `paid_judged` or a custom check.                   |
 
-ℹ️ vigiles won't silently pretend to convert what it can't. Anything not in the
+ℹ️ testbud won't silently pretend to convert what it can't. Anything not in the
 table above stays a **deliberate manual step**, not a false green, the same
-"valid is not true" discipline vigiles applies everywhere.
+"valid is not true" discipline testbud applies everywhere.
 
 ### Worked example: one test, side by side
 
@@ -552,13 +552,13 @@ tests:
         threshold: 0.01
 ```
 
-**vigiles** (`summary.eval.mjs`, on your subscription, see the runnable
+**testbud** (`summary.eval.mjs`, on your subscription, see the runnable
 [`examples/harness/from-promptfoo.eval.mjs`](../examples/harness/from-promptfoo.eval.mjs)):
 
 ```javascript
-import { defineEval, check } from "vigiles"; // free: a description cannot spend
+import { defineEval, check } from "testbud"; // free: a description cannot spend
 // paid_judged: a Check whose default judge calls a model; assertRates reads the report (free)
-import { paid_judged, assertRates } from "vigiles/eval";
+import { paid_judged, assertRates } from "testbud/eval";
 
 export default defineEval({
   runEval: {
@@ -577,7 +577,7 @@ export default defineEval({
 });
 ```
 
-Like promptfoo's YAML, the file is a **description**: `npx vigiles eval
+Like promptfoo's YAML, the file is a **description**: `npx testbud eval
 summary.eval.mjs` runs it. Unlike a JS file that calls the runner at the top
 level, importing it cannot spend anything.
 
@@ -585,14 +585,14 @@ To A/B a skill against no-skill, replace the top-level `project` with `arms: { b
 
 ### What moves cleanly, and what doesn't yet
 
-| Your promptfoo tests…                                   | Status on vigiles                                                                                                                                                                                                                                                                                                  |
+| Your promptfoo tests…                                   | Status on testbud                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Behavior / output assertions (contains, regex, rubric)  | ✅ Move cleanly, on the sub.                                                                                                                                                                                                                                                                                       |
 | Cost / latency assertions                               | ✅ Move cleanly (real `total_cost_usd`).                                                                                                                                                                                                                                                                           |
 | "Does the skill fire?"                                  | ✅ Better, the `measureTriggerRate` eval (recall + precision).                                                                                                                                                                                                                                                     |
 | Baseline vs skill A/B                                   | ✅ First-class (a `runEval` eval with `arms` + significance).                                                                                                                                                                                                                                                      |
-| **Redteam suites**                                      | ⚠️ **Not covered.** vigiles has a safety-hook battery (`runGuardrail`) and judged adversarial checks, but **no redteam _generator_**. Keep promptfoo (or your own adversarial prompts) for that.                                                                                                                   |
-| Skills with **real side effects** (write to a DB, etc.) | 🧪 vigiles has an **experimental** tier that runs the skill against a disposable container and checks the real result, [R3](#experimental-real-side-effect-testing). promptfoo has **no equivalent** (it grades the model's text. It never runs a real side effect), so this is a capability you _gain_, not lose. |
+| **Redteam suites**                                      | ⚠️ **Not covered.** testbud has a safety-hook battery (`runGuardrail`) and judged adversarial checks, but **no redteam _generator_**. Keep promptfoo (or your own adversarial prompts) for that.                                                                                                                   |
+| Skills with **real side effects** (write to a DB, etc.) | 🧪 testbud has an **experimental** tier that runs the skill against a disposable container and checks the real result, [R3](#experimental-real-side-effect-testing). promptfoo has **no equivalent** (it grades the model's text. It never runs a real side effect), so this is a capability you _gain_, not lose. |
 | `javascript`/`python` assertions                        | ✍️ Manual, port the logic into a custom `measure` callback (the spec field, not the runner).                                                                                                                                                                                                                       |
 
 ## See also

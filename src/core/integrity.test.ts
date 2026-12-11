@@ -22,7 +22,7 @@ const { input } = experimental_skill;
 
 /** Build a compiled-file string with a VALID header for `body`. */
 function compiled(body: string, spec = "CLAUDE.md.spec.ts"): string {
-  return `<!-- vigiles:sha256:${sha256short(body)} compiled from ${spec} -->\n\n${body}`;
+  return `<!-- testbud:sha256:${sha256short(body)} compiled from ${spec} -->\n\n${body}`;
 }
 
 describe("checkIntegrity", () => {
@@ -65,7 +65,7 @@ describe("ejectMarkdown", () => {
       `${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\n# Title\n\nBody.\n`,
     );
     // No integrity header remains.
-    expect(out?.markdown.includes("vigiles:sha256")).toBe(false);
+    expect(out?.markdown.includes("testbud:sha256")).toBe(false);
   });
 
   it("returns null when there is nothing to eject (no header)", () => {
@@ -117,7 +117,7 @@ describe("integrity header placement", () => {
     const out = placeIntegrityHeader(FM + BODY, "abc123", "SKILL.md.spec.ts");
     expect(out.startsWith("---\n")).toBe(true);
     expect(out).toContain(
-      "<!-- vigiles:sha256:abc123 compiled from SKILL.md.spec.ts -->",
+      "<!-- testbud:sha256:abc123 compiled from SKILL.md.spec.ts -->",
     );
     // The property that actually matters: a reader anchored at `^---` still finds the block.
     expect(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(out)?.[1]).toContain(
@@ -127,7 +127,7 @@ describe("integrity header placement", () => {
 
   it("still goes FIRST when the file has no frontmatter", () => {
     const out = placeIntegrityHeader(BODY, "abc123", "CLAUDE.md.spec.ts");
-    expect(out.startsWith("<!-- vigiles:sha256:abc123")).toBe(true);
+    expect(out.startsWith("<!-- testbud:sha256:abc123")).toBe(true);
   });
 
   it("round-trips: a stamped frontmatter file verifies as intact", () => {
@@ -154,11 +154,11 @@ describe("integrity header placement", () => {
   });
 
   // Backward compatibility is not optional: every SKILL.md compiled before this fix carries the
-  // header FIRST and its frontmatter second. Those files must keep verifying, or upgrading vigiles
+  // header FIRST and its frontmatter second. Those files must keep verifying, or upgrading testbud
   // would report every previously-compiled skill as hand-edited.
   it("reads the OLD layout — header first, frontmatter second", () => {
     const content = FM + BODY;
-    const old = `<!-- vigiles:sha256:${sha256short(content)} compiled from s.spec.ts -->\n\n${content}`;
+    const old = `<!-- testbud:sha256:${sha256short(content)} compiled from s.spec.ts -->\n\n${content}`;
     const found = findIntegrityHeader(old);
     expect(found?.specFile).toBe("s.spec.ts");
     expect(found?.withoutHeader).toBe(content);
@@ -176,7 +176,7 @@ describe("integrity header placement", () => {
  *
  * 🔴 Measured 2026-08-17: `input({ name, description })` — the object form a reader reasonably
  * guesses — compiled with no error and wrote `argument-hint: <[object Object]>` into a shipped
- * SKILL.md. Types cannot stop it for a user's spec: `vigiles compile` runs `.spec.ts` through
+ * SKILL.md. Types cannot stop it for a user's spec: `testbud compile` runs `.spec.ts` through
  * tsx, which transpiles and erases types without checking them.
  */
 describe("addHash refuses stringified objects", () => {
@@ -325,7 +325,7 @@ describe("tamperedMessage", () => {
     // the stamp joined to the file's folder (pkg/x/pkg/x/…).
     const spec = "pkg/x/SKILL.md.spec.ts";
     const message = tamperedMessage("pkg/x/SKILL.md", spec);
-    expect(message).toContain(`vigiles compile ${spec}\``);
+    expect(message).toContain(`testbud compile ${spec}\``);
     expect(message).not.toContain("pkg/x/pkg/x/");
   });
 });

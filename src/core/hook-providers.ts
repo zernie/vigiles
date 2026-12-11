@@ -114,7 +114,7 @@ export const dangerously = <const Name extends string>(
 
 /**
  * A REGISTERED provider — a reusable, named fact authored once in
- * `.vigiles/providers/<name>.provider.{mjs,ts}` (default-exported via {@link defineProvider})
+ * `.testbud/providers/<name>.provider.{mjs,ts}` (default-exported via {@link defineProvider})
  * and referenced from many hooks by {@link provider} name. The reusable sibling of
  * the one-off inline {@link provide}; same read-only-by-default rule.
  *
@@ -155,7 +155,7 @@ export interface RegisteredRef<Name extends string = string> {
 }
 
 /**
- * Reference a registered provider (from `.vigiles/providers/`) by name in `needs`.
+ * Reference a registered provider (from `.testbud/providers/`) by name in `needs`.
  *
  * @public
  */
@@ -315,7 +315,7 @@ export function unsafeInlineProviders(
 
 /**
  * Is a REGISTERED provider's command unsafe (not read-only and not acknowledged
- * `dangerous`)? Reused when compiling a `.vigiles/providers/` file.
+ * `dangerous`)? Reused when compiling a `.testbud/providers/` file.
  */
 export function unsafeProvider(def: RegisteredProvider): boolean {
   return !def.dangerous && !isReadOnlyBash(def.run);

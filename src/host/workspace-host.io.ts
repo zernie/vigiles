@@ -1,5 +1,5 @@
 /**
- * The host adapter of core's `WorkspaceHost` port (vigiles#416), assembled
+ * The host adapter of core's `WorkspaceHost` port (testbud#416), assembled
  * from its three halves: the template and base record (`./repo-copy.io.ts`),
  * the installs (`./installs.io.ts`) and the link check (`./link-probe.io.ts`).
  * `src/entries/eval.ts` wires it into `paid_runEval`, inside {@link evalHost}:

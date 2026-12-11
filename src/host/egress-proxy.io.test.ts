@@ -31,7 +31,7 @@ let upstream: Server | undefined;
 let corp: ReturnType<typeof createTcp> | undefined;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-egress-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-egress-"));
 });
 afterEach(() => {
   proxy?.stop();
@@ -116,11 +116,11 @@ const startDirect = (allow: string[]) =>
   startEgressProxySync({ ioDir: dir, allow, env: NO_HOST_PROXY });
 
 describe("startEgressProxySync", () => {
-  it("record-only: a request gets 403 naming vigiles and is logged allowed:false", async () => {
+  it("record-only: a request gets 403 naming testbud and is logged allowed:false", async () => {
     proxy = startDirect([]);
     const r = await proxiedGet(proxy.port, "http://example.com/x");
     expect(r.status).toBe(403);
-    expect(r.body).toContain("vigiles");
+    expect(r.body).toContain("testbud");
     expect(proxy.attempts()).toMatchObject([
       { host: "example.com", port: 80, allowed: false },
     ]);
@@ -218,7 +218,7 @@ const CA_CNF = [
   "x509_extensions=v3_ca",
   "prompt=no",
   "[dn]",
-  "CN=vigiles test CA",
+  "CN=testbud test CA",
   "[v3_ca]",
   "basicConstraints=critical,CA:TRUE",
   "keyUsage=critical,keyCertSign,cRLSign",

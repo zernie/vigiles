@@ -5,7 +5,7 @@
  * - Linter rule coverage: % of enabled linter rules with enforce() declarations
  * - Script coverage: % of npm scripts documented in spec commands
  *
- * Configurable thresholds in .vigilesrc.json trigger warnings or errors when
+ * Configurable thresholds in .testbudrc.json trigger warnings or errors when
  * coverage drops below the minimum.
  */
 
@@ -296,7 +296,7 @@ export function formatCoverageReport(report: CoverageReport): string {
 }
 
 /**
- * What `vigiles lint` says under the linter-rule coverage line when some enabled
+ * What `testbud lint` says under the linter-rule coverage line when some enabled
  * rules are undocumented. Empty when nothing is.
  *
  * 🔴 IT MUST NOT TELL ANYONE TO WRITE MORE INTO THE INSTRUCTION FILE. This used

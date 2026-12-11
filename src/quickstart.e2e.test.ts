@@ -17,13 +17,13 @@
  * - ci-only: the README's `init --ci-only`, then `npm ci`, the frozen install every clone and
  *   every CI run of the repo does next.
  *
- * WHERE `vigiles` COMES FROM: a registry on 127.0.0.1 serves this commit's tarball as the only
- * `vigiles` and redirects everything else to registry.npmjs.org, so `npx vigiles` and init's own
- * `vigiles@latest` both install THIS build, as a user's would install the published one. Each
+ * WHERE `testbud` COMES FROM: a registry on 127.0.0.1 serves this commit's tarball as the only
+ * `testbud` and redirects everything else to registry.npmjs.org, so `npx testbud` and init's own
+ * `testbud@latest` both install THIS build, as a user's would install the published one. Each
  * walk has its own HOME, npm cache (so its own npx install) and XDG cache, and no CI variables.
  *
  * TWO CELLS: `sandbox` (the machine as it is) and `no sandbox` (Linux: a PATH without
- * bubblewrap), where every command still exits 0 but `vigiles test`, which exits 1 with the
+ * bubblewrap), where every command still exits 0 but `testbud test`, which exits 1 with the
  * line naming the fix, as the README's agent fence says. macOS cannot lose its sandbox (srt runs
  * /usr/bin/sandbox-exec by absolute path), so that cell is a named skip there, listed in
  * test/platform-skips/macos-quickstart.json.
@@ -31,7 +31,7 @@
  * Every walk runs once, all at once, and records each command's exit and output instead of
  * stopping at the first failure; each issue is its own test over those records, so one red
  * cannot hide another. Needs the registry and python3 (the pty): where either is missing every
- * test is a NAMED skip, a failure under `VIGILES_INSTALL_E2E_STRICT=1`.
+ * test is a NAMED skip, a failure under `TESTBUD_INSTALL_E2E_STRICT=1`.
  */
 import { afterAll, beforeAll, test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
@@ -121,9 +121,9 @@ const codeSpans = (tokens: readonly Token[]): readonly Argv[] =>
     .filter((c) => c.type === "code_inline")
     .flatMap((c) => leafCommands(c.content));
 
-/** The verb of an `npx vigiles <verb> …` command, else undefined. */
+/** The verb of an `npx testbud <verb> …` command, else undefined. */
 const verbOf = (argv: Argv): string | undefined =>
-  argv[0] === "npx" && argv[1] === "vigiles" ? argv[2] : undefined;
+  argv[0] === "npx" && argv[1] === "testbud" ? argv[2] : undefined;
 
 function find(
   argvs: readonly Argv[],
@@ -160,7 +160,7 @@ function quickStart(): QuickStart {
     lint: find(codeSpans(README), "bare `lint`", bareLint),
     // The README names `compile` only as a verb ("`init`, `compile` and `eject` manage the
     // optional typed spec"); it runs the way every other verb there runs.
-    compile: ["npx", "vigiles", "compile"],
+    compile: ["npx", "testbud", "compile"],
   };
 }
 
@@ -229,9 +229,9 @@ interface Cell {
   readonly hideSandbox: boolean;
 }
 
-/** One command a walk ran; `vigiles` false for the test's own follow-up (`npm ci`). */
+/** One command a walk ran; `testbud` false for the test's own follow-up (`npm ci`). */
 interface Step extends Ran {
-  readonly vigiles: boolean;
+  readonly testbud: boolean;
 }
 
 /** Everything a walk saw, for the tests to judge. */
@@ -254,7 +254,7 @@ const onALaptop = ([key]: readonly [string, unknown]): boolean =>
   key !== "npm_config_store_dir" &&
   !NOT_A_LAPTOP.some((prefix) => key.startsWith(prefix));
 
-/** The environment of one walk: its own HOME and caches, this build as `vigiles`. */
+/** The environment of one walk: its own HOME and caches, this build as `testbud`. */
 function walkEnv(s: Scratch, cell: Cell): NodeJS.ProcessEnv {
   const own = (name: string): string => join(s.home, "..", name);
   const path = cell.hideSandbox
@@ -291,9 +291,9 @@ async function walker(label: string, cell: Cell) {
     assert.equal(r.status, 0, r.out);
   }
   const steps: Step[] = [];
-  const step = async (argv: Argv, vigiles = true): Promise<Step> => {
+  const step = async (argv: Argv, testbud = true): Promise<Step> => {
     const ran = await runAsync(argv, { cwd: s.dir, env, timeoutMs: STEP_MS });
-    const r = { ...ran, vigiles };
+    const r = { ...ran, testbud };
     steps.push(r);
     return r;
   };
@@ -303,7 +303,7 @@ async function walker(label: string, cell: Cell) {
 
 /** The audit's own JSON report on disk, parsed; null when there is none. */
 const writtenReport = (dir: string): unknown => {
-  const path = join(dir, ".vigiles/report/vigiles-report.json");
+  const path = join(dir, ".testbud/report/testbud-report.json");
   return existsSync(path) ? parseJson(readFileSync(path, "utf-8")) : null;
 };
 
@@ -449,7 +449,7 @@ const failed = (steps: readonly Step[]): readonly string[] =>
   steps.filter((r) => r.status !== 0).map(shown);
 
 /**
- * Where there is no sandbox, `vigiles test` refuses the hook test init wrote: the
+ * Where there is no sandbox, `testbud test` refuses the hook test init wrote: the
  * README's agent fence documents that exit 1, and the refusal opens with the line
  * that names the fix (`preflightNoticeText`).
  */
@@ -461,7 +461,7 @@ function asPromised(cell: Cell, r: Step): boolean {
   if (!refusesWithoutSandbox(cell, r)) return r.status === 0;
   const notice = r.out
     .split("\n")
-    .find((l) => l.startsWith("vigiles: no sandbox here: "));
+    .find((l) => l.startsWith("testbud: no sandbox here: "));
   return r.status === 1 && notice?.includes(" Fix: ") === true;
 }
 
@@ -490,7 +490,7 @@ function startWalks(q: QuickStart, cell: Cell): Walks {
 
 /**
  * Why this machine cannot run the cell: `unmeasured` is a missing tool (a failure under
- * VIGILES_INSTALL_E2E_STRICT), `impossible` is the platform itself (a skip listed in
+ * TESTBUD_INSTALL_E2E_STRICT), `impossible` is the platform itself (a skip listed in
  * test/platform-skips/), `none` means it runs.
  */
 type Blocked =
@@ -538,12 +538,12 @@ const long = (name: string, fn: (ctx: TestContext) => Promise<void>): void => {
 function registerExits(cell: Cell): void {
   for (const which of ["human", "agent", "ciOnly"] as const)
     long(
-      `${cell.name}: every ${which} vigiles command exits as the README says`,
+      `${cell.name}: every ${which} testbud command exits as the README says`,
       async (ctx) => {
         const w = await walkOf(ctx, cell, which);
         // Guards: a Quick Start command (or compile, lint) failing on a new user's
         // repo, and a missing sandbox passing silently or failing without its fix.
-        const off = w.steps.filter((r) => r.vigiles && !asPromised(cell, r));
+        const off = w.steps.filter((r) => r.testbud && !asPromised(cell, r));
         assert.deepEqual(off.map(shown), []);
       },
     );
@@ -585,8 +585,8 @@ function registerFirstRun(cell: Cell): void {
   );
   long(`${cell.name}: init --ci-only, then npm ci installs`, async (ctx) => {
     const w = await walkOf(ctx, cell, "ciOnly");
-    // Guards: #1162 --ci-only declaring vigiles without the lockfile, so `npm ci` refuses.
-    assert.deepEqual(failed(w.steps.filter((r) => !r.vigiles)), []);
+    // Guards: #1162 --ci-only declaring testbud without the lockfile, so `npm ci` refuses.
+    assert.deepEqual(failed(w.steps.filter((r) => !r.testbud)), []);
   });
 }
 
@@ -644,7 +644,7 @@ function quickStartOn(adapter: HarnessAdapter): void {
     const first = CELLS[0] ?? assert.fail("no cell");
     if (!runnable(first)) return;
     // realpath: on macOS /var is a symlink to /private/var.
-    work = realpathSync(mkdtempSync(join(tmpdir(), "vigiles-quickstart-")));
+    work = realpathSync(mkdtempSync(join(tmpdir(), "testbud-quickstart-")));
     const tgz = packTarball(ROOT, work);
     registry = await serveTarball(tgz, join(ROOT, "package.json"));
     template = await installTemplate(adapter.layout);

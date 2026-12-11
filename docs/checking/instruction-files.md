@@ -10,18 +10,18 @@ Cheapest first:
 | 2. test   | the file's text reached the model in the real harness                                | the harness CLI (`claude` for Claude Code), no key |
 | 3. eval   | a rule in the file changes what a real model does                                    | a real model                                       |
 
-## 1. Static: `vigiles lint` / `vigiles audit`
+## 1. Static: `testbud lint` / `testbud audit`
 
-Reads the file and your repository. Nothing runs. This is where vigiles is
+Reads the file and your repository. Nothing runs. This is where testbud is
 strongest: a linter rule is checked against the linter's own catalog for
 existing **and** being enabled.
 → [Verified references](../verifying-instruction-files.md#verified-references)
 
 References:
 
-- [`mark-refs`](../rules/mark-refs.md) — a `vigiles:enforce`, `vigiles:file` or `vigiles:cmd` mark names a rule that exists and is on, a file that exists, a command that runs.
-- [`symbol-refs`](../rules/symbol-refs.md) — a `vigiles:symbol path.ext#symbol` mark names a file that defines that symbol.
-- [`mcp-refs`](../rules/mcp-refs.md) — a `vigiles:mcp server#tool` mark names a tool its server lists.
+- [`mark-refs`](../rules/mark-refs.md) — a `testbud:enforce`, `testbud:file` or `testbud:cmd` mark names a rule that exists and is on, a file that exists, a command that runs.
+- [`symbol-refs`](../rules/symbol-refs.md) — a `testbud:symbol path.ext#symbol` mark names a file that defines that symbol.
+- [`mcp-refs`](../rules/mcp-refs.md) — a `testbud:mcp server#tool` mark names a tool its server lists.
 - [`instruction-import-resolves`](../rules/instruction-import-resolves.md) — an `@path` import names a file that exists, in the same letter case.
 - [`unmarked-refs`](../rules/unmarked-refs.md) — code-shaped references are marked, so they can be verified.
 - [`instruction-reference-resolves`](../rules/instruction-reference-resolves.md) (experimental, off) — a path named in the prose exists. Until you turn it on, a bare path or command in prose is not checked: mark it.
@@ -42,7 +42,7 @@ A file compiled from a `.spec.ts`:
 
 The docs beside it have two opt-in rules: [`orphan-docs`](../rules/orphan-docs.md) and [`doc-refs`](../rules/doc-refs.md).
 
-`vigiles audit`, run interactively, can also ask a live MCP server whether a
+`testbud audit`, run interactively, can also ask a live MCP server whether a
 referenced tool exists (own repository only, after one consent).
 → [lint vs audit](../audit.md#audit-vs-lint-gate-vs-report)
 
@@ -54,8 +54,8 @@ proves the text arrived.
 → [`runHarnessTest`](../harness-testing.md#test-the-assembled-machine-runharnesstest)
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { runHarnessTest, check, assertChecks } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: { "CLAUDE.md": "Never edit generated/." } },

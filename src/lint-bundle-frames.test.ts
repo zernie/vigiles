@@ -1,5 +1,5 @@
 /**
- * #281 — under `bundles: "all"`, every path `vigiles lint` PRINTS or ANNOTATES
+ * #281 — under `bundles: "all"`, every path `testbud lint` PRINTS or ANNOTATES
  * is relative to the repo root, whichever bundle the finding came from.
  *
  * The same defects are planted in the root bundle (names ending `-r`) and in a
@@ -66,7 +66,7 @@ function plant(at: string, s: string): void {
   const p = (rel: string): string => (at ? `${at}/${rel}` : rel);
   // A compiled hook whose program is gone: its stamp (and so its planned
   // line) stayed behind, so `hook-script-exists` names the program.
-  const ref = `.vigiles/hooks/missing-${s}.hook.mjs`;
+  const ref = `.testbud/hooks/missing-${s}.hook.mjs`;
   put(p(`${ref}.json`), JSON.stringify({ stamp: "s", role: "bash-gate" }));
   const hooks = JSON.stringify({
     hooks: {
@@ -76,7 +76,7 @@ function plant(at: string, s: string): void {
           hooks: [
             {
               type: "command",
-              command: `node "\${CLAUDE_PROJECT_DIR}/node_modules/vigiles/dist/cli.js" hook-runtime run-program "\${CLAUDE_PROJECT_DIR}/${ref}"`,
+              command: `node "\${CLAUDE_PROJECT_DIR}/node_modules/testbud/dist/cli.js" hook-runtime run-program "\${CLAUDE_PROJECT_DIR}/${ref}"`,
               onFailure: "block",
             },
           ],
@@ -127,7 +127,7 @@ function annotations(): { file?: string; msg: string }[] {
 beforeAll(() => {
   dir = makeTmpDir("lint-bundle-frames");
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       bundles: "all",
       rules: Object.fromEntries(RULES.map((r) => [r, "warn"])),
@@ -225,8 +225,8 @@ describe("lint under bundles: all — one frame for every printed path (#281)", 
           .replace(/\[[a-z-]+\] /, ""),
       ),
       [
-        'hook script ".vigiles/hooks/missing-r.hook.mjs"',
-        '[plugins/p] hook script "plugins/p/.vigiles/hooks/missing-n.hook.mjs"',
+        'hook script ".testbud/hooks/missing-r.hook.mjs"',
+        '[plugins/p] hook script "plugins/p/.testbud/hooks/missing-n.hook.mjs"',
       ],
     );
   });

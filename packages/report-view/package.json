@@ -1,5 +1,5 @@
 {
-  "name": "@vigiles/report-view",
+  "name": "@testbud/report-view",
   "private": true,
   "version": "0.0.0",
   "type": "module",

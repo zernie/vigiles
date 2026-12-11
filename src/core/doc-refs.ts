@@ -1,19 +1,19 @@
 /**
- * vigiles — Validate vigiles-builder calls in markdown code blocks.
+ * testbud — Validate testbud-builder calls in markdown code blocks.
  *
  * Mirror of inline mode but inverted: inline mode skips fenced code blocks
- * (so `<!-- vigiles:enforce -->` in prose doesn't accidentally match an
+ * (so `<!-- testbud:enforce -->` in prose doesn't accidentally match an
  * example). This module enters fenced code blocks (ts/typescript/js/
- * javascript) and validates the vigiles builder calls inside —
+ * javascript) and validates the testbud builder calls inside —
  * `enforce("...")`, `file("...")`, `cmd("...")`, `ref("...")` — using the
  * same engines that validate them in spec.ts.
  *
  * Default: validate every ref. Illustrative blocks opt out via
- * `<!-- vigiles:ignore -->` immediately before the fence. Whole files
- * opt out via `<!-- vigiles:ignore-file -->` anywhere in the file
+ * `<!-- testbud:ignore -->` immediately before the fence. Whole files
+ * opt out via `<!-- testbud:ignore-file -->` anywhere in the file
  * (intended for research/design docs that quote hypothetical refs).
  *
- * Scope: ONLY vigiles builder calls. Generic TS syntax / type checking
+ * Scope: ONLY testbud builder calls. Generic TS syntax / type checking
  * in markdown is explicitly out of scope — use eslint-plugin-markdown or
  * twoslash for that.
  */
@@ -77,7 +77,7 @@ export interface FindDocRefsOptions {
 const DEFAULT_IGNORE = [
   "node_modules/**",
   "dist/**",
-  ".vigiles/**",
+  ".testbud/**",
   ".git/**",
 ] as const;
 
@@ -86,10 +86,10 @@ const TS_LANGS = new Set(["ts", "typescript", "js", "javascript"]);
 
 // Ignore markers must appear as standalone lines (whole line is the
 // comment, modulo whitespace) so an inline-code mention like
-// `` `<!-- vigiles:ignore-file -->` `` in prose documenting the syntax
+// `` `<!-- testbud:ignore-file -->` `` in prose documenting the syntax
 // doesn't accidentally disable validation.
-const IGNORE_BLOCK_RE = /^\s{0,3}<!--\s*vigiles:ignore\s*-->\s*$/;
-const IGNORE_FILE_RE = /^\s{0,3}<!--\s*vigiles:ignore-file\s*-->\s*$/m;
+const IGNORE_BLOCK_RE = /^\s{0,3}<!--\s*testbud:ignore\s*-->\s*$/;
+const IGNORE_FILE_RE = /^\s{0,3}<!--\s*testbud:ignore-file\s*-->\s*$/m;
 
 const KINDS = new Set(["enforce", "file", "cmd", "ref"]);
 
@@ -354,10 +354,10 @@ function validateRefs(
 // ---------------------------------------------------------------------------
 
 /**
- * Walk every `.md` under `basePath`, extract vigiles builder calls from
+ * Walk every `.md` under `basePath`, extract testbud builder calls from
  * fenced TS/JS code blocks, validate against the same engines used for
- * spec.ts. Honors `<!-- vigiles:ignore-file -->` (skip the whole file)
- * and `<!-- vigiles:ignore -->` (skip the next code block).
+ * spec.ts. Honors `<!-- testbud:ignore-file -->` (skip the whole file)
+ * and `<!-- testbud:ignore -->` (skip the next code block).
  */
 export function findDocRefs(options: FindDocRefsOptions): DocRefReport {
   const basePath = options.basePath;
@@ -412,9 +412,9 @@ export function formatDocRefReport(
   const lines: string[] = [];
   const meta: string[] = [];
   if (report.filesIgnored > 0)
-    meta.push(`${String(report.filesIgnored)} via vigiles:ignore-file`);
+    meta.push(`${String(report.filesIgnored)} via testbud:ignore-file`);
   if (report.blocksIgnored > 0)
-    meta.push(`${String(report.blocksIgnored)} blocks via vigiles:ignore`);
+    meta.push(`${String(report.blocksIgnored)} blocks via testbud:ignore`);
   if (report.placeholders > 0)
     meta.push(`${String(report.placeholders)} placeholders skipped`);
   if (report.unverified > 0)
@@ -425,7 +425,7 @@ export function formatDocRefReport(
 
   lines.push(`scanned ${String(report.filesScanned)} files${metaStr}`);
   lines.push(
-    `${String(report.refs.length)} vigiles refs in code blocks${report.errors.length === 0 ? " — all valid" : ""}`,
+    `${String(report.refs.length)} testbud refs in code blocks${report.errors.length === 0 ? " — all valid" : ""}`,
   );
 
   if (report.errors.length === 0) return lines.join("\n");

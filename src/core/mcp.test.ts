@@ -63,11 +63,11 @@ test("listMcpTools: throws cleanly when the server command does not exist", asyn
   );
 });
 
-test("parseMcpRefs: extracts vigiles:mcp marks, skipping fenced blocks", () => {
+test("parseMcpRefs: extracts testbud:mcp marks, skipping fenced blocks", () => {
   const md = [
-    "Use `vigiles:mcp fixture#echo` and `vigiles:mcp fixture#add`.",
+    "Use `testbud:mcp fixture#echo` and `testbud:mcp fixture#add`.",
     "```",
-    "`vigiles:mcp fixture#ignored`",
+    "`testbud:mcp fixture#ignored`",
     "```",
   ].join("\n");
   assert.deepEqual(
@@ -78,7 +78,7 @@ test("parseMcpRefs: extracts vigiles:mcp marks, skipping fenced blocks", () => {
 
 test("verifyMcpRefs: ok passes, typo errors+suggests, undeclared server flagged", async () => {
   const md =
-    "`vigiles:mcp fixture#echo` `vigiles:mcp fixture#ekho` `vigiles:mcp ghost#whatever`";
+    "`testbud:mcp fixture#echo` `testbud:mcp fixture#ekho` `testbud:mcp ghost#whatever`";
   const errs = await verifyMcpRefs(md, { fixture: server });
   assert.equal(errs.length, 2); // echo is fine
   const ekho = errs.find((e) => e.tool === "ekho");

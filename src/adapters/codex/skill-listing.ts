@@ -24,7 +24,7 @@
  *
  *   - Codex repairs one kind of invalid YAML before giving up: an unquoted
  *     scalar holding `: `, as in `description: Build for AWS: ECS`, is quoted
- *     line by line and parsed again. vigiles reads such a block as malformed
+ *     line by line and parsed again. testbud reads such a block as malformed
  *     and does not list the skill, where Codex does.
  *   - THE LOCATOR is per machine. Codex prints either the absolute path or a
  *     short alias (`r1/<path under the skills folder>`, beside a table that
@@ -47,11 +47,11 @@
  *     window in tokens, each line costing ceil((bytes + 1) / 4).
  *
  * The thread-start number does not depend on the model, so it is
- * {@link codexListingBudget}: 8 000 — compared against vigiles's Codex unit,
+ * {@link codexListingBudget}: 8 000 — compared against testbud's Codex unit,
  * BYTES, which is never smaller than the characters Codex counts, so a
  * non-ASCII listing is reported over a little early, never late. A committed
  * `[skills] max_context_tokens` in `.codex/config.toml` replaces it with that
- * many tokens (at most 10 000), four bytes each. vigiles sums entries without
+ * many tokens (at most 10 000), four bytes each. testbud sums entries without
  * the newline Codex adds to each line: one byte per listed skill under.
  */
 import type {

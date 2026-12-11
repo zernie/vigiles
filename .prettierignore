@@ -1,4 +1,4 @@
-.vigiles/generated.d.ts
+.testbud/generated.d.ts
 
 # Coverage artifacts (v8 / lcov output)
 coverage/
@@ -37,13 +37,13 @@ bench/ecosystem/results-archive/*.json
 # Generated leaderboard snapshot (machine-written Markdown table, exact bytes).
 bench/leaderboard/RESULTS.md
 
-# The root CLAUDE.md is a vigiles-COMPILED artifact: `vigiles compile` owns its
+# The root CLAUDE.md is a testbud-COMPILED artifact: `testbud compile` owns its
 # exact bytes (an integrity hash over the output gates it in CI). Prettier would
 # re-escape markdown (e.g. `skills/*` → `skills/\*`) and desync that hash, so the
 # two gates would fight forever. The spec (CLAUDE.md.spec.ts) IS prettier-checked.
 /CLAUDE.md
 # Same for the scoped compiled instruction files (nested CLAUDE.md build
-# artifacts): vigiles compile owns their bytes + integrity hash, not prettier.
+# artifacts): testbud compile owns their bytes + integrity hash, not prettier.
 /src/CLAUDE.md
 /src/core/CLAUDE.md
 /research/CLAUDE.md
@@ -53,7 +53,7 @@ bench/leaderboard/RESULTS.md
 # bytes, not formatter-owned (same class as the bench/ result snapshots above).
 research/audit-captures/
 
-# The @vigiles/rule-enforcer sub-package is a self-contained package boundary with its
+# The @testbud/rule-enforcer sub-package is a self-contained package boundary with its
 # own toolchain (its own eslint/typescript deps, CommonJS) — formatted
 # independently, not by the root prettier gate. This is the fold of the former
 # rule-enforcer engine; it also holds machine/agent-generated rule code
@@ -66,3 +66,7 @@ test/golden/
 # Vale downloads its binary and style here (scripts/check-prose.ts); not ours to format.
 .vale/bin/
 .vale/styles/
+
+# A repository exactly as the last vigiles release wrote it (the input of
+# src/migrate.test.ts): formatting it would change the stamped bytes.
+test/fixtures/vigiles-era/

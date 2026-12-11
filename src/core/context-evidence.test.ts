@@ -1,5 +1,5 @@
 /**
- * The pure half of the per-trial context check (vigiles#416): which pieces of
+ * The pure half of the per-trial context check (testbud#416): which pieces of
  * an instruction file must appear in the request, and the evidence that
  * follows. The normalisation mirrors what Claude Code 2.1.330 was measured to
  * do to a file on its way into the request.

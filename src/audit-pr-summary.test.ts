@@ -37,7 +37,7 @@ import { diskView } from "./host/disk-view.io.js";
 
 /** A real report off a real scan of an empty directory; tests set what they read. */
 function cleanReport(adapter: HarnessAdapter): AuditReport {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-pr-summary-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-pr-summary-"));
   try {
     const { layout, dialect } = adapter;
     return buildAuditReport(
@@ -47,7 +47,7 @@ function cleanReport(adapter: HarnessAdapter): AuditReport {
         ruleResolver(defaultSeverities(RULES)),
         scanPlugin(diskView(dir), layout, dialect),
       ),
-      { harness: layout.name, vigilesVersion: "0.0.0-test" },
+      { harness: layout.name, testbudVersion: "0.0.0-test" },
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -188,7 +188,7 @@ sharedSuite("renderAuditPrSummary", (adapter) => {
 
   it("says this was the headless read and names what did not run", () => {
     const md = renderAuditPrSummary(headReport(adapter), { kind: "none" });
-    expect(md).toContain("npx vigiles audit");
+    expect(md).toContain("npx testbud audit");
     expect(md).toMatch(/MCP/);
     expect(md).toMatch(/trigger rate/i);
     expect(md).toMatch(/ESLint/);
@@ -359,7 +359,7 @@ sharedSuite("renderAuditPrSummary — group budget", (adapter) => {
     );
     expect(md.length).toBeLessThanOrEqual(AUDIT_SUMMARY_MAX_CHARS);
     expect(md).toMatch(/and \d+ more/);
-    expect(md.trimEnd().split("\n").at(-1)).toContain("npx vigiles audit");
+    expect(md.trimEnd().split("\n").at(-1)).toContain("npx testbud audit");
   });
 });
 
@@ -491,7 +491,7 @@ sharedSuite("renderAuditPrSummary — size", (adapter) => {
     expect(md.length).toBeLessThanOrEqual(AUDIT_SUMMARY_MAX_CHARS);
     expect(md).toContain("**C**");
     // The closing line (how to see the rest locally) survives the cut.
-    expect(md.trimEnd().split("\n").at(-1)).toContain("npx vigiles audit");
+    expect(md.trimEnd().split("\n").at(-1)).toContain("npx testbud audit");
     expect(md).toMatch(/and \d+ more/);
   });
 });

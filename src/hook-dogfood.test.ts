@@ -158,7 +158,7 @@ test("the wired runtime decides a sample of the battery exactly as the hook does
  * `stopReason` back to the agent as text. Authors reach for it when they want to
  * explain the refusal rather than just refuse.
  *
- * Reported by a vigiles adopter (#174) on a real `github-helper` write-guard.
+ * Reported by a testbud adopter (#174) on a real `github-helper` write-guard.
  * Until 2026-08-31 `verifyGuardrail` read only exit 2 / `decision` /
  * `permissionDecision`, so this guard — which stops every disaster in the
  * battery — was reported as blocking NONE of them, and `assertGuardrail`
@@ -167,7 +167,7 @@ test("the wired runtime decides a sample of the battery exactly as the hook does
  * guard that does not.
  */
 const HALTING_GUARD = `#!/usr/bin/env bash
-case "$(cat)" in *"vigiles canary"*) exit 0 ;; esac
+case "$(cat)" in *"testbud canary"*) exit 0 ;; esac
 printf '%s' '{"continue": false, "stopReason": "blocked by policy"}'
 exit 0
 `;

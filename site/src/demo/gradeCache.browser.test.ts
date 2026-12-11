@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, it, expect } from "vitest";
 import { clear, entries, set, get } from "idb-keyval";
-import type { AuditReport } from "@vigiles/report-view";
+import type { AuditReport } from "@testbud/report-view";
 import { AUDIT_SCHEMA_VERSION } from "@engine/audit-report";
 import { readGrade, writeGrade, sweepGrades } from "./gradeCache";
 

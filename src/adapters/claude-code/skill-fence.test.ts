@@ -165,7 +165,7 @@ describe("experimental_skillTarget", () => {
   });
 
   it("throws when the spec host does not declare the format", () => {
-    const key = Symbol.for("vigiles.spec-host.formats");
+    const key = Symbol.for("testbud.spec-host.formats");
     const saved: unknown = Reflect.get(globalThis, key);
     Reflect.deleteProperty(globalThis, key);
     try {
@@ -241,8 +241,8 @@ describe("compileSkill through this port", () => {
     assert.ok(r.artifact !== null && r.companion?.artifact !== null);
     // Guards: the promise is the companion's (marker for the runtime gate),
     // and the skill carries no second, unchecked one.
-    assert.match(r.companion?.markdown ?? "", /vigiles:purity:pure/);
-    assert.doesNotMatch(r.markdown, /vigiles:purity/);
+    assert.match(r.companion?.markdown ?? "", /testbud:purity:pure/);
+    assert.doesNotMatch(r.markdown, /testbud:purity/);
   });
 });
 
@@ -252,14 +252,14 @@ describe("the builder through the CLI", () => {
     try {
       const repo = resolve(import.meta.dirname, "../../..");
       mkdirSync(join(dir, "node_modules"));
-      symlinkSync(repo, join(dir, "node_modules", "vigiles"), "dir");
+      symlinkSync(repo, join(dir, "node_modules", "testbud"), "dir");
       writeFileSync(join(dir, "package.json"), '{"type":"module"}');
       const spec = `${HOME}.spec.ts`;
       mkdirSync(join(dir, dirname(spec)), { recursive: true });
       writeFileSync(
         join(dir, spec),
-        `import { experimental_skill } from "vigiles/spec";\n` +
-          `import { claudeCodeAdapter } from "vigiles/harness/claude-code";\n` +
+        `import { experimental_skill } from "testbud/spec";\n` +
+          `import { claudeCodeAdapter } from "testbud/harness/claude-code";\n` +
           `export default experimental_skill({ name: "probe",\n` +
           `  description: "Read the repo and report what it finds.",\n` +
           `  body: "Read files and summarize them.", purity: "pure",\n` +

@@ -22,13 +22,13 @@ Check which format the project uses:
 
 The TypeScript type system already prevents unannotated rules — you can't create a rule without calling `enforce()`, `check()`, or `guidance()`. So focus on:
 
-1. Do `enforce()` rules reference real linter rules? Run `npx vigiles compile` to check.
+1. Do `enforce()` rules reference real linter rules? Run `npx testbud compile` to check.
 2. Are there guidance rules that COULD be `enforce()`? Check linter configs for matching rules.
 3. Are there `check()` assertions that could be delegated to a linter? Suggest `enforce()` instead.
 
 ```bash
-npx vigiles compile
-npx vigiles discover
+npx testbud compile
+npx testbud discover
 ```
 
 **For v1 hand-written files:**
@@ -37,7 +37,7 @@ Scan for `###` headings. Each must have one of:
 
 - `**Enforced by:** \`linter/rule-name\``
 - `**Guidance only** — reason`
-- `<!-- vigiles-disable -->`
+- `<!-- testbud-disable -->`
 
 Report missing annotations with a summary table.
 
@@ -62,10 +62,10 @@ Run the appropriate command:
 
 ```bash
 # v2
-npx vigiles compile && npx vigiles check
+npx testbud compile && npx testbud check
 
 # validate
-npx vigiles check
+npx testbud check
 ```
 
 Report the validation result.

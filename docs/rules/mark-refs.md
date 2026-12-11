@@ -1,7 +1,7 @@
 # `mark-refs`
 
-A mark in an instruction file — `vigiles:enforce`, `vigiles:file` or
-`vigiles:cmd` — names a linter rule that exists and is enabled, a file that
+A mark in an instruction file — `testbud:enforce`, `testbud:file` or
+`testbud:cmd` — names a linter rule that exists and is enabled, a file that
 exists, or a command that runs.
 
 ```json
@@ -17,8 +17,8 @@ exists, or a command that runs.
 
 ## What it checks
 
-Every `<!-- vigiles:enforce … -->`, `<!-- vigiles:file … -->` and
-`<!-- vigiles:cmd … -->` comment in an instruction file is checked with the engine `compile` uses for a spec: the linter rule against
+Every `<!-- testbud:enforce … -->`, `<!-- testbud:file … -->` and
+`<!-- testbud:cmd … -->` comment in an instruction file is checked with the engine `compile` uses for a spec: the linter rule against
 the linter's own catalog and your config, the file against the filesystem
 (relative to the markdown file), the command against `package.json` scripts and
 the filesystem. A mark that does not parse is a finding too.

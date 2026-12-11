@@ -1,7 +1,7 @@
 /**
  * Codex adapter validation — proves the harness-adapter kit generalizes beyond
  * Claude Code. codexAdapter is SHIPPED (registered in the registry, exported as
- * `vigiles/harness/codex`); this suite drives it through the conformance kit and the real
+ * `testbud/harness/codex`); this suite drives it through the conformance kit and the real
  * compiler + loader against Codex-shaped fixtures (AGENTS.md, TOML config.toml
  * `[hooks]`, `${PLUGIN_ROOT}`). Findings → research/codex-prototype-findings.md.
  */
@@ -288,18 +288,18 @@ test("hook-script-exists: a compiled hook's relative RUNNER is checked — missi
   // spelling, which resolves against the scanned root like any relative path.
   // The Claude Code half (project-root token, plugin + settings) is in
   // ../claude-code/hook-runner-exists.test.ts.
-  const runner = "node_modules/vigiles/dist/cli.js";
+  const runner = "node_modules/testbud/dist/cli.js";
   const dir = makeTmpDir("codex-runner");
   try {
     mkdirSync(join(dir, ".codex"), { recursive: true });
-    mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
-    const toml = `[[hooks.PostToolUse]]\ncommand = "node ${runner} hook-runtime run-program .vigiles/hooks/x.hook.mjs || exit 0"\n`;
+    mkdirSync(join(dir, ".testbud", "hooks"), { recursive: true });
+    const toml = `[[hooks.PostToolUse]]\ncommand = "node ${runner} hook-runtime run-program .testbud/hooks/x.hook.mjs || exit 0"\n`;
     const hook = "export default {};\n";
     // The role compile records: the line above is the one it writes for it.
     const stamp = JSON.stringify({ stamp: "s", role: "react" });
     writeFileSync(join(dir, codexLayout.settingsPath), toml);
-    writeFileSync(join(dir, ".vigiles", "hooks", "x.hook.mjs"), hook);
-    writeFileSync(join(dir, ".vigiles", "hooks", "x.hook.mjs.json"), stamp);
+    writeFileSync(join(dir, ".testbud", "hooks", "x.hook.mjs"), hook);
+    writeFileSync(join(dir, ".testbud", "hooks", "x.hook.mjs.json"), stamp);
     const statusOf = (
       hooks: readonly { script: string; status: string }[],
       suffix: string,
@@ -307,20 +307,20 @@ test("hook-script-exists: a compiled hook's relative RUNNER is checked — missi
 
     const disk = scanPlugin(diskView(dir), codexLayout, codexDialect);
     assert.equal(statusOf(disk.hooks, runner), "missing");
-    assert.equal(statusOf(disk.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
+    assert.equal(statusOf(disk.hooks, ".testbud/hooks/x.hook.mjs"), "ok");
 
     // The file map is a fetch: it never holds node_modules, so it cannot know.
     const map = scanFiles(
       {
         [codexLayout.settingsPath]: toml,
-        ".vigiles/hooks/x.hook.mjs": hook,
-        ".vigiles/hooks/x.hook.mjs.json": stamp,
+        ".testbud/hooks/x.hook.mjs": hook,
+        ".testbud/hooks/x.hook.mjs.json": stamp,
       },
       codexLayout,
       codexDialect,
     );
     assert.equal(statusOf(map.hooks, runner), "not-observable");
-    assert.equal(statusOf(map.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
+    assert.equal(statusOf(map.hooks, ".testbud/hooks/x.hook.mjs"), "ok");
   } finally {
     cleanupTmpDir(dir);
   }
@@ -333,15 +333,15 @@ test("a Codex gate's wiring carries no failure key: its `|| exit 2` line is comp
   const dir = makeTmpDir("codex-gate-identity");
   try {
     mkdirSync(join(dir, ".codex"), { recursive: true });
-    mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
+    mkdirSync(join(dir, ".testbud", "hooks"), { recursive: true });
     const line =
-      "node node_modules/vigiles/dist/cli.js hook-runtime run-program .vigiles/hooks/g.hook.mjs || exit 2";
+      "node node_modules/testbud/dist/cli.js hook-runtime run-program .testbud/hooks/g.hook.mjs || exit 2";
     writeFileSync(
-      join(dir, ".vigiles", "hooks", "g.hook.mjs"),
+      join(dir, ".testbud", "hooks", "g.hook.mjs"),
       "export default {};\n",
     );
     writeFileSync(
-      join(dir, ".vigiles", "hooks", "g.hook.mjs.json"),
+      join(dir, ".testbud", "hooks", "g.hook.mjs.json"),
       JSON.stringify({ stamp: "s", role: "bash-gate" }),
     );
     writeFileSync(
@@ -373,13 +373,13 @@ test("codex drops a skill's agent and model: its dialect reads neither (#401)", 
   assert.ok(!markdown.includes("model:"));
 });
 
-test("vigiles/harness/codex: the adapter and its helpers, the ports reached through the adapter", () => {
+test("testbud/harness/codex: the adapter and its helpers, the ports reached through the adapter", () => {
   for (const name of [
     "codexAdapter",
     "startCodexMock",
     "paid_codexEvalDriver",
   ]) {
-    assert.ok(name in door, `vigiles/harness/codex exports ${name}`);
+    assert.ok(name in door, `testbud/harness/codex exports ${name}`);
   }
   for (const gone of [
     "parseCodexRun",
@@ -391,11 +391,11 @@ test("vigiles/harness/codex: the adapter and its helpers, the ports reached thro
     "codexSkillFired",
     "codexEvalRunner",
   ]) {
-    assert.ok(!(gone in door), `vigiles/harness/codex hides ${gone}`);
+    assert.ok(!(gone in door), `testbud/harness/codex hides ${gone}`);
   }
 });
 
-test('vigiles/harness/codex: a `tools: ["*"]` skill wildcard is refused at compile time', async () => {
+test('testbud/harness/codex: a `tools: ["*"]` skill wildcard is refused at compile time', async () => {
   const { errors } = await compileSkill(
     experimental_skill({
       name: "wild",
@@ -411,7 +411,7 @@ test('vigiles/harness/codex: a `tools: ["*"]` skill wildcard is refused at compi
   assert.match(errors[0].message, /omit/i);
 });
 
-test("vigiles/harness/codex: Codex has no agent surface, so a disallowedTools agent file is never scanned", () => {
+test("testbud/harness/codex: Codex has no agent surface, so a disallowedTools agent file is never scanned", () => {
   const dir = makeTmpDir("scan-trifecta-agent-deny-codex");
   mkdirSync(join(dir, "agents"), { recursive: true });
   writeFileSync(

@@ -68,7 +68,7 @@ function publicSymbols() {
       const m = DECL.exec(line.trim());
       if (m) {
         const list = names.get(m[1]) ?? [];
-        list.push(f.replace(/^vigiles-|\.api\.md$/g, ""));
+        list.push(f.replace(/^testbud-|\.api\.md$/g, ""));
         names.set(m[1], list);
       }
     }
@@ -84,7 +84,7 @@ function publicSymbols() {
  *  - `type` / `interface` are OUT OF SCOPE. The prefix is a signal about a
  *    runtime API you CALL, and the convention it codifies only ever applied to
  *    callables — measured on the surface that existed before this gate:
- *    `vigiles/experimental` exported `experimental_emitTool`,
+ *    `testbud/experimental` exported `experimental_emitTool`,
  *    `experimental_parseEmitted`, `experimental_assertEmittedOk`,
  *    `experimental_startServices`, `experimental_withServices` (all functions)
  *    alongside plain `ServiceSpec`, `ServiceHandle`, `ContainerRuntime`. Pulling
@@ -166,9 +166,9 @@ for (const file of walk(join(ROOT, "src"))) {
     }
     checked++;
 
-    // `vigiles.api.md` is the root subpath: label it `vigiles`, not `vigiles/vigiles`.
+    // `testbud.api.md` is the root subpath: label it `testbud`, not `testbud/testbud`.
     const where = [...new Set(doors)]
-      .map((d) => (d === "vigiles" ? "vigiles" : `vigiles/${d}`))
+      .map((d) => (d === "testbud" ? "testbud" : `testbud/${d}`))
       .join(", ");
     // `@internal` on a symbol that IS exported is a contradiction: the tag says
     // "not part of the API" while the exports map ships it. Say which half to

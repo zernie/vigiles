@@ -1,4 +1,4 @@
-<!-- vigiles:sha256:54b212b22a7c8a30 compiled from src/core/CLAUDE.md.spec.ts -->
+<!-- testbud:sha256:54b212b22a7c8a30 compiled from src/core/CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 

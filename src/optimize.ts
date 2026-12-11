@@ -1,6 +1,6 @@
 /**
  * The per-repo harness optimizer's DETERMINISTIC spine — folded INLINE into the
- * default `vigiles audit` report (each finding carries its fix; NOT its own
+ * default `testbud audit` report (each finding carries its fix; NOT its own
  * `optimize` verb, and no longer a `--fix-plan` flag: until the measured A/B half
  * lands, an "optimizer" that only re-prints audit's findings doesn't earn a
  * separate surface; see research/roadmap.md §P2 "reconsider an `optimize` verb").
@@ -21,7 +21,7 @@
  * clear the structural dead-ends a model can't help with FIRST (free, certain),
  * THEN spend tokens measuring whether the structurally-clean skills earn their keep.
  *
- * Distinct from `vigiles explain` (which diagnoses ONE underperforming surface a
+ * Distinct from `testbud explain` (which diagnoses ONE underperforming surface a
  * measurement flagged): `optimize` is the whole-repo adoption view — health score +
  * the ranked fix list + the hand-off to the measured layer. Same findings, the
  * optimization framing. See research/measurement-authority.md (A2) + roadmap §P1.
@@ -67,7 +67,7 @@ export interface OptimizeReport {
   readonly dir: string;
   /**
    * Structural-health score 0–100 (the same `scoreReport` the leaderboard
-   * uses), or `null` when there was nothing vigiles checks.
+   * uses), or `null` when there was nothing testbud checks.
    */
   readonly score: number | null;
   readonly grade: PluginScore["grade"];
@@ -118,11 +118,11 @@ const ACTION_LABEL: Record<OptimizeAction, string> = {
 };
 
 const measureHint = (dir: string): string =>
-  `\`vigiles measure ${dir} --prompts=<file>\` — real-model, runs on your subscription`;
+  `\`testbud measure ${dir} --prompts=<file>\` — real-model, runs on your subscription`;
 
 /**
  * Just the deterministic fix list (no score header) — folded into the default
- * `vigiles audit` report so every finding carries its fix inline (replaces the
+ * `testbud audit` report so every finding carries its fix inline (replaces the
  * former `--fix-plan`/`--explain` flags). Empty string when there's nothing to
  * fix (or no loadable surface), so the caller can skip the section entirely.
  */

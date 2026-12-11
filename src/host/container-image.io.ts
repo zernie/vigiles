@@ -1,8 +1,8 @@
 /**
- * The image an eval attempt's container runs (vigiles#599), for
+ * The image an eval attempt's container runs (testbud#599), for
  * `./container.io.ts`: the harness adapter's recipe (base image + the npm
- * packages that put its binary in) plus vigiles itself, installed from
- * `npm pack` of the running package under `/opt/vigiles`, so the intercept
+ * packages that put its binary in) plus testbud itself, installed from
+ * `npm pack` of the running package under `/opt/testbud`, so the intercept
  * hook finds its dependencies and native modules (`dist/` alone does not run).
  *
  * The tag is a hash of the Dockerfile, the recipe's image fields, the
@@ -26,8 +26,8 @@ import type {
 import { makeTmpDir } from "../core/tmp-root.js";
 import { messageOf, type Tc } from "./container-attempt.io.js";
 
-/** Where the build context puts vigiles's own tarball. */
-const VIGILES_TARBALL = "vigiles.tgz";
+/** Where the build context puts testbud's own tarball. */
+const TESTBUD_TARBALL = "testbud.tgz";
 const NPM_GLOBAL = ["npm", "install", "-g", "--no-audit", "--no-fund"];
 
 /** Installs `git` with whichever package manager the base has. */
@@ -42,7 +42,7 @@ const GIT_STEP =
 const HOST_CA_FILE = "host-ca.crt";
 /** Where the image keeps the host CA: `update-ca-certificates` reads `*.crt` here. */
 export const HOST_CA_IN_IMAGE =
-  "/usr/local/share/ca-certificates/vigiles-host-ca.crt";
+  "/usr/local/share/ca-certificates/testbud-host-ca.crt";
 
 /** Adds the copied host CA to the system store, installing the tool when the base lacks it. */
 const SYSTEM_CA_STEP =
@@ -81,12 +81,12 @@ export function dockerfileFor(
 ): string {
   if (recipe.base.trim() !== recipe.base || recipe.base.includes(" "))
     throw new Error(`container image base is not one word: ${recipe.base}`);
-  const tarball = `/tmp/${VIGILES_TARBALL}`;
+  const tarball = `/tmp/${TESTBUD_TARBALL}`;
   const packages =
     recipe.npmPackages.length === 0
       ? []
       : [`RUN ${JSON.stringify([...NPM_GLOBAL, ...recipe.npmPackages])}`];
-  const vigiles = [...NPM_GLOBAL, "--prefix", "/opt/vigiles", tarball];
+  const testbud = [...NPM_GLOBAL, "--prefix", "/opt/testbud", tarball];
   const trust = caSteps(ca);
   return [
     `FROM ${recipe.base}`,
@@ -94,8 +94,8 @@ export function dockerfileFor(
     GIT_STEP,
     ...trust.system,
     ...packages,
-    `COPY ${VIGILES_TARBALL} ${tarball}`,
-    `RUN ${JSON.stringify(vigiles)}`,
+    `COPY ${TESTBUD_TARBALL} ${tarball}`,
+    `RUN ${JSON.stringify(testbud)}`,
     "",
   ].join("\n");
 }
@@ -107,7 +107,7 @@ const imageFieldsOf = (r: HarnessImageRecipe) => ({
   binary: r.binary,
 });
 
-/** The tag a recipe, a vigiles tarball and a host CA build: same inputs, same tag. */
+/** The tag a recipe, a testbud tarball and a host CA build: same inputs, same tag. */
 export function imageTagFor(
   recipe: HarnessImageRecipe,
   tarball: Readonly<Buffer>,
@@ -118,7 +118,7 @@ export function imageTagFor(
     .update(JSON.stringify(imageFieldsOf(recipe)))
     .update(tarball);
   const hex = (ca === undefined ? hash : hash.update(ca)).digest("hex");
-  return `vigiles-harness:${hex.slice(0, 16)}`;
+  return `testbud-harness:${hex.slice(0, 16)}`;
 }
 
 /**
@@ -156,16 +156,16 @@ function packedName(stdout: string): string {
   return name;
 }
 
-/** `npm pack` of the vigiles package this module belongs to, as bytes. */
-export async function packRunningVigiles(): Promise<Buffer> {
+/** `npm pack` of the testbud package this module belongs to, as bytes. */
+export async function packRunningTestbud(): Promise<Buffer> {
   const root = resolve(import.meta.dirname, "..", "..");
   const pkg: unknown = JSON.parse(
     readFileSync(join(root, "package.json"), "utf8"),
   );
   if (typeof pkg !== "object" || pkg === null || !("name" in pkg))
     throw new Error(`no package.json name at ${root}`);
-  if (pkg.name !== "vigiles")
-    throw new Error(`not the vigiles package root: ${root}`);
+  if (pkg.name !== "testbud")
+    throw new Error(`not the testbud package root: ${root}`);
   const dest = makeTmpDir("container-pack");
   try {
     const { stdout } = await pexecFile(
@@ -181,7 +181,7 @@ export async function packRunningVigiles(): Promise<Buffer> {
 
 /** What an image is built from, besides its recipe: read at the adapter edge. */
 export interface ImageSources {
-  /** The bytes of `npm pack` of the running vigiles package. */
+  /** The bytes of `npm pack` of the running testbud package. */
   readonly pack: () => Promise<Buffer>;
   /** The host CA to trust in the image (see {@link hostCaOf}); undefined for none. */
   readonly hostCa: () => Readonly<Buffer> | undefined;
@@ -199,7 +199,7 @@ async function buildImage(b: Build, tag: string): Promise<void> {
   const context = makeTmpDir("container-image");
   try {
     writeFileSync(join(context, "Dockerfile"), dockerfileFor(b.recipe, b.ca));
-    writeFileSync(join(context, VIGILES_TARBALL), b.tarball);
+    writeFileSync(join(context, TESTBUD_TARBALL), b.tarball);
     if (b.ca !== undefined) writeFileSync(join(context, HOST_CA_FILE), b.ca);
     await b.tc.GenericContainer.fromDockerfile(context).build(tag, {
       deleteOnExit: false,

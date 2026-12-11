@@ -32,8 +32,8 @@ Run all of these unless the user scopes to a subset.
 Already lives in Claude Code; skimming on a laptop between tasks. Wants the WOW in
 the first screen and a copy-paste install in seconds.
 
-- Does the first screen land what vigiles does and why they'd care?
-- Is the install path (`npx vigiles init`, the agent prompt) above the fold and
+- Does the first screen land what testbud does and why they'd care?
+- Is the install path (`npx testbud init`, the agent prompt) above the fold and
   obviously runnable?
 - Does it speak their language (hooks, skills, CLAUDE.md, subagents) without
   over-explaining?
@@ -47,7 +47,7 @@ thing."
   CC-only?
 - Are the examples CC-only (CLAUDE.md, `claude` CLI) in a way that makes a Codex
   user feel like a second-class citizen?
-- Would they know `vigiles/harness/codex` exists and what works vs. what's a documented
+- Would they know `testbud/harness/codex` exists and what works vs. what's a documented
   follow-on?
 
 ### 3. Senior / staff engineer (the skeptic)

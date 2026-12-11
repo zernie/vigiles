@@ -60,7 +60,7 @@ Commit:    $SUPERPOWERS_SHA
 Fetched:   $TODAY
 License:   MIT (see ./LICENSE) — © Jesse Vincent
 
-Pinned, offline fixture for dogfooding vigiles' plugin loader against a real
+Pinned, offline fixture for dogfooding testbud' plugin loader against a real
 Claude Code plugin (hooks/hooks.json convention). The SessionStart hook is NOT
 executed by the dogfood — only parsed. Refresh: tools/refresh-vendor.sh.
 EOF

@@ -1,5 +1,5 @@
 /**
- * vigiles#460 against real bash: does a force-push bash actually PERFORMS ever
+ * testbud#460 against real bash: does a force-push bash actually PERFORMS ever
  * get a silent `allow` from a gate that blocks `git push -f`?
  *
  * Each form runs under `bash -c` in a temp directory with a stub `git` first in
@@ -30,7 +30,7 @@ import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 const hasBash =
   spawnSync("bash", ["-c", "test ${BASH_VERSINFO[0]} -ge 4"]).status === 0;
 if (!hasBash)
-  console.warn("SKIPPED: the bash>=4 oracle for vigiles#460 is not installed");
+  console.warn("SKIPPED: the bash>=4 oracle for testbud#460 is not installed");
 
 const forcePushGuard = experimental_defineHook({
   on: "PreToolUse",
@@ -181,14 +181,14 @@ const allowed = (form: string): boolean =>
     tool_input: { command: form },
   }).kind === "allow";
 
-describe.skipIf(!hasBash)("vigiles#460: real bash is the oracle", () => {
+describe.skipIf(!hasBash)("testbud#460: real bash is the oracle", () => {
   test("a push bash performed is never a silent allow, outside the named scope", () => {
     const work = stubTree();
     try {
       const pushed = FORMS.filter((f) => bashPushed(work, f));
       const silent = pushed.filter(allowed);
       console.log(
-        `vigiles#460 oracle: ${FORMS.length} forms, bash pushed in ${pushed.length}, allowed while pushing ${silent.length}`,
+        `testbud#460 oracle: ${FORMS.length} forms, bash pushed in ${pushed.length}, allowed while pushing ${silent.length}`,
       );
       assert.deepEqual(
         silent,

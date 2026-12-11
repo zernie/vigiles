@@ -83,18 +83,18 @@ describe("run(argv) leaves the process as it found it", () => {
   });
 });
 
-/** Run `source` as a user's harness file, with `vigiles` resolving to this repo's source. */
+/** Run `source` as a user's harness file, with `testbud` resolving to this repo's source. */
 function runAsHarness(
   dir: string,
   source: string,
   env: Readonly<Record<string, string>> = {},
 ): ReturnType<typeof spawnSync> {
-  const pkg = join(dir, "node_modules", "vigiles");
+  const pkg = join(dir, "node_modules", "testbud");
   mkdirSync(pkg, { recursive: true });
   const entry = pathToFileURL(resolve(REPO_ROOT, "src/entries/index.ts"));
   writeFileSync(
     join(pkg, "package.json"),
-    JSON.stringify({ name: "vigiles", type: "module", exports: "./index.ts" }),
+    JSON.stringify({ name: "testbud", type: "module", exports: "./index.ts" }),
   );
   writeFileSync(join(pkg, "index.ts"), `export * from "${entry.href}";\n`);
   writeFileSync(join(dir, "starter.harness.mjs"), source);
@@ -158,7 +158,7 @@ describe("the starter harness test init writes", () => {
 });
 
 /**
- * `vigiles test` on a machine with no sandbox packages and no apt-get: PATH
+ * `testbud test` on a machine with no sandbox packages and no apt-get: PATH
  * holds `node` alone, and the env claims a GitHub-hosted runner, the one place
  * the preflight would install. It must not try, and must not touch the exit
  * code either way.
@@ -185,7 +185,7 @@ function testWithoutSandbox(script: string): ReturnType<typeof spawnSync> {
   }
 }
 
-describe("vigiles test's sandbox preflight", () => {
+describe("testbud test's sandbox preflight", () => {
   test("reports, and leaves a passing run at 0 and a failing run at 1", () => {
     const pass = testWithoutSandbox("process.exit(0);\n");
     const fail = testWithoutSandbox("process.exit(1);\n");

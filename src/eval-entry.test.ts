@@ -1,5 +1,5 @@
 /**
- * `dist/eval-entry.js` — the program `vigiles eval` spawns per eval file.
+ * `dist/eval-entry.js` — the program `testbud eval` spawns per eval file.
  *
  * 🔴 NO `*.eval.*` FILE OF THIS REPOSITORY IS IMPORTED OR RUN HERE. The child
  * processes below are pointed at INERT STAND-INS in a temp dir whose only
@@ -36,7 +36,7 @@ const DIST = resolve("dist");
 const ENTRY = join(DIST, "eval-program.js");
 
 function standin(name: string, body: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-entry-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-entry-"));
   const f = join(dir, name);
   writeFileSync(f, body);
   return f;
@@ -318,7 +318,7 @@ test("unansweredFailure: only a runEval report with an unanswered call is a fail
  * stub), then prints a result event. No model, no network.
  */
 function fakeClaudeBin(): string {
-  const bin = mkdtempSync(join(tmpdir(), "vigiles-fake-claude-"));
+  const bin = mkdtempSync(join(tmpdir(), "testbud-fake-claude-"));
   writeFileSync(
     join(bin, "claude"),
     `#!${process.execPath}\n` +
@@ -345,11 +345,11 @@ const STUBBED_EVAL =
   `    stubs: [experimental_stub("gh", [{ argv: ["issue", "create", rest], reply: { kind: "always", stdout: "https://github.com/o/r/issues/1\\n" } }])],\n` +
   `    measure: () => ({ ok: true }),\n` +
   `  },\n` +
-  // The consumer's shape: `assert` never calls a vigiles helper.
+  // The consumer's shape: `assert` never calls a testbud helper.
   `  assert: () => {},\n` +
   `});\n`;
 
-test("`vigiles eval` exits 2 on an unanswered stub call even when `assert` looks at nothing", () => {
+test("`testbud eval` exits 2 on an unanswered stub call even when `assert` looks at nothing", () => {
   const bin = fakeClaudeBin();
   const file = standin("stubbed.eval.mjs", STUBBED_EVAL);
   const run = (calls: string[][]) =>
@@ -380,7 +380,7 @@ test("`vigiles eval` exits 2 on an unanswered stub call even when `assert` looks
   assert.match(all, /stubbed\.eval\.mjs \(exit 78\)/);
   assert.match(
     missed.stderr,
-    /vigiles eval: unanswered stub call\(s\) in \S*stubbed\.eval\.mjs — not a usage error/,
+    /testbud eval: unanswered stub call\(s\) in \S*stubbed\.eval\.mjs — not a usage error/,
   );
   // the control: every call answered → the same file passes
   const answered = run([
@@ -435,7 +435,7 @@ test("refusalText: a refusal before any trial is its own line; any other throw i
 
 test("refusalText: a container run that cannot start is refused with its own line", () => {
   const refusal = new ContainerRefusalError("needs Docker. Start it.");
-  // Guards: `vigiles eval` prints the cure as a refusal (exit 1), not a stack.
+  // Guards: `testbud eval` prints the cure as a refusal (exit 1), not a stack.
   assert.equal(refusalText(refusal), refusal.message);
 });
 

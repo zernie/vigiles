@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { AuditReport } from "./audit-report.js";
 
-const PLACEHOLDER = "__VIGILES_DATA_PLACEHOLDER__";
+const PLACEHOLDER = "__TESTBUD_DATA_PLACEHOLDER__";
 
 /**
  * Candidate locations for the built template, relative to this module (`__dirname`
@@ -50,7 +50,7 @@ export interface ServeInfo {
  * Inject the report JSON into a template by replacing the quoted placeholder
  * string with the JSON object literal. Pure — the testable core. Throws if the
  * template is missing the placeholder. When `serve` is given (the `--serve`
- * path), also sets `window.__VIGILES_SERVE__` so the report's adopt buttons POST
+ * path), also sets `window.__TESTBUD_SERVE__` so the report's adopt buttons POST
  * to the local server instead of copying the command.
  */
 export function injectReportData(
@@ -70,10 +70,10 @@ export function injectReportData(
   if (serve) {
     // Prepend the serve global onto the same statement that carries the data, so
     // it's set before the app bundle reads it. The token is hex, but escape anyway.
-    const prefix = `window.__VIGILES_SERVE__=${escapeForScript(JSON.stringify(serve))};`;
+    const prefix = `window.__TESTBUD_SERVE__=${escapeForScript(JSON.stringify(serve))};`;
     out = out.replace(
-      "window.__VIGILES_DATA__",
-      () => `${prefix}window.__VIGILES_DATA__`,
+      "window.__TESTBUD_DATA__",
+      () => `${prefix}window.__TESTBUD_DATA__`,
     );
   }
   return out;

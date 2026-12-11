@@ -203,7 +203,7 @@ function notStarted(
     case "refused":
       return s.line;
     case "timeout":
-      return `vigiles egress proxy did not start within ${WAIT_CAP_MS} ms (no port in ${files.port}); entry ${proxyEntry()}, log ${files.log}`;
+      return `testbud egress proxy did not start within ${WAIT_CAP_MS} ms (no port in ${files.port}); entry ${proxyEntry()}, log ${files.log}`;
   }
 }
 

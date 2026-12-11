@@ -65,7 +65,7 @@ export const sanitizeClaudeCredentials: HomeFileSanitizer = (contents, at) => {
   if (file === undefined)
     return {
       kind: "refuse",
-      why: `~/${CLAUDE_CREDENTIALS_FILE} is not a Claude Code login vigiles knows (no claudeAiOauth with accessToken and expiresAt), so a run's copy of it would not log in`,
+      why: `~/${CLAUDE_CREDENTIALS_FILE} is not a Claude Code login testbud knows (no claudeAiOauth with accessToken and expiresAt), so a run's copy of it would not log in`,
       cure: CURE,
     };
   const left = file.claudeAiOauth.expiresAt - at.nowMs;

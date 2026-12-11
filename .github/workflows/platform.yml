@@ -48,14 +48,14 @@ permissions:
 jobs:
   # Same test file as ci.yml's `e2e` job — pack the tarball, install it with npm, pnpm and yarn 4
   # at their defaults, check a .py and a .ts reference with the installed bin — inside
-  # node:22-alpine. VIGILES_INSTALL_E2E_STRICT=1 makes a manager that does not launch a failure,
+  # node:22-alpine. TESTBUD_INSTALL_E2E_STRICT=1 makes a manager that does not launch a failure,
   # not a skip. Simulated locally in node:22-alpine 2026-09-23: all three cells green, 71 s end to end.
   alpine:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      VIGILES_INSTALL_E2E_STRICT: "1"
+      TESTBUD_INSTALL_E2E_STRICT: "1"
     container:
       image: node:22-alpine
     steps:
@@ -78,7 +78,7 @@ jobs:
   # macOS cells (#791): the deterministic tiers on the OS most contributors use. No model, no API
   # key. Two parallel jobs, so neither waits for the other's install.
   #
-  # WHAT RUNS: the `unit` vitest project and the harness tier (`vigiles test`). NOT the `runners`
+  # WHAT RUNS: the `unit` vitest project and the harness tier (`testbud test`). NOT the `runners`
   # project (it checks vitest/jest/node:test matcher wiring, which does not depend on the OS), the
   # integration or e2e projects (Linux CI covers them), or evals (they need a real model).
   #
@@ -123,7 +123,7 @@ jobs:
           npm i -g "@anthropic-ai/claude-code@$CC" "@openai/codex@0.153.0"
       # The JVM and Go linter CLIs, the same action as ci.yml's `test` job.
       - uses: ./.github/actions/linter-tools
-      # The nested-shell oracle (vigiles#460) needs bash 4 or newer; macOS /bin/bash is 3.2.
+      # The nested-shell oracle (testbud#460) needs bash 4 or newer; macOS /bin/bash is 3.2.
       # Homebrew's bash goes first on PATH.
       - name: Install bash 4+
         run: |
@@ -134,10 +134,10 @@ jobs:
         # srt confines on every macOS runner (Seatbelt is built in), so a probe
         # that cannot confine here fails by name instead of skipping. claude and
         # codex are installed above, so a test gated on either fails instead of
-        # skipping when one does not run (vigiles#984).
+        # skipping when one does not run (testbud#984).
         env:
-          VIGILES_EXPECT_SANDBOX: "1"
-          VIGILES_REQUIRE_BINARIES: "claude,codex"
+          TESTBUD_EXPECT_SANDBOX: "1"
+          TESTBUD_REQUIRE_BINARIES: "claude,codex"
         run: npx vitest run --project unit --reporter=default --reporter=json --outputFile=macos-unit.json
       - name: Every skip is listed
         if: ${{ !cancelled() }}
@@ -191,7 +191,7 @@ jobs:
     # ~4.5 min, under the house ceiling of 8.
     timeout-minutes: 8
     env:
-      VIGILES_INSTALL_E2E_STRICT: "1"
+      TESTBUD_INSTALL_E2E_STRICT: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -211,7 +211,7 @@ jobs:
           name: macos-quickstart
           path: macos-quickstart.json
 
-  # The Docker-backed tests of the eval container runner (vigiles#599) on macOS. The `macos-unit`
+  # The Docker-backed tests of the eval container runner (testbud#599) on macOS. The `macos-unit`
   # runner (Apple silicon) has no Docker daemon, so those tests skip there and are listed. This job
   # runs the same file where a daemon can run: an Intel runner with Colima. No skips are allowed
   # here (test/platform-skips/macos-container.json is empty), so a daemon that did not come up
@@ -247,7 +247,7 @@ jobs:
   # this job only names the suite.
   #
   # TWO SUITES, NOT SEVEN JOBS: `stock` (4b, 4c, 4d, 4e) needs a runner where the sandbox was
-  # never installed, `installed` starts with 4a, whose `vigiles test` preflight installs it.
+  # never installed, `installed` starts with 4a, whose `testbud test` preflight installs it.
   # The order lives in scenarios.ts (SUITES). One job per scenario would pay npm ci + build
   # seven times.
   sandbox-scenarios:
@@ -317,7 +317,7 @@ jobs:
       - name: Sandbox scenario ${{ matrix.scenario }}
         run: node test/e2e/sandbox-scenarios/run-scenario.ts --scenario "${{ matrix.scenario }}"
 
-  # One test file on a Mac, on demand (vigiles#815): only a dispatch with `test` runs it. It reads
+  # One test file on a Mac, on demand (testbud#815): only a dispatch with `test` runs it. It reads
   # its result through the same checker with an EMPTY skip list, so a skip, a failure or a run
   # that passed nothing is red, never a silent green. It installs no linter CLIs: a test that
   # needs one skips here and turns the probe red, which is the point of a probe.

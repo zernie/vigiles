@@ -94,7 +94,7 @@ test("only withheld is scored — the other two are advisory", () => {
 test("an unrecognised message prints the capture, so our staleness is visible", () => {
   const issue = issueFor(vocab, "Unheard");
   assert.match(issue.message, /a fixture/);
-  assert.match(issue.message, /vigiles is out of date — not your config/);
+  assert.match(issue.message, /testbud is out of date — not your config/);
 });
 
 // --- the measured typo threshold -------------------------------------------
@@ -146,7 +146,7 @@ test("the Setup/Stop collision would NOT be scored under the new threshold", () 
     "a hook here never fires",
   );
   assert.equal(issue.severity, "advisory");
-  assert.match(issue.message, /vigiles is out of date — not your config/);
+  assert.match(issue.message, /testbud is out of date — not your config/);
 });
 
 test("suggest never offers a withheld name", () => {

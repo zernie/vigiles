@@ -6,7 +6,7 @@ most; a bloated description (multiple long sentences, embedded examples,
 disambiguation prose) dilutes the signal and hurts both **recall** (does it fire
 when it should?) and **precision** (does it stay quiet when it shouldn't?). This
 is a **deterministic proxy for a behavioral risk** — it catches a trigger-class
-problem with **no model**. Same detector `vigiles audit` uses
+problem with **no model**. Same detector `testbud audit` uses
 (`findDescriptionBudgetIssues` in `src/core/skill-description-budget.ts`); the
 deterministic sibling of [description-overlap](description-overlap.md).
 
@@ -42,7 +42,7 @@ command, so their description isn't a trigger surface.
 | Value              | Behavior                                                  |
 | ------------------ | --------------------------------------------------------- |
 | `"warn"` (default) | Prints a warning, exits 0                                 |
-| `"error"`          | `vigiles lint` exits non-zero (2) on an over-budget skill |
+| `"error"`          | `testbud lint` exits non-zero (2) on an over-budget skill |
 | `false`            | Skip the check                                            |
 
 ## Scope

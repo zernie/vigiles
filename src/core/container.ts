@@ -1,6 +1,6 @@
 /**
  * Where an eval's agent process runs, and the port that runs it in a container
- * (vigiles#599). On the host runner, a process the agent started in the
+ * (testbud#599). On the host runner, a process the agent started in the
  * background can outlive its trial and write into the trial's folder while it
  * is scored (#626); in a container, stopping the container ends every process
  * the attempt started, the same way on Linux and macOS.
@@ -21,7 +21,7 @@ import type { AgentRunArgs, RunOut } from "./eval-driver.js";
  * @public
  */
 export interface ContainerOptions {
-  /** A ready image to run instead of the one vigiles builds. It must contain the harness binary at the host's version and vigiles. */
+  /** A ready image to run instead of the one testbud builds. It must contain the harness binary at the host's version and testbud. */
   readonly image?: string;
   readonly platform?: string;
   readonly pullPolicy?: "default" | "always";
@@ -50,10 +50,10 @@ export interface Mount {
 }
 
 /**
- * The harness half of the image vigiles builds: the base image and the npm
+ * The harness half of the image testbud builds: the base image and the npm
  * packages that put the harness binary in it, at the host's version. Declared
  * by the harness adapter (Claude Code: `@anthropic-ai/claude-code@<version>`);
- * the container adapter adds vigiles itself.
+ * the container adapter adds testbud itself.
  *
  * @public
  */
@@ -64,9 +64,9 @@ export interface HarnessImageRecipe {
   readonly binary: string;
 }
 
-/** Where vigiles's own CLI sits inside an image vigiles built. */
-export const CONTAINER_VIGILES_CLI =
-  "/opt/vigiles/lib/node_modules/vigiles/dist/cli.js";
+/** Where testbud's own CLI sits inside an image testbud built. */
+export const CONTAINER_TESTBUD_CLI =
+  "/opt/testbud/lib/node_modules/testbud/dist/cli.js";
 
 /** One attempt to run in a fresh container. */
 export interface ContainerRunArgs {

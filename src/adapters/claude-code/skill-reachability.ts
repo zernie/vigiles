@@ -1,21 +1,21 @@
 /**
- * Are vigiles's SHIPPED SKILLS actually reachable by the agent in this repo?
+ * Are testbud's SHIPPED SKILLS actually reachable by the agent in this repo?
  *
- * vigiles publishes six user-facing skills (`SHIPPED_SKILLS`) — the teaching
+ * testbud publishes six user-facing skills (`SHIPPED_SKILLS`) — the teaching
  * surface. `test-harness` alone answers "which testing tier do I want?", the
  * question this project's docs are otherwise organized around. They reach the
  * agent two ways (`docs/install.md`):
  *
- * - the LINKS `vigiles init` commits into `.claude/skills/` (one relative
- *   symlink per skill into `node_modules/vigiles/skills/`, `src/skill-links.ts`)
+ * - the LINKS `testbud init` commits into `.claude/skills/` (one relative
+ *   symlink per skill into `node_modules/testbud/skills/`, `src/skill-links.ts`)
  *   — a fact about the REPOSITORY, so every clone and container has them once
  *   `npm install` has run;
- * - the GLOBAL plugin install (`claude plugin install vigiles@vigiles`, into
+ * - the GLOBAL plugin install (`claude plugin install testbud@testbud`, into
  *   `~/.claude/plugins/`) — a fact about ONE machine, namespaced
- *   `vigiles:<name>`.
+ *   `testbud:<name>`.
  *
- * The failure this module makes loud: `npm install vigiles` ALSO puts those
- * skills on disk, at `node_modules/vigiles/skills/` (they are in package.json's
+ * The failure this module makes loud: `npm install testbud` ALSO puts those
+ * skills on disk, at `node_modules/testbud/skills/` (they are in package.json's
  * `files`, because the npm tarball doubles as the plugin payload). Claude Code
  * never scans `node_modules`. So a repo that took the dependency but never ran
  * the plugin install has all six skills present, unreachable, and **silent** —
@@ -36,7 +36,7 @@
  *    team marketplaces"), as of CC v2.1.195 — "A plugin that only the project's
  *    `.claude/settings.json` enables, and that comes from an external source
  *    such as a GitHub repository or npm package, doesn't load until the team
- *    member installs it." vigiles ships from a GitHub marketplace, so that is
+ *    member installs it." testbud ships from a GitHub marketplace, so that is
  *    exactly our case. Committing `extraKnownMarketplaces` + `enabledPlugins`
  *    makes Claude Code PROMPT each collaborator to install; it does not install.
  *    Confirmed empirically: in a repo whose committed settings.json declares an
@@ -50,7 +50,7 @@
  *
  * Shape follows `./dialect-drift.ts`: pure parsers + a best-effort local read
  * that NEVER throws + a formatter that returns null when there is nothing to
- * say, so `vigiles audit` can print it without a new verb, flag, or failure mode.
+ * say, so `testbud audit` can print it without a new verb, flag, or failure mode.
  * It is ADVISORY — it never touches the audit score, because reachability is
  * partly a property of the machine (is the plugin installed? has `npm install`
  * run?), and a score that moved between a laptop and CI for identical source
@@ -59,11 +59,11 @@
 import type { InstallReader } from "../../core/adapter.js";
 import { SHIPPED_SKILLS } from "../../setup-plan.js";
 import { skillsHome } from "../../core/layout.js";
-import { isVigilesSkillTarget } from "../../core/skill-link-target.js";
+import { isTestbudSkillTarget } from "../../core/skill-link-target.js";
 import { claudeCodeLayout } from "./layout.js";
 
 /** The plugin id `claude plugin install` records — `<plugin>@<marketplace>`. */
-export const VIGILES_PLUGIN_ID = "vigiles@vigiles";
+export const TESTBUD_PLUGIN_ID = "testbud@testbud";
 
 /**
  * Where a reachable install was found. Deliberately does NOT include a project
@@ -76,7 +76,7 @@ export type ReachabilitySource =
   /** The repo's own `.claude/skills/<name>/SKILL.md` resolves — a link `init` made, or a copy. */
   | "repo-skills";
 
-/** The advisory: can the agent see vigiles's skills from this repo? */
+/** The advisory: can the agent see testbud's skills from this repo? */
 export interface SkillReachability {
   /** True when at least one {@link ReachabilitySource} was found. */
   readonly reachable: boolean;
@@ -90,7 +90,7 @@ export interface SkillReachability {
    */
   readonly declaredNotInstalled: boolean;
   /**
-   * Shipped skills found under `node_modules/vigiles/skills/` while UNREACHABLE
+   * Shipped skills found under `node_modules/testbud/skills/` while UNREACHABLE
    * — present on disk, invisible to the agent. Empty when reachable (there is
    * nothing stranded if they are wired) or when the package isn't installed yet.
    */
@@ -110,7 +110,7 @@ export interface SkillReachability {
 }
 
 /**
- * Does the global registry record a live install of the vigiles plugin? Pure over
+ * Does the global registry record a live install of the testbud plugin? Pure over
  * the raw `installed_plugins.json` text. An entry with an EMPTY array is a
  * leftover record, not an install, so it does not count.
  */
@@ -119,7 +119,7 @@ export function hasGlobalPluginInstall(installedPluginsJson: string): boolean {
     const parsed = JSON.parse(installedPluginsJson) as {
       plugins?: Record<string, unknown>;
     };
-    const entry = parsed.plugins?.[VIGILES_PLUGIN_ID];
+    const entry = parsed.plugins?.[TESTBUD_PLUGIN_ID];
     return Array.isArray(entry) && entry.length > 0;
   } catch {
     return false;
@@ -127,7 +127,7 @@ export function hasGlobalPluginInstall(installedPluginsJson: string): boolean {
 }
 
 /**
- * Does the repo's `.claude/settings.json` explicitly enable the vigiles plugin?
+ * Does the repo's `.claude/settings.json` explicitly enable the testbud plugin?
  * Pure. An explicit `false` is a deliberate disable and does NOT count.
  */
 export function hasEnabledPlugin(settingsJson: string): boolean {
@@ -135,7 +135,7 @@ export function hasEnabledPlugin(settingsJson: string): boolean {
     const parsed = JSON.parse(settingsJson) as {
       enabledPlugins?: Record<string, unknown>;
     };
-    return parsed.enabledPlugins?.[VIGILES_PLUGIN_ID] === true;
+    return parsed.enabledPlugins?.[TESTBUD_PLUGIN_ID] === true;
   } catch {
     return false;
   }
@@ -146,16 +146,16 @@ const SKILLS_HOME = skillsHome(claudeCodeLayout) ?? ".claude/skills";
 
 /** The per-repo fix, printed wherever the repo itself lacks the links. */
 const LINK_FIX =
-  "npx vigiles init — links each skill into .claude/skills/ (relative links into node_modules; commit them), and leaves any skill you already have alone";
+  "npx testbud init — links each skill into .claude/skills/ (relative links into node_modules; commit them), and leaves any skill you already have alone";
 
 /**
- * Best-effort, read-local reachability check for `vigiles audit`. Returns null
- * when the question does not apply — the repo does not depend on vigiles, or IS
- * vigiles — so a non-consumer is never nagged. NEVER throws: every read the
+ * Best-effort, read-local reachability check for `testbud audit`. Returns null
+ * when the question does not apply — the repo does not depend on testbud, or IS
+ * testbud — so a non-consumer is never nagged. NEVER throws: every read the
  * reader performs degrades to "not found".
  *
  * 🔴 IT READS THROUGH A REPO-BOUND {@link InstallReader}, NOT `node:fs`. Two of
- * its reads are of files NO adapter claims (`package.json`, vigiles's own
+ * its reads are of files NO adapter claims (`package.json`, testbud's own
  * package under `node_modules`), so the domain performs those and passes the
  * ANSWER; the rest go through a reader that refuses any path this adapter does
  * not claim. That is why this module does not import `node:fs` at all.
@@ -169,7 +169,7 @@ const LINK_FIX =
 export function checkSkillReachability(
   read: InstallReader,
 ): SkillReachability | null {
-  if (!read.repoDependsOnVigiles) return null;
+  if (!read.repoDependsOnTestbud) return null;
 
   const shipped: readonly string[] =
     read.vendoredSkillNames.length > 0
@@ -218,12 +218,12 @@ function repoSkillState(
 }
 
 /**
- * A link `vigiles init` wrote (into `node_modules/vigiles/skills/<name>`). A
+ * A link `testbud init` wrote (into `node_modules/testbud/skills/<name>`). A
  * dangling link that only shares a shipped skill's NAME is the user's own, and
  * "run npm install" would be advice about the wrong thing.
  */
 function isOurLink(target: string | null, name: string): boolean {
-  return target !== null && isVigilesSkillTarget(target, name);
+  return target !== null && isTestbudSkillTarget(target, name);
 }
 
 /** The sources that resolved, in check order. */
@@ -236,7 +236,7 @@ function reachabilitySources(
     ...(installed !== null && hasGlobalPluginInstall(installed)
       ? (["global-plugin"] as const)
       : []),
-    // Only vigiles's OWN skill names count. A repo with 38 unrelated skills in
+    // Only testbud's OWN skill names count. A repo with 38 unrelated skills in
     // `.claude/skills/` is still un-wired.
     ...(inRepo.length > 0 ? (["repo-skills"] as const) : []),
   ];
@@ -261,13 +261,13 @@ export function formatSkillReachability(
   if (!r.reachable) return formatUnreachable(r);
   if (!r.sources.includes("repo-skills"))
     return (
-      `ℹ vigiles's skills reach your agent only through this machine's plugin ` +
+      `ℹ testbud's skills reach your agent only through this machine's plugin ` +
       `install (~/.claude/plugins/), so a fresh clone or container won't have ` +
       `them.\n  Fix (per repo): ${LINK_FIX}`
     );
   if (r.unlinkedSkills.length > 0)
     return (
-      `⚠ ${String(r.unlinkedSkills.length)} of vigiles's skills aren't linked ` +
+      `⚠ ${String(r.unlinkedSkills.length)} of testbud's skills aren't linked ` +
       `into ${SKILLS_HOME}/: ${r.unlinkedSkills.join(", ")}.\n  Fix: ${LINK_FIX}`
     );
   return null;
@@ -276,11 +276,11 @@ export function formatSkillReachability(
 /** Links that came with the clone, into a package that did not. */
 function formatDangling(r: SkillReachability): string {
   const plugin = r.sources.includes("global-plugin")
-    ? " This machine's plugin install still provides them as vigiles:<name>."
+    ? " This machine's plugin install still provides them as testbud:<name>."
     : "";
   return (
-    `⚠ ${String(r.danglingLinks.length)} of vigiles's skills are linked into ` +
-    `${SKILLS_HOME}/ but the links don't resolve here — node_modules/vigiles ` +
+    `⚠ ${String(r.danglingLinks.length)} of testbud's skills are linked into ` +
+    `${SKILLS_HOME}/ but the links don't resolve here — node_modules/testbud ` +
     `isn't installed.${plugin}\n` +
     `  Fix: npm install (a session that started before it may need /reload-skills or a restart)`
   );
@@ -291,15 +291,15 @@ function formatUnreachable(r: SkillReachability): string {
   const stranded =
     r.strandedSkills.length > 0
       ? ` ${String(r.strandedSkills.length)} of them are sitting in ` +
-        `node_modules/vigiles/skills/, which the agent never scans.`
+        `node_modules/testbud/skills/, which the agent never scans.`
       : "";
   const why = r.declaredNotInstalled
-    ? `This repo still DECLARES the vigiles plugin in .claude/settings.json, ` +
-      `which an earlier version installed per machine; vigiles now links its ` +
+    ? `This repo still DECLARES the testbud plugin in .claude/settings.json, ` +
+      `which an earlier version installed per machine; testbud now links its ` +
       `skills into the repo instead, and re-running init removes the declaration.`
-    : `This repo depends on vigiles, but it does not link vigiles's skills and the plugin isn't installed here.`;
+    : `This repo depends on testbud, but it does not link testbud's skills and the plugin isn't installed here.`;
   return (
-    `⚠ vigiles's skills are NOT reachable by your agent here. ${why} So the ` +
+    `⚠ testbud's skills are NOT reachable by your agent here. ${why} So the ` +
     `shipped skills (${SHIPPED_SKILLS.join(", ")}) can't be selected — ` +
     `including test-harness, which picks the testing tier for you.${stranded}\n` +
     `  Fix (per repo, reaches every clone): ${LINK_FIX}`

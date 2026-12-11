@@ -46,7 +46,7 @@ test("prepareWorld trusts the copy in a throwaway CODEX_HOME beside it", () => {
   assert.ok(text.includes('x = "/r/project"'));
 });
 
-test("a projects key in the settings is refused: vigiles owns trust", () => {
+test("a projects key in the settings is refused: testbud owns trust", () => {
   // Guards: a test cannot untrust its own copy and read "no hook fired".
   const p = prepareWorld({ ...world, settings: { projects: {} } });
   assert.equal(p.kind, "adapter-refused");
@@ -111,7 +111,7 @@ test("Codex delivers no extension per run and reports no load list", () => {
   assert.equal(loadFacts().skills.observable, false);
 });
 
-// Guards: vigiles#984 — where CI requires codex, a missing or broken codex
+// Guards: testbud#984 — where CI requires codex, a missing or broken codex
 // fails this test by name instead of skipping it.
 const realCodex = testWithBinary(codexRuntime.agentBinary);
 
@@ -124,7 +124,7 @@ realCodex(
   async () => {
     // Guards: #770 on Codex — the copy is trusted and its hooks run; today's
     // argv ran none (measured 0.153.0, k0 vs k12).
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-codex-hook-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-codex-hook-"));
     try {
       mkdirSync(join(dir, ".codex"), { recursive: true });
       const block = {
@@ -137,8 +137,8 @@ realCodex(
       );
       execFileSync("git", ["init", "-q"], { cwd: dir });
       // This adapter declares no confined run, so its harness test takes the
-      // direct path, which CI's VIGILES_EXPECT_SANDBOX=1 would refuse.
-      vi.stubEnv("VIGILES_EXPECT_SANDBOX", "");
+      // direct path, which CI's TESTBUD_EXPECT_SANDBOX=1 would refuse.
+      vi.stubEnv("TESTBUD_EXPECT_SANDBOX", "");
       const r = await runHarnessTest(codexAdapter, {
         project: { dir: dir },
         model: [{ text: "never served" }],

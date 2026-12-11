@@ -11,11 +11,11 @@
  * hook and a PreToolUse Bash policy gate — and we assert both fire in a single
  * scenario. (Use `project: { dir: "." }` to test your own repo.)
  *
- *   npx vigiles test examples/harness/plugin-cohesion.harness.mjs
+ *   npx testbud test examples/harness/plugin-cohesion.harness.mjs
  *   node examples/harness/plugin-cohesion.harness.mjs        # standalone
  *
  * Needs the `claude` CLI and a built dist/. External users import from the
- * package: `from "vigiles"`.
+ * package: `from "testbud"`.
  */
 import { fileURLToPath } from "node:url";
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";

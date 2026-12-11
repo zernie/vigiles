@@ -1,6 +1,6 @@
 ---
-# yaml-language-server: $schema=./.vigiles/schema.json
-vigiles:
+# yaml-language-server: $schema=./.testbud/schema.json
+testbud:
   enforce:
     - rule: "@typescript-eslint/no-floating-promises"
       why: "Await or explicitly void every promise — unhandled rejections crash the process."
@@ -13,16 +13,16 @@ vigiles:
 ---
 
 <!--
-  Example of vigiles markdown mode, Level 1 (YAML frontmatter).
+  Example of testbud markdown mode, Level 1 (YAML frontmatter).
 
   This is a plain, hand-written CLAUDE.md — no .spec.ts, no compile step.
-  The `vigiles:` frontmatter block above declares enforce rules that
-  `vigiles lint CLAUDE.md` verifies against the project's real linter config
+  The `testbud:` frontmatter block above declares enforce rules that
+  `testbud lint CLAUDE.md` verifies against the project's real linter config
   (rule exists + is enabled, typo suggestions, disabled-rule detection).
 
   The frontmatter must be the very first thing in the file, and the
   yaml-language-server modeline must be the first line inside it. Run
-  `npx vigiles generate schema` once and that modeline gives you rule-name
+  `npx testbud generate schema` once and that modeline gives you rule-name
   autocomplete and red-squiggle-on-typo in VS Code / JetBrains / neovim —
   no TypeScript.
 
@@ -42,7 +42,7 @@ A payments service. Keep changes small and well-tested.
 
 Application output goes through `src/logger.ts`, never `console` directly —
 the `eslint/no-console` rule in the frontmatter above is verified on every
-`vigiles lint`, so this line can't quietly go stale.
+`testbud lint`, so this line can't quietly go stale.
 
 Every promise is awaited or explicitly voided. The
 `@typescript-eslint/no-floating-promises` rule enforces it mechanically.

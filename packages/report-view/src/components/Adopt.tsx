@@ -8,10 +8,10 @@ import { cn } from "../lib/utils";
  * Adoption affordances. The report ships two ways:
  *
  *  - STATIC file (the default): a browser can't write your repo, so the buttons
- *    COPY the exact `npx vigiles init …` command for you to paste.
+ *    COPY the exact `npx testbud init …` command for you to paste.
  *  - LIVE (`audit --serve`): the report is served by a local server, so a button
  *    click POSTs to it and the CLI runs `init` for you. Detected via the
- *    `window.__VIGILES_SERVE__` token the server injects.
+ *    `window.__TESTBUD_SERVE__` token the server injects.
  *
  * Same component, two behaviours — keyed off whether a serve token is present.
  */
@@ -19,8 +19,8 @@ interface ServeInfo {
   token: string;
 }
 function serveInfo(): ServeInfo | null {
-  const s = (window as unknown as { __VIGILES_SERVE__?: ServeInfo })
-    .__VIGILES_SERVE__;
+  const s = (window as unknown as { __TESTBUD_SERVE__?: ServeInfo })
+    .__TESTBUD_SERVE__;
   return s && typeof s.token === "string" ? s : null;
 }
 
@@ -32,7 +32,7 @@ async function postAdopt(
   try {
     const res = await fetch(path, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-vigiles-token": token },
+      headers: { "content-type": "application/json", "x-testbud-token": token },
       body: JSON.stringify(body),
     });
     const data = (await res.json()) as { ok?: boolean; message?: string };

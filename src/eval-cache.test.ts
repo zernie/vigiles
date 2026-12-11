@@ -147,11 +147,11 @@ test("cacheKey env exclusion is SURGICAL — a real model-affecting var still di
   // (or any other model-affecting var) alongside the throwaway HOME still partitions.
   const a = cacheKey({
     ...baseKey,
-    env: { HOME: "/tmp/home-aaaa", VIGILES_INTERCEPT_TOOLS: "Bash" },
+    env: { HOME: "/tmp/home-aaaa", TESTBUD_INTERCEPT_TOOLS: "Bash" },
   });
   const b = cacheKey({
     ...baseKey,
-    env: { HOME: "/tmp/home-bbbb", VIGILES_INTERCEPT_TOOLS: "Read" },
+    env: { HOME: "/tmp/home-bbbb", TESTBUD_INTERCEPT_TOOLS: "Read" },
   });
   assert.notEqual(a, b, "the model-affecting var must still change the key");
 });

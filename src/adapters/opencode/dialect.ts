@@ -2,7 +2,7 @@
  * opencodeDialect — EXPERIMENTAL, internal-only. A prototype `HarnessDialect` for
  * OpenCode, built to validate that the format axis generalizes to a harness whose
  * hooks are in-process JS/TS plugin modules rather than shell processes. NOT
- * exported from `vigiles/*` and NOT registered in the adapter registry — it exists
+ * exported from `testbud/*` and NOT registered in the adapter registry — it exists
  * to be run through the conformance kit + real OpenCode-shaped fixtures.
  */
 import type { HarnessDialect } from "../../core/dialect.js";

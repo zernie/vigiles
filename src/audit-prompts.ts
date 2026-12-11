@@ -1,5 +1,5 @@
 /**
- * Auto-generated trigger probes for `vigiles audit`'s model trigger tier.
+ * Auto-generated trigger probes for `testbud audit`'s model trigger tier.
  *
  * The trigger-rate eval needs a per-skill prompt set (does the description FIRE?
  * — recall + precision). Authoring that set by hand was the friction that made

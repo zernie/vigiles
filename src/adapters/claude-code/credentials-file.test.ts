@@ -1,7 +1,7 @@
 /**
  * The copy of Claude Code's login file a scrubbed eval run gets: the access
  * token and its expiry, never a refresh token or another login, refused when
- * it would expire mid-run or is not a login vigiles knows; and, through the
+ * it would expire mid-run or is not a login testbud knows; and, through the
  * real sandbox, a confined run reads that copy in its own HOME while the
  * original stays denied.
  */
@@ -70,7 +70,7 @@ test("a login that expires before the run's budget ends is refused with the toke
   );
 });
 
-test("a file that is not a login vigiles knows is refused, never copied raw", () => {
+test("a file that is not a login testbud knows is refused, never copied raw", () => {
   for (const contents of [
     "not json",
     "{}",

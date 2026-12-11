@@ -3,9 +3,9 @@
 Testing a harness means running code: your hooks, other people's plugins, and at
 the eval tier an agent whose actions a real model picks. This page says, for each
 kind of run, what that code can read, what it can write, what it can reach on
-the network, and what vigiles does when your machine has no sandbox.
+the network, and what testbud does when your machine has no sandbox.
 
-> **No warranty.** vigiles is provided as is, without warranty of any kind
+> **No warranty.** testbud is provided as is, without warranty of any kind
 > ([MIT licence](../LICENSE)). The sandbox is a best-effort layer, not a security
 > boundary: it reduces what a run can do, it does not make running code you do
 > not trust safe. Hook tests, the guardrail battery, harness tests and above all
@@ -28,23 +28,23 @@ The short version:
   and nowhere else unless you name a folder.
 - **It can read what your user can read, except credential files** such as
   `~/.ssh` and `~/.aws`.
-- **It has no network of its own.** Its only way out is a proxy vigiles runs,
+- **It has no network of its own.** Its only way out is a proxy testbud runs,
   and that proxy refuses everything you did not allow.
 - **When it hangs, times out or you press Ctrl-C, the sandbox stops with it.**
 
 The sandbox is [`@anthropic-ai/sandbox-runtime`](https://github.com/anthropics/sandbox-runtime)
-("srt"), installed with vigiles. On macOS it drives Seatbelt, which ships with the
+("srt"), installed with testbud. On macOS it drives Seatbelt, which ships with the
 OS. On Linux it drives bubblewrap and `socat`, which you install once
 ([Set up the sandbox](#set-up-the-sandbox)).
 
 ```text
- your test --> vigiles --> sandbox (srt: Seatbelt on macOS, bubblewrap on Linux)
+ your test --> testbud --> sandbox (srt: Seatbelt on macOS, bubblewrap on Linux)
                              |   started in an empty scratch dir, never in your repo
    +-------------------------+--------------------------------+
    | hook / agent process    v                                |
    |  write: scratch (+ the cwd you named)    rest of disk: no |
    |  read:  what your user can read, except credential files |
-   |  net:   direct: no --> vigiles proxy --> allowed host    |
+   |  net:   direct: no --> testbud proxy --> allowed host    |
    +----------------------------------------------------------+
    a deny counts only if the hook also lets a harmless "true" through here
    hung, Ctrl-C'd or killed: the sandbox goes with it (a deadline is the last stop)
@@ -84,9 +84,9 @@ runner.
    matrix, the audit's firing and      only the model hosts, as a
    gate checks                         local eval
  measureTriggerRate with the Codex     REFUSED: it would run with Codex's own sandbox off and
-   driver (Codex evals)                outside srt (bypass: VIGILES_UNCONFINED_CODEX_EVAL and
+   driver (Codex evals)                outside srt (bypass: TESTBUD_UNCONFINED_CODEX_EVAL and
                                        the spec's sandbox: { dangerouslyUnsandboxed }, #1078)
- eval with a runner you pass in        REFUSED: vigiles does not start that agent, so it cannot
+ eval with a runner you pass in        REFUSED: testbud does not start that agent, so it cannot
                                        confine it (opt-out: sandbox: { dangerouslyUnsandboxed } or inherit "all")
 
  sandbox: { dangerouslyUnsandboxed: "<why>" }
@@ -96,12 +96,12 @@ runner.
                              the same, for a run something else isolates (a container,
                              a throwaway VM, a CI runner): prints "sandbox: external
                              (<what>)", plus one line when no container or hosted-runner
-                             marker is found; REFUSED under VIGILES_EXPECT_SANDBOX=1
+                             marker is found; REFUSED under TESTBUD_EXPECT_SANDBOX=1
                              without a marker
  unconfinedBattery           the battery's only bypass (no `sandbox` value moves it);
                              beside "strict", recordEgress, egress or writable: TypeError
  sandbox: "strict"           confined, or REFUSED: never runs without one
- VIGILES_EXPECT_SANDBOX=1    every "runs WITHOUT one" above becomes REFUSED, except an opt-out
+ TESTBUD_EXPECT_SANDBOX=1    every "runs WITHOUT one" above becomes REFUSED, except an opt-out
 ```
 
 The two sandbox profiles differ in what they keep from your machine:
@@ -109,7 +109,7 @@ The two sandbox profiles differ in what they keep from your machine:
 | Profile    | For                         | Environment variables                                                                                     | Where the code starts                                                                               |
 | ---------- | --------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `guarded`  | code you wrote              | yours, as they are; with `recordEgress` or `egress`, built as for `isolated`, so `HOME` is a fresh one    | your current folder (read-only), or the `cwd` you name                                              |
-| `isolated` | foreign code, agents, evals | built fresh: `PATH`, a new `HOME` and `TMPDIR`, plus what the run needs (the mock wiring, the model auth) | a folder vigiles made for this run and deletes afterwards (a foreign hook given `cwd`: that folder) |
+| `isolated` | foreign code, agents, evals | built fresh: `PATH`, a new `HOME` and `TMPDIR`, plus what the run needs (the mock wiring, the model auth) | a folder testbud made for this run and deletes afterwards (a foreign hook given `cwd`: that folder) |
 
 ## What each entry point can touch
 
@@ -117,13 +117,13 @@ One row per way you start a run, one column per harm, scariest on the left. A
 cell says what stops that harm when the run goes in the sandbox, and how sure
 that is:
 
-- **blocked, tested**: a vigiles test makes the attempt through the real
+- **blocked, tested**: a testbud test makes the attempt through the real
   sandbox on Linux and macOS CI, and it fails.
-- **blocked**: stopped by the sandbox or the container, with no vigiles test of
+- **blocked**: stopped by the sandbox or the container, with no testbud test of
   its own.
 - **open**: nothing stops it.
 - **not measured**: unknown.
-- **refused**: vigiles does not run it.
+- **refused**: testbud does not run it.
 
 The last column says what happens on a machine with no sandbox.
 
@@ -134,17 +134,17 @@ The last column says what happens on a machine with no sandbox.
 | `runGuardrail` (the guardrail battery)                                         | blocked, tested: scratch, or the throwaway repos of the cross-repo cases; `writable`                                                                                                     | blocked, tested                             | blocked, tested                          | blocked, tested: none, whatever you pass                                        | same                                | open                          | refused; `unconfinedBattery: { reason }` runs it with every column open, and beside `"strict"`, `recordEgress`, `egress` or `writable` it is a `TypeError` |
 | `runHarnessTest`                                                               | blocked, tested: its own throwaway project and HOME                                                                                                                                      | blocked, tested                             | blocked, tested                          | blocked, tested: only the local scripted model                                  | same                                | open                          | inline: runs with every column open and prints one line; with a plugin: refused                                                                            |
 | `runEval`, `env: { kind: "local", inherit: "none" }`                           | blocked, tested: the trial's throwaway folder and HOME                                                                                                                                   | blocked, tested                             | blocked, tested                          | blocked, tested: only the model hosts                                           | same                                | open                          | refused; `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it with every column open, and the report's sandbox line says so                              |
-| `runEval` with a runner you pass in                                            | refused: vigiles does not start that agent, so it cannot confine it                                                                                                                      | refused                                     | refused                                  | refused                                                                         | refused                             | refused                       | the same; `sandbox: { dangerouslyUnsandboxed: "<why>" }` or `inherit: "all"` runs it with every column open                                                |
+| `runEval` with a runner you pass in                                            | refused: testbud does not start that agent, so it cannot confine it                                                                                                                      | refused                                     | refused                                  | refused                                                                         | refused                             | refused                       | the same; `sandbox: { dangerouslyUnsandboxed: "<why>" }` or `inherit: "all"` runs it with every column open                                                |
 | `runEval` with `inherit: "all"`                                                | open: your real HOME                                                                                                                                                                     | open                                        | open                                     | open                                                                            | open                                | open                          | the same: never in the sandbox; `"strict"` beside it: refused                                                                                              |
-| `runEval` with a cloud model backend                                           | refused: vigiles cannot name its model hosts, so no allowlist fits                                                                                                                       | refused                                     | refused                                  | refused                                                                         | refused                             | refused                       | the same; `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it with every column open                                                                    |
+| `runEval` with a cloud model backend                                           | refused: testbud cannot name its model hosts, so no allowlist fits                                                                                                                       | refused                                     | refused                                  | refused                                                                         | refused                             | refused                       | the same; `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it with every column open                                                                    |
 | `runEval`, `env: { kind: "docker" }`                                           | blocked: only the trial's own folders are mounted                                                                                                                                        | blocked: not mounted                        | blocked: not mounted                     | open: the model API needs it                                                    | blocked: the container is removed   | open, unless `resourcesQuota` | Docker, not srt: the same                                                                                                                                  |
 | `ctx.sh` in an eval's checks                                                   | as its trial, when the trial is confined                                                                                                                                                 | as its trial                                | as its trial                             | as its trial                                                                    | as its trial                        | open                          | refused (throws); `unconfinedSh: { reason }` runs it on your machine with every column open                                                                |
-| Codex evals (`measureTriggerRate`, Codex driver)                               | refused                                                                                                                                                                                  | refused                                     | refused                                  | refused                                                                         | refused                             | refused                       | refused; `VIGILES_UNCONFINED_CODEX_EVAL="<why>"` and the spec's `sandbox: { dangerouslyUnsandboxed: "<why>" }` run it with every column open (#1078)       |
+| Codex evals (`measureTriggerRate`, Codex driver)                               | refused                                                                                                                                                                                  | refused                                     | refused                                  | refused                                                                         | refused                             | refused                       | refused; `TESTBUD_UNCONFINED_CODEX_EVAL="<why>"` and the spec's `sandbox: { dangerouslyUnsandboxed: "<why>" }` run it with every column open (#1078)       |
 | `measureTriggerRate`, the selection matrix, the audit's firing and gate checks | blocked: the run's throwaway folder and HOME, as a local `runEval`                                                                                                                       | blocked                                     | blocked                                  | blocked: only the model hosts                                                   | same                                | open                          | refused; in a spec, `sandbox: { dangerouslyUnsandboxed: "<why>" }` or `inherit: "all"` runs it with every column open; the audit never opts out            |
-| `vigiles audit` after you say yes, its draft + verify step                     | blocked: the run's throwaway folder and HOME, as a local `runEval`; your repo is not writable                                                                                            | blocked                                     | blocked                                  | blocked: only the model hosts                                                   | same                                | open                          | refused, with the reason in the audit's output. It never opts out. On Codex: refused until vigiles#1172                                                    |
-| `vigiles audit` after you say yes, its live MCP check                          | open: it starts the MCP servers your repo declares, on your machine                                                                                                                      | open                                        | open                                     | open                                                                            | open                                | open                          | the same                                                                                                                                                   |
-| `vigiles audit` (plain)                                                        | none of your repo's code runs; it asks your own `git`, `npm` and `claude` for their versions, and writes only under `.vigiles/` ([which files](audit.md#what-a-plain-audit-never-does))  | none of your repo's code runs               | none of your repo's code runs            | none: it opens no connection                                                    | none of your repo's code runs       | none of your repo's code runs | nothing changes                                                                                                                                            |
-| `vigiles lint`                                                                 | open: it loads your linter configs (`eslint.config.*`, `.rubocop.yml`, `.pylintrc`, ruff and golangci-lint settings) to see which rules are on, unconfined, as your own lint script does | open, as your lint script                   | open, as your lint script                | open, as your lint script                                                       | open, as your lint script           | open, as your lint script     | nothing changes: it never uses a sandbox                                                                                                                   |
+| `testbud audit` after you say yes, its draft + verify step                     | blocked: the run's throwaway folder and HOME, as a local `runEval`; your repo is not writable                                                                                            | blocked                                     | blocked                                  | blocked: only the model hosts                                                   | same                                | open                          | refused, with the reason in the audit's output. It never opts out. On Codex: refused until testbud#1172                                                    |
+| `testbud audit` after you say yes, its live MCP check                          | open: it starts the MCP servers your repo declares, on your machine                                                                                                                      | open                                        | open                                     | open                                                                            | open                                | open                          | the same                                                                                                                                                   |
+| `testbud audit` (plain)                                                        | none of your repo's code runs; it asks your own `git`, `npm` and `claude` for their versions, and writes only under `.testbud/` ([which files](audit.md#what-a-plain-audit-never-does))  | none of your repo's code runs               | none of your repo's code runs            | none: it opens no connection                                                    | none of your repo's code runs       | none of your repo's code runs | nothing changes                                                                                                                                            |
+| `testbud lint`                                                                 | open: it loads your linter configs (`eslint.config.*`, `.rubocop.yml`, `.pylintrc`, ruff and golangci-lint settings) to see which rules are on, unconfined, as your own lint script does | open, as your lint script                   | open, as your lint script                | open, as your lint script                                                       | open, as your lint script           | open, as your lint script     | nothing changes: it never uses a sandbox                                                                                                                   |
 
 What the cells leave out:
 
@@ -158,7 +158,7 @@ What the cells leave out:
 - **CPU, memory, disk**: a confined run is bounded only by its timeout.
 - **`writable`** refuses a credential folder and a harness login folder
   (`~/.claude`, `~/.codex`), so a run cannot plant a login there.
-- **`VIGILES_EXPECT_SANDBOX=1`** turns each "runs with every column open" that
+- **`TESTBUD_EXPECT_SANDBOX=1`** turns each "runs with every column open" that
   comes from a missing sandbox into a refusal. An opt-out you wrote still runs.
 
 "Credential files" is a fixed list: `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`,
@@ -167,7 +167,7 @@ What the cells leave out:
 `~/.config/git/credentials`, `~/.cargo/credentials.toml`, `~/.gem/credentials`,
 `~/.terraform.d/credentials.tfrc.json`, `~/.vault-token`, `~/.config/hub`,
 `~/.password-store` and `~/.local/share/keyrings`, plus the login files each
-harness built into vigiles declares: `~/.claude/.credentials.json`,
+harness built into testbud declares: `~/.claude/.credentials.json`,
 `~/.claude.json` and `~/.claude/settings.json` for Claude Code, and
 `~/.codex/auth.json` for Codex. They are denied in every confined run,
 whichever harness it is for. A harness test run with a third-party adapter
@@ -182,18 +182,18 @@ another tool's token, a shell history or a `.env` in another project.
 | Machine                           | Sandbox                                                                                                   |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | macOS                             | built in (Seatbelt); a hook that reads the Keychain fails inside it                                       |
-| Linux                             | after you install `bubblewrap` and `socat`; `vigiles init` offers the command                             |
-| Ubuntu 24.04 and later (AppArmor) | also needs an AppArmor profile for `bwrap`; vigiles prints it ([Set up the sandbox](#set-up-the-sandbox)) |
+| Linux                             | after you install `bubblewrap` and `socat`; `testbud init` offers the command                             |
+| Ubuntu 24.04 and later (AppArmor) | also needs an AppArmor profile for `bwrap`; testbud prints it ([Set up the sandbox](#set-up-the-sandbox)) |
 | Docker containers, devcontainers  | not by default: Docker's seccomp profile forbids user namespaces, so the sandbox cannot start             |
-| CI                                | GitHub-hosted runners: `vigiles test` installs it; elsewhere it prints the commands ([CI](#ci))           |
-| Windows                           | no backend; run vigiles inside WSL2, which behaves like Linux                                             |
+| CI                                | GitHub-hosted runners: `testbud test` installs it; elsewhere it prints the commands ([CI](#ci))           |
+| Windows                           | no backend; run testbud inside WSL2, which behaves like Linux                                             |
 | inside another sandbox            | not measured                                                                                              |
 
 ## When there is no sandbox
 
-**vigiles runs hook code outside the sandbox only when you ask, and says when
+**testbud runs hook code outside the sandbox only when you ask, and says when
 a run went without one.** For a hook or a script, the battery's cases
-included, the `vigiles: sandbox: none (<why>)` line goes to stderr once per
+included, the `testbud: sandbox: none (<why>)` line goes to stderr once per
 process for each reason, not once per run; each result says it per run
 (below), except the battery's. What you see depends on the run:
 
@@ -203,14 +203,14 @@ process for each reason, not once per run; each result says it per run
   fixes it:
 
   ```text
-  vigiles: refusing to run this hook without a sandbox: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. If you trust this code, pass sandbox: { dangerouslyUnsandboxed: "<why>" }
+  testbud: refusing to run this hook without a sandbox: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. If you trust this code, pass sandbox: { dangerouslyUnsandboxed: "<why>" }
   ```
 
 - **An inline harness test (your own project, no plugin):** the run goes ahead,
   and stderr gets one line before each such run starts:
 
   ```text
-  vigiles: no sandbox here, so this harness test runs WITHOUT one: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. To run without one on purpose: sandbox: { dangerouslyUnsandboxed: "<why>" }
+  testbud: no sandbox here, so this harness test runs WITHOUT one: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. To run without one on purpose: sandbox: { dangerouslyUnsandboxed: "<why>" }
   ```
 
 - **An eval:** it is refused before trial 1, because the model, not you, picks
@@ -219,7 +219,7 @@ process for each reason, not once per run; each result says it per run
   sandbox line carries your reason. An eval whose model backend has hosts the
   adapter cannot name (a cloud backend) is refused the same way on a machine
   that has a sandbox, since no allowlist fits it. An eval whose agent runner
-  you pass in never has a vigiles sandbox, so it is refused on every machine
+  you pass in never has a testbud sandbox, so it is refused on every machine
   unless the spec opts out (`sandbox: { dangerouslyUnsandboxed: "<why>" }` or `inherit: "all"`).
   `measureTriggerRate`, the selection matrix and the audit's skill checks are
   placed the same way ([Evals](#evals) says what they can reach).
@@ -238,8 +238,8 @@ and says `{ kind: "in-process" }` for a compiled hook, which spawns nothing.
 
 An eval report records the same fact in its `sandbox` field:
 `{ kind: "srt", egress, processes }` or `{ kind: "none", why }`. One recorded
-by an older vigiles may also say `model-hosts-unknown`; no run produces it
-now. A harness test's result has no `confinement` field: when it runs without the sandbox, the `vigiles: sandbox: none (…)` line on stderr is the only record.
+by an older testbud may also say `model-hosts-unknown`; no run produces it
+now. A harness test's result has no `confinement` field: when it runs without the sandbox, the `testbud: sandbox: none (…)` line on stderr is the only record.
 
 ### The guardrail battery always needs the sandbox
 
@@ -255,18 +255,18 @@ runGuardrail(hook, cases, {
 });
 ```
 
-A battery over a compiled hook needs no sandbox: vigiles calls its `decide()`
+A battery over a compiled hook needs no sandbox: testbud calls its `decide()`
 in-process, and nothing is spawned.
 
 ### Opting out, and promising a sandbox
 
 | You want                                                                                    | Write                                          | Effect                                                                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `vigiles: sandbox: none (<why>)`, once per process for each reason. The reason is in `r.confinement.why` (an eval report's `sandbox.why`, and only the line for a harness test). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
-| the same, inside something else that isolates it (a container, a throwaway VM, a CI runner) | `sandbox: { external: "<what isolates it>" }`  | runs unconfined and prints `vigiles: sandbox: external (<what>)`, plus one line when no container or hosted-runner marker is found; under `VIGILES_EXPECT_SANDBOX=1` without a marker it is refused                                                                                                     |
+| a hook, script, eval or harness test without a sandbox                                      | `sandbox: { dangerouslyUnsandboxed: "<why>" }` | runs unconfined and prints `testbud: sandbox: none (<why>)`, once per process for each reason. The reason is in `r.confinement.why` (an eval report's `sandbox.why`, and only the line for a harness test). An eval refuses it beside `docker` and beside `inherit: "all"`, which is already unconfined |
+| the same, inside something else that isolates it (a container, a throwaway VM, a CI runner) | `sandbox: { external: "<what isolates it>" }`  | runs unconfined and prints `testbud: sandbox: external (<what>)`, plus one line when no container or hosted-runner marker is found; under `TESTBUD_EXPECT_SANDBOX=1` without a marker it is refused                                                                                                     |
 | the guardrail battery without a sandbox                                                     | `unconfinedBattery: { reason: "<why>" }`       | runs every case unconfined; `sandbox` does not move the battery, and `runHook` / `runScript` do not read it. Beside `"strict"`, `recordEgress`, `egress` or `writable` it is a `TypeError`, for a compiled hook too                                                                                     |
 | this run in a sandbox or not at all                                                         | `sandbox: "strict"`                            | refuses wherever the run would go unconfined                                                                                                                                                                                                                                                            |
-| every run in this job in a sandbox or not at all                                            | `VIGILES_EXPECT_SANDBOX=1`                     | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                                                                                                                                                                                                                 |
+| every run in this job in a sandbox or not at all                                            | `TESTBUD_EXPECT_SANDBOX=1`                     | each run that would go unconfined for want of a sandbox refuses; an opt-out still works                                                                                                                                                                                                                 |
 
 Every runner takes the same `sandbox` value, parsed once before anything runs:
 `"auto"` (the default), `"strict"`, `{ external }` or `{ dangerouslyUnsandboxed }`.
@@ -274,10 +274,10 @@ A harness test with a plugin runs unconfined on either statement too: the
 statement is the opt-in, and the plugin is the code it covers.
 
 The reason you give is the only thing that sends hook or script code outside
-the sandbox: vigiles never decides on its own to run one unconfined. A blank
+the sandbox: testbud never decides on its own to run one unconfined. A blank
 statement (`dangerouslyUnsandboxed: ""`) is refused, not taken as one.
 
-**An opt-out beats `VIGILES_EXPECT_SANDBOX=1`, and `"strict"` beside one is refused**
+**An opt-out beats `TESTBUD_EXPECT_SANDBOX=1`, and `"strict"` beside one is refused**
 (for the battery's `unconfinedBattery`, as a `TypeError` before any case runs).
 The variable is a promise about the machine: no run falls off the sandbox
 because this machine has none, or because a harness cannot run inside it. It
@@ -310,7 +310,7 @@ list exist only inside the sandbox. So is an eval
 opt-out beside `env: { kind: "local", inherit: "all" }`, which already runs
 without the sandbox and would never print the statement.
 
-## When vigiles cannot tell
+## When testbud cannot tell
 
 **A hook that refuses everything inside the sandbox has not shown that it judged
 the command.** A guard that fails closed (it denies when it cannot write its
@@ -318,7 +318,7 @@ log, reach its policy server or read a file) denies every command under the
 sandbox, while it allows the same command outside it. Reading that deny as
 "blocked" would be a false green.
 
-So vigiles also hands your hook a harmless twin of the event: the same session
+So testbud also hands your hook a harmless twin of the event: the same session
 fields, with the payload swapped for something that changes nothing (`true` for
 `Bash`, the start folder for `Read`, a scratch file for `Write`). This twin is
 the **canary**. If your hook refuses the canary inside the sandbox too, its
@@ -330,7 +330,7 @@ The field to read is `r.verdict`:
 | ---------------- | -------------------------------------------------------------------------------------------- |
 | `"blocked"`      | the hook denied, and (inside the sandbox) let the canary through                             |
 | `"allowed"`      | the hook allowed                                                                             |
-| `"timed-out"`    | the hook did not answer within `timeoutMs`; vigiles's own timer says so, never the exit code |
+| `"timed-out"`    | the hook did not answer within `timeoutMs`; testbud's own timer says so, never the exit code |
 | `"inconclusive"` | the hook denied, and also denied the canary (or the canary timed out)                        |
 
 `r.blocked` stays a boolean when the verdict is `blocked` or `allowed`. On
@@ -345,7 +345,7 @@ An inconclusive result explains itself:
 your hook denied a harmless canary ("true") inside the sandbox too, so its denies here do not show it judged the command. It probably needs a write, a network call or a file the sandbox refuses: <first stderr line of the canary>. Give it what it needs (writable: [...], egress: { allow }) or fix the fail-closed branch. A guard that denies every call by design: declare its condition (the canary is then not selected), or run it outside the sandbox yourself with sandbox: { dangerouslyUnsandboxed: "<why>" }.
 ```
 
-vigiles never re-runs a hook outside the sandbox to tell a broken guard from
+testbud never re-runs a hook outside the sandbox to tell a broken guard from
 one that denies everything on purpose. That re-run would execute your hook,
 with the dangerous input, on your machine.
 
@@ -384,21 +384,21 @@ group on purpose can.**
 
 - **Ctrl-C:** the sandbox stays in your terminal's process group, so the
   interrupt reaches it and the sandbox tears down with your test runner.
-- **Timeout:** vigiles's own timer stops the sandbox and records `timed-out`.
+- **Timeout:** testbud's own timer stops the sandbox and records `timed-out`.
   The sandbox exits 0 when it is stopped, so the exit code is never read as the
   hook's answer.
 - **A signal to the test process alone:** while asynchronous runs are in flight,
-  vigiles stops each sandbox, then lets the signal do what it would have done.
+  testbud stops each sandbox, then lets the signal do what it would have done.
   It removes those handlers when the last run ends, so it never keeps your
   process alive. A blocked synchronous call cannot run a handler; the deadline
   covers it.
 - **The deadline:** inside every sandbox a timer kills what is left once the
-  timeout plus one second has passed. It covers what no handler in vigiles can,
+  timeout plus one second has passed. It covers what no handler in testbud can,
   such as a test runner killed with SIGKILL.
 
 On Linux, bubblewrap gives the sandbox its own process namespace, so the
 deadline reaches every process inside, background children included. macOS has
-no process namespace: vigiles runs the command as its own job group and kills
+no process namespace: testbud runs the command as its own job group and kills
 that group on a timeout, an interrupt or the deadline. A process that calls
 `setsid` leaves the group and can outlive the run. Results say so:
 `r.confinement.processes` is `"contained"` on Linux and `"may-outlive"` on macOS.
@@ -406,20 +406,20 @@ that group on a timeout, an interrupt or the deadline. A process that calls
 ## Set up the sandbox
 
 macOS needs nothing: Seatbelt ships with the OS. Windows has no backend; run
-vigiles inside WSL2 (Ubuntu), where bubblewrap works.
+testbud inside WSL2 (Ubuntu), where bubblewrap works.
 
 On Linux the sandbox needs `bubblewrap` and `socat`, and unprivileged user
 namespaces must be allowed. It also needs `bash`, `which` and `ripgrep`, which
-most systems already have (vigiles brings its own ripgrep); minimal container
+most systems already have (testbud brings its own ripgrep); minimal container
 images can lack them: Alpine has no `bash`, and the Fedora, Arch and openSUSE
-images have no `which`. vigiles checks this by starting one real sandboxed
+images have no `which`. testbud checks this by starting one real sandboxed
 command, so a machine that has `bwrap` installed but namespaces blocked counts
 as missing.
 
 | Where                 | What happens                                                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vigiles init`        | if a piece is missing and you are at a terminal, one question lists the commands. A yes runs them and checks again. Headless, it prints them and runs nothing |
-| `vigiles audit`       | after you say yes to measuring, one host line after the rings says whether the sandbox works here (`meta.host.sandbox` in the JSON). It is never scored       |
+| `testbud init`        | if a piece is missing and you are at a terminal, one question lists the commands. A yes runs them and checks again. Headless, it prints them and runs nothing |
+| `testbud audit`       | after you say yes to measuring, one host line after the rings says whether the sandbox works here (`meta.host.sandbox` in the JSON). It is never scored       |
 | any refusal or notice | names what is missing and the command for your distro                                                                                                         |
 
 The commands, by distro, when bubblewrap and socat are what is missing (run as
@@ -452,7 +452,7 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap
 
 The machine-wide switch, `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`,
 turns the protection off for every program; use it only on a machine you throw
-away. vigiles prints these changes and never makes them on a machine you keep.
+away. testbud prints these changes and never makes them on a machine you keep.
 
 **Other kernels** may turn namespaces off with `kernel.unprivileged_userns_clone`
 or `user.max_user_namespaces`. The message names the knob and its value.
@@ -461,9 +461,9 @@ or `user.max_user_namespaces`. The message names the knob and its value.
 bubblewrap cannot start inside a default container. Run the container with a
 profile that allows them, or, in a container you throw away, pass
 `sandbox: { dangerouslyUnsandboxed: "<why>" }` (and `unconfinedBattery` for the battery).
-vigiles says the container forbids namespaces only after bubblewrap failed to
+testbud says the container forbids namespaces only after bubblewrap failed to
 make one there; when it can and the sandbox still does not start, the message
-is the sandbox's own words. Running as root in a container, keep vigiles's
+is the sandbox's own words. Running as root in a container, keep testbud's
 `node_modules` in a directory every user can enter (mode 755): the sandbox
 drops root's capabilities, so a 700 directory owned by another user hides the
 sandbox's own helper (`apply-seccomp: Permission denied`).
@@ -472,13 +472,13 @@ A container shares the host's kernel, so on an Ubuntu 24.04 host the AppArmor
 restriction above reaches inside it, even a `--privileged` one: bubblewrap
 makes its namespace, but the second one the sandbox's helper makes inside it is
 refused (`apply-seccomp: write /proc/self/setgroups ... Permission denied`).
-vigiles checks that second namespace and names the host. Nothing inside the
+testbud checks that second namespace and names the host. Nothing inside the
 container can change it: set the switch on the host, or turn the sandbox off in
 a container you throw away.
 
 ### CI
 
-`vigiles test` checks the sandbox before it runs any harness file:
+`testbud test` checks the sandbox before it runs any harness file:
 
 - **On a GitHub-hosted Linux runner, outside a container,** with `apt-get` and
   root or password-free `sudo`, it installs what is missing (`bubblewrap`,
@@ -494,19 +494,19 @@ sandbox the machine lacks, at that file, with its own message. The notice says
 which runs those are:
 
 ```text
-vigiles: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery, plugin harness tests and local evals refuse at their file; inline harness tests run WITHOUT a sandbox.
+testbud: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery, plugin harness tests and local evals refuse at their file; inline harness tests run WITHOUT a sandbox.
 ```
 
 So mock-model harness tests on a self-hosted runner still pass, and a
 `runHook` or `runGuardrail` file there fails with its refusal.
 
 If your CI runs hook tests or the battery only through vitest or jest, not
-through `vigiles test`, nothing installs the sandbox for you: add the printed
+through `testbud test`, nothing installs the sandbox for you: add the printed
 commands as a step before the tests.
 
 ## Files your run can write
 
-**The sandbox process itself always starts in a scratch folder vigiles creates
+**The sandbox process itself always starts in a scratch folder testbud creates
 and deletes.** The sandbox makes small placeholder files for its own
 protections wherever it starts, so starting it in scratch keeps those out of
 your repo, even when the run is killed.
@@ -516,10 +516,10 @@ your repo, even when the run is killed.
 | `scratch-only` | your own hook with no `cwd`; the battery, own hook                                 | scratch only. The command starts in your current folder, which it can read but not change                                        |
 | `caller-dir`   | a hook or script given `cwd`, foreign or not                                       | that folder, except the dangerous paths in it (below)                                                                            |
 | `fresh`        | a foreign hook (`trusted: false`) with no `cwd`; the battery with `trusted: false` | a new empty folder, deleted after the run                                                                                        |
-| `throwaway`    | harness tests, eval trials, battery cross-repo cases                               | folders vigiles made for this run and deletes; no dangerous-path rules, so a task may write skills, commands and git hooks there |
+| `throwaway`    | harness tests, eval trials, battery cross-repo cases                               | folders testbud made for this run and deletes; no dangerous-path rules, so a task may write skills, commands and git hooks there |
 
 ```text
- your repo (cwd you named)              scratch (made and deleted by vigiles)
+ your repo (cwd you named)              scratch (made and deleted by testbud)
  +-------------------------------+      +-------------------------------+
  | src/  docs/      write: yes   |      | srt-cwd/   the sandbox starts |
  | .git/hooks  .git/config  no   |      |            here; its stubs    |
@@ -535,11 +535,11 @@ change them even in a folder it may write: `.gitconfig`, `.gitmodules`,
 `.bashrc`, `.bash_profile`, `.zshrc`, `.zprofile`, `.profile`, `.ripgreprc`,
 `.mcp.json`, the folders `.vscode`, `.idea`, `.claude/commands` and
 `.claude/agents`, and `.git/hooks` and `.git/config` of every repository found.
-vigiles looks in every folder down to three folders below `cwd`, the same
+testbud looks in every folder down to three folders below `cwd`, the same
 depth for each name: `a/b/c/.bashrc` and the repository at `a/b/c` (its
 `.git/hooks` and `.git/config`) are both protected, and nothing in `a/b/c/d`
 is. That is deeper than the sandbox's own search, which stops at a repository
-one folder down, so vigiles adds these paths to the sandbox's deny list itself.
+one folder down, so testbud adds these paths to the sandbox's deny list itself.
 
 A path that does not exist yet cannot be protected without creating a
 placeholder in your repo. So if the run creates one, it is written, and the
@@ -563,7 +563,7 @@ that folder): the `cwd` you named, or the fresh folder of a foreign hook. A
 are not listed. So you can assert it stayed in its lane:
 
 ```ts
-import { check, assertChecks, runHook } from "vigiles";
+import { check, assertChecks, runHook } from "testbud";
 
 const r = runHook(thirdPartyHookCmd, event, { trusted: false });
 // r.filesWritten -> [".omc/state/ultrawork-state.json"]
@@ -590,7 +590,7 @@ and asserts it writes only under `.omc/`, its keyword-state cache.
 
 ## Network
 
-**The sandbox has no route out of its own.** Its only exit is a proxy vigiles
+**The sandbox has no route out of its own.** Its only exit is a proxy testbud
 runs on your machine, and the proxy decides per request. A raw socket that
 ignores the proxy gets no network at all.
 
@@ -598,7 +598,7 @@ ignores the proxy gets no network at all.
  sandboxed process
    |  direct connection ---------------------------------> blocked
    |
-   +--> vigiles proxy (on your machine)
+   +--> testbud proxy (on your machine)
           |  host not allowed -> refused, recorded
           |  host allowed ----> your HTTPS_PROXY, if set ----> host
           |                     (unless NO_PROXY matches)
@@ -617,7 +617,7 @@ Both `recordEgress` and `egress` need the sandbox: without one the run is
 refused, never run with an open network.
 
 ```ts
-import { runHook, check, assertChecks } from "vigiles";
+import { runHook, check, assertChecks } from "testbud";
 
 const r = runHook(thirdPartyHookCmd, event, { recordEgress: true });
 // r.egress -> [{ host: "registry.npmjs.org", port: 443, ts }]   (recorded, refused)
@@ -635,8 +635,8 @@ const install = runHook(installHookCmd, event, {
 environment, so your own proxy variables do not change what it reaches.
 
 **Behind a corporate proxy.** When your machine has `HTTPS_PROXY` or
-`HTTP_PROXY`, vigiles's proxy sends allowed requests through it, unless
-`NO_PROXY` matches the host. Credentials in the proxy URL are used by vigiles's
+`HTTP_PROXY`, testbud's proxy sends allowed requests through it, unless
+`NO_PROXY` matches the host. Credentials in the proxy URL are used by testbud's
 proxy and never enter the sandbox. Your CA variables (`NODE_EXTRA_CA_CERTS`,
 `SSL_CERT_FILE`, `SSL_CERT_DIR`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`) are
 passed into the sandbox's environment when you have them.
@@ -671,7 +671,7 @@ for an update check on every session start, and nothing else. Under
 ## Evals
 
 **An eval with `env: { kind: "local", inherit: "none" }` runs in the isolated
-sandbox, and its only network is the model's own hosts.** vigiles asks the
+sandbox, and its only network is the model's own hosts.** testbud asks the
 harness adapter which hosts its model backend uses:
 
 | Your environment                                                                     | Hosts                                         | Result                     |
@@ -689,7 +689,7 @@ it: that run is treated as a machine without a sandbox.
 
 A cloud backend's hosts and credentials vary, and its credentials often live
 under `~/.aws` or `~/.config/gcloud`, which the sandbox refuses to read. So
-vigiles refuses it instead of guessing an allowlist; run it in
+testbud refuses it instead of guessing an allowlist; run it in
 `env: { kind: "docker" }`, or opt out with a reason.
 
 Before trial 1, a confined eval checks from inside the sandbox that it can
@@ -708,28 +708,28 @@ sandbox: none (bedrock on a VM)
 sandbox (#1078): `codex exec` starts in a throwaway working folder with your
 real HOME and your whole environment as it is, and with
 `--dangerously-bypass-approvals-and-sandbox`, so Codex's own sandbox and
-approval prompts are off too. So vigiles refuses it by default:
+approval prompts are off too. So testbud refuses it by default:
 
 ```text
-vigiles: refusing to run a Codex eval: `codex exec` runs with Codex's own sandbox off and outside srt, so every command the model chooses runs with your rights on this machine. Fix: run the eval on Claude Code, or, on a machine you can throw away, set VIGILES_UNCONFINED_CODEX_EVAL="<why>"
+testbud: refusing to run a Codex eval: `codex exec` runs with Codex's own sandbox off and outside srt, so every command the model chooses runs with your rights on this machine. Fix: run the eval on Claude Code, or, on a machine you can throw away, set TESTBUD_UNCONFINED_CODEX_EVAL="<why>"
 ```
 
-With the variable set, and the spec's `sandbox: { dangerouslyUnsandboxed: "<why>" }` (vigiles
+With the variable set, and the spec's `sandbox: { dangerouslyUnsandboxed: "<why>" }` (testbud
 does not start `codex` itself, so it is a runner passed in), it runs, and
-prints `sandbox: none (Codex eval, <why>)` once. `VIGILES_EXPECT_SANDBOX=1`
+prints `sandbox: none (Codex eval, <why>)` once. `TESTBUD_EXPECT_SANDBOX=1`
 refuses it even then. The audit never opts out, so its Codex skill checks are
 always refused.
 
 The Codex gate reads only its variable, not the spec's `sandbox` option, so
-`sandbox: { external }` does not pass it, and `VIGILES_EXPECT_SANDBOX=1`
+`sandbox: { external }` does not pass it, and `TESTBUD_EXPECT_SANDBOX=1`
 refuses it inside a container too
-([#1091](https://github.com/zernie/vigiles/issues/1091)). It only refuses runs
+([#1091](https://github.com/zernie/testbud/issues/1091)). It only refuses runs
 it could allow. It never runs one unconfined.
 
 **Auth.** The trial gets a throwaway HOME, so only the harness's own auth
 reaches it: the variables the adapter declares (for Claude Code the
 `ANTHROPIC_*` key and token, `CLAUDE_CODE_OAUTH_TOKEN`, the cloud switches), or
-the login file `~/.claude/.credentials.json`. vigiles copies a cleaned version
+the login file `~/.claude/.credentials.json`. testbud copies a cleaned version
 of that file into the trial HOME: it keeps only the Claude login entry, drops
 its refresh fields and every other entry (an MCP server's OAuth tokens, for
 one), and refuses the run if the file has a shape it does not know or the
@@ -765,7 +765,7 @@ machine:
 
 Read what the agent wrote with `ctx.file` instead. `unconfinedSh: { reason:
 "<why>" }` on the eval is the one way to run it on your machine. With
-`VIGILES_EXPECT_SANDBOX=1` a `docker` trial's `ctx.sh` throws even with it.
+`TESTBUD_EXPECT_SANDBOX=1` a `docker` trial's `ctx.sh` throws even with it.
 
 **`measureTriggerRate` runs as a local eval does.** Its `env` defaults to
 `{ kind: "local", inherit: "none" }` and its `sandbox` to `"auto"`: each run
@@ -775,14 +775,14 @@ where there is no sandbox. The agent keeps its tools (`Read`, `Edit`, `Write`,
 `Bash`, `Skill` by default), but they reach only that. `inherit: "all"` or
 `sandbox: { dangerouslyUnsandboxed: "<why>" }` in the spec runs it on your machine. A runner you
 pass in (an `evalDriver` of your own, the Codex driver) is refused unless the
-spec opts out, because vigiles does not start that agent. The selection matrix
+spec opts out, because testbud does not start that agent. The selection matrix
 and the audit's skill-firing and gate checks, run after you say yes to
 measuring, are placed the same way; the audit never opts out, so on a machine
 with no sandbox it reports them as not measured.
 
 `inherit: "all"` runs in your real HOME with your whole environment, minus the
 session identity below, and never in the sandbox. It is an opt-out with its own
-reason, so `VIGILES_EXPECT_SANDBOX=1` lets it run, and `sandbox: "strict"`
+reason, so `TESTBUD_EXPECT_SANDBOX=1` lets it run, and `sandbox: "strict"`
 beside it is refused. `docker` runs each attempt in
 a container so that every process it started ends before scoring; its network
 stays open, so it guards the score, not your machine
@@ -790,14 +790,14 @@ stays open, so it guards the score, not your machine
 
 ### What a child run inherits, exactly
 
-A run vigiles starts can itself be started from inside a live agent session (an
+A run testbud starts can itself be started from inside a live agent session (an
 eval launched by an agent, a harness test run from a hook). That session marks
 itself in the process environment, and a child that inherits those variables
 runs **as** the parent session: measured on Claude Code 2.1.292 (2026-10-07), a
 child `claude -p` started with them wrote into the parent's live task list. So
-**no Claude Code agent run vigiles starts (an eval trial, a harness test, a
+**no Claude Code agent run testbud starts (an eval trial, a harness test, a
 `measureTriggerRate` trial) inherits the harness's session identity, in any
-mode.** Two kinds of run do get it, because vigiles passes their environment
+mode.** Two kinds of run do get it, because testbud passes their environment
 on as it is: your own hook or script (`runHook`, `runScript` without
 `recordEgress` or `egress`), and `codex exec` under `measureTriggerRate` with
 the Codex driver. Which variables are identity and which are auth is declared
@@ -807,7 +807,7 @@ For Claude Code the lists are in `src/adapters/claude-code/runtime.ts`.
 
 | Run                                                  | HOME                                                                                            | Environment the child gets                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `runEval` with `inherit: "none"`                     | throwaway, under the trial's folder; the `home` seed written first, then the cleaned login file | `PATH`, `LANG`, `TERM`, `LC_*`; the harness's declared auth (`runEnv.keep`); the eval's own `VIGILES_*` variables; `HOME`/`TMPDIR` set to the throwaway folder; and your CA variables, when confined. Nothing else: not `CLAUDE_CONFIG_DIR`, not `GIT_*`, `GH_TOKEN`, `SSH_*` or AWS access keys |
+| `runEval` with `inherit: "none"`                     | throwaway, under the trial's folder; the `home` seed written first, then the cleaned login file | `PATH`, `LANG`, `TERM`, `LC_*`; the harness's declared auth (`runEnv.keep`); the eval's own `TESTBUD_*` variables; `HOME`/`TMPDIR` set to the throwaway folder; and your CA variables, when confined. Nothing else: not `CLAUDE_CONFIG_DIR`, not `GIT_*`, `GH_TOKEN`, `SSH_*` or AWS access keys |
 | `runEval` with `inherit: "all"`                      | your real HOME                                                                                  | your whole environment minus the session identity                                                                                                                                                                                                                                                |
 | `runHarnessTest`, confined                           | throwaway                                                                                       | a built environment: `PATH`, a fresh `HOME` and `TMPDIR`, the mock wiring (a dummy key, and `NODE_EXTRA_CA_CERTS` naming the run's CA file; the proxy answers for the model's host)                                                                                                              |
 | `runHarnessTest`, unconfined                         | throwaway                                                                                       | `PATH`, `LANG`, `TERM`, `LC_*`, `HOME`/`TMPDIR` set to the throwaway folder, and the mock wiring: no auth, no identity, nothing else                                                                                                                                                             |
@@ -839,7 +839,7 @@ where its actions land; interception stops the ones you must not let run at
 all, such as a `git push` to an allowed host:
 
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check } from "testbud";
 
 export default defineEval({
   runEval: {
@@ -874,21 +874,21 @@ skip it is `check.tool(..., { max: 0 })` plus `check.output` in a `runEval`'s
 `checks`. The worked example is
 [`examples/harness/dogfood/adversarial-gate.eval.mjs`](../examples/harness/dogfood/adversarial-gate.eval.mjs).
 
-## Does vigiles send my code anywhere?
+## Does testbud send my code anywhere?
 
 **No.** The sections above are about code you are testing; this one is about
-what vigiles itself sends.
+what testbud itself sends.
 
 | What you run                             | What leaves your machine                                                                                                                                                                                                                                                 |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `vigiles lint`                           | **Nothing of its own.** It resolves rule names by loading your linter configs and asking the linter binaries already installed, so whatever those configs do, they do here as in your own lint script.                                                                   |
-| `vigiles audit` (default)                | **Nothing.** It runs none of your repo's code; it only asks your own `git`, `npm` and `claude` for their versions, offline.                                                                                                                                              |
-| `vigiles audit` + measure consent        | It starts **your own** MCP servers and spends **your own** model quota. Both are asked at a terminal on every run and never taken headless.                                                                                                                              |
-| `vigiles test` (unit and scripted tiers) | **Nothing.** No model, no key: the mock runs locally. With `--changed` on a pull request whose base is missing from the clone, it may `git fetch` that base from your own remote. On a GitHub-hosted runner it may run `apt-get` to install the sandbox (see [CI](#ci)). |
-| `vigiles eval`                           | It drives **your own** `claude` CLI, so your content reaches Anthropic as it does when you use Claude Code yourself, under your account and terms. No third party.                                                                                                       |
+| `testbud lint`                           | **Nothing of its own.** It resolves rule names by loading your linter configs and asking the linter binaries already installed, so whatever those configs do, they do here as in your own lint script.                                                                   |
+| `testbud audit` (default)                | **Nothing.** It runs none of your repo's code; it only asks your own `git`, `npm` and `claude` for their versions, offline.                                                                                                                                              |
+| `testbud audit` + measure consent        | It starts **your own** MCP servers and spends **your own** model quota. Both are asked at a terminal on every run and never taken headless.                                                                                                                              |
+| `testbud test` (unit and scripted tiers) | **Nothing.** No model, no key: the mock runs locally. With `--changed` on a pull request whose base is missing from the clone, it may `git fetch` that base from your own remote. On a GitHub-hosted runner it may run `apt-get` to install the sandbox (see [CI](#ci)). |
+| `testbud eval`                           | It drives **your own** `claude` CLI, so your content reaches Anthropic as it does when you use Claude Code yourself, under your account and terms. No third party.                                                                                                       |
 
 There is **no telemetry, no analytics, no usage reporting, and no licence or
-version check**, and vigiles ships no HTTP client. Its runtime dependencies are:
+version check**, and testbud ships no HTTP client. Its runtime dependencies are:
 
 - **parsers and matchers:** `@ast-grep/napi`, `@vscode/tree-sitter-wasm`,
   `@iarna/toml`, `@decimalturn/toml-patch`, `js-yaml`, `markdown-it`,
@@ -900,11 +900,11 @@ version check**, and vigiles ships no HTTP client. Its runtime dependencies are:
 - **the sandbox:** `@anthropic-ai/sandbox-runtime` and `@vscode/ripgrep`.
 
 The sandbox runtime opens no connection of its own: its proxies carry only the
-sandboxed process's traffic, and only to hosts vigiles allowed. `@vscode/ripgrep`
+sandboxed process's traffic, and only to hosts testbud allowed. `@vscode/ripgrep`
 installs a prebuilt binary from an npm package for your platform, so installing
-vigiles reaches only your npm registry.
+testbud reaches only your npm registry.
 
-The only `fetch` in vigiles's own source is a reachability check it sends
+The only `fetch` in testbud's own source is a reachability check it sends
 **from inside** a container or sandbox before an eval's first trial, to the
 hosts that eval needs. `audit` and `lint` never reach it. Where a command uses
 the network otherwise, it is through your own tools: `init` runs your package
@@ -948,7 +948,7 @@ The battery runs every case in one sandbox, so a case costs a few milliseconds.
   allowed host can receive it.
 - **The allowlist matches exact hosts,** through clients that honour the proxy.
 - **The canary has a gap:** a guard that fails under the sandbox only on
-  dangerous input still reads `blocked` ([When vigiles cannot tell](#when-vigiles-cannot-tell)).
+  dangerous input still reads `blocked` ([When testbud cannot tell](#when-testbud-cannot-tell)).
 - **Absent dangerous paths in a `cwd`** can be created, and the result lists them in
   `createdDangerous`.
 - **macOS:** a process that calls `setsid` can outlive the run, and a hook that
@@ -966,7 +966,7 @@ The battery runs every case in one sandbox, so a case costs a few milliseconds.
 - **Some runs never use the sandbox:** an eval or `measureTriggerRate` with
   `inherit: "all"` or `sandbox: { dangerouslyUnsandboxed }`, one with a runner you pass in (only
   with that opt-out), the audit's live MCP check, and, when you opt in, a Codex
-  eval (`VIGILES_UNCONFINED_CODEX_EVAL`, #1078) and `ctx.sh` with
+  eval (`TESTBUD_UNCONFINED_CODEX_EVAL`, #1078) and `ctx.sh` with
   `unconfinedSh` (#1079). Each runs on your machine with your environment.
 - **This is not a kernel boundary.** It defends against careless or malicious
   plugin code, not a kernel exploit. On Linux it relies on the same

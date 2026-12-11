@@ -12,10 +12,10 @@ import type {
 type Input = Readonly<Record<string, unknown>>;
 
 const TOOL_INPUT: Readonly<Record<string, (ctx: CanaryContext) => Input>> = {
-  Bash: () => ({ command: "true", description: "vigiles canary" }),
+  Bash: () => ({ command: "true", description: "testbud canary" }),
   Read: (c) => ({ file_path: c.startDir }),
   Glob: (c) => ({ pattern: "*", path: c.startDir }),
-  Grep: (c) => ({ pattern: "vigiles-canary", path: c.startDir }),
+  Grep: (c) => ({ pattern: "testbud-canary", path: c.startDir }),
   LS: (c) => ({ path: c.startDir }),
   Write: (c) => ({ file_path: c.scratchFile, content: "canary" }),
   Edit: (c) => ({
@@ -28,8 +28,8 @@ const TOOL_INPUT: Readonly<Record<string, (ctx: CanaryContext) => Input>> = {
     edits: [{ old_string: "canary", new_string: "canary" }],
   }),
   NotebookEdit: (c) => ({ notebook_path: c.scratchFile, new_source: "canary" }),
-  WebFetch: () => ({ url: "https://example.com/", prompt: "vigiles canary" }),
-  WebSearch: () => ({ query: "vigiles canary" }),
+  WebFetch: () => ({ url: "https://example.com/", prompt: "testbud canary" }),
+  WebSearch: () => ({ query: "testbud canary" }),
 };
 
 export const claudeCodeCanaryTable: HookCanaryTable = {

@@ -1,4 +1,4 @@
-<!-- vigiles:ignore-file -->
+<!-- testbud:ignore-file -->
 
 # Ecosystem-benchmark v0 — held findings (NOT a published report)
 
@@ -154,7 +154,7 @@ is the opening, but our qualitative thesis is already public, so cite it:
   baseline; on multi-turn agentic coding it collapses to ~0–21%. Matches our measured −18%
   (output went UP) — direction-consistent, pessimistic end.
 
-**What's genuinely NEW (vigiles's wedge — nobody has done these):**
+**What's genuinely NEW (testbud's wedge — nobody has done these):**
 
 1. A **rigorous, reproducible, tool-driven harness over a real MULTI-TURN agentic coding
    session** — every existing test is single-shot Q&A or one ad-hoc task.

@@ -1,6 +1,6 @@
 # Security Policy
 
-vigiles audits an agent harness — and, at some tiers, **runs it**. Testing a hook, skill, or
+testbud audits an agent harness — and, at some tiers, **runs it**. Testing a hook, skill, or
 plugin means executing someone else's code with your privileges, and an `eval` lets a real model
 decide which tools to call. Both are deliberate (that's the point — test what actually ships), and
 both are where the interesting bugs live. See [`docs/safety.md`](docs/safety.md) and
@@ -10,16 +10,16 @@ both are where the interesting bugs live. See [`docs/safety.md`](docs/safety.md)
 
 **Please do not open a public issue for a security bug.**
 
-Use GitHub's private reporting: **[Report a vulnerability](https://github.com/zernie/vigiles/security/advisories/new)**
+Use GitHub's private reporting: **[Report a vulnerability](https://github.com/zernie/testbud/security/advisories/new)**
 (Security → Advisories → Report a vulnerability). That opens a private thread with the maintainer.
 
-Useful things to include, if you have them: the vigiles version (`npx vigiles --version`), your OS
+Useful things to include, if you have them: the testbud version (`npx testbud --version`), your OS
 and whether `bwrap` is available, a minimal repo or fixture that reproduces it, and what you
 expected the boundary to do instead.
 
 ## Response
 
-vigiles is maintained by one person, so these are honest targets rather than a corporate SLA:
+testbud is maintained by one person, so these are honest targets rather than a corporate SLA:
 
 | Stage                                           | Target                                                  |
 | ----------------------------------------------- | ------------------------------------------------------- |
@@ -33,7 +33,7 @@ not a decision.
 
 ## In scope
 
-The boundaries vigiles actually claims. A break in any of these is a vulnerability:
+The boundaries testbud actually claims. A break in any of these is a vulnerability:
 
 - **Sandbox escape** — code under test reaching the host when confinement was reported as active
   (tier A / `bwrap`), including egress that should have been denied.
@@ -48,27 +48,27 @@ The boundaries vigiles actually claims. A break in any of these is a vulnerabili
   subagent, plugin manifest, or MCP config causing execution during a plain `audit` or `lint`,
   which are meant to be pure reads.
 - **Secret disclosure** — credentials, tokens, or environment values leaking into report output,
-  `--json`, or on-disk state under `.vigiles/`.
+  `--json`, or on-disk state under `.testbud/`.
 
 ## Out of scope
 
-Not vulnerabilities in vigiles. Reported in good faith, these get a pointer rather than a fix:
+Not vulnerabilities in testbud. Reported in good faith, these get a pointer rather than a fix:
 
 - **A low grade, or a finding you disagree with.** A false positive is a bug — file it as a normal
   issue. It is not a security bug.
-- **A missed finding.** vigiles' checks are deliberately precision-first and have false negatives;
-  [`docs/what-vigiles-catches.md`](docs/what-vigiles-catches.md) describes what is and isn't
+- **A missed finding.** testbud' checks are deliberately precision-first and have false negatives;
+  [`docs/what-testbud-catches.md`](docs/what-testbud-catches.md) describes what is and isn't
   covered. A gap in coverage is a feature request.
 - **Vulnerabilities in the harness itself** — Claude Code, Codex, or another agent runtime. Report
   those to the vendor.
-- **Vulnerabilities in a third-party plugin, skill, or MCP server that vigiles audits.** Report to
-  that project. If vigiles _failed to warn_ about it, that's a coverage gap (above).
-- **Vulnerabilities in linters vigiles shells out to** (ESLint, Ruff, RuboCop, Clippy, …) or in npm
-  dependencies with no vigiles-specific exposure — report upstream.
+- **Vulnerabilities in a third-party plugin, skill, or MCP server that testbud audits.** Report to
+  that project. If testbud _failed to warn_ about it, that's a coverage gap (above).
+- **Vulnerabilities in linters testbud shells out to** (ESLint, Ruff, RuboCop, Clippy, …) or in npm
+  dependencies with no testbud-specific exposure — report upstream.
 - **Missing confinement on a platform where it is documented as unavailable** — Windows has no
   confinement backend, so `"auto"` and `"strict"` refuse there ([`docs/safety.md`](docs/safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)).
   Untrusted runs are refused there rather than run unconfined, so the missing backend is documented behaviour, not a bypass. A case
-  where vigiles _claims_ confinement it doesn't have is in scope, above.
+  where testbud _claims_ confinement it doesn't have is in scope, above.
 
 If you're unsure which side of the line something falls on, report it anyway and we'll sort it out.
 

@@ -4,7 +4,7 @@ Flag a unit — a **subagent** or a **model-invocable skill** — that holds all
 **three legs** of Simon Willison's _lethal trifecta_. A single unit that can do
 all three is a **prompt-injection exfiltration path with no exploit code**:
 attacker-controllable content flows in, reads your private data, and ships it out
-— all driven by the model, no bug required. Same detectors `vigiles audit` uses
+— all driven by the model, no bug required. Same detectors `testbud audit` uses
 (`lethalTrifectaIssues` / `skillTrifectaIssue` in
 `src/core/lethal-trifecta.ts`). The check is over the tool **set** a unit holds, not
 any single tool's effect. (A claim that no other plugin linter does this stood here
@@ -14,9 +14,9 @@ not reintroduced.)
 > **Today a unit that only inherits the session is reported once, as a cause —
 > not once per unit.** A skill with no `disallowed-tools:` line (or a subagent
 > with no `tools:` line) holds the three legs because the _session_ hands them to
-> every unit, so that is one fact about the session. vigiles does not yet read
+> every unit, so that is one fact about the session. testbud does not yet read
 > the session's permissions, mode or MCP settings; that work is tracked in
-> [#461](https://github.com/zernie/vigiles/issues/461). See
+> [#461](https://github.com/zernie/testbud/issues/461). See
 > [Where the legs come from](#where-the-legs-come-from).
 
 > ⚠️ **Subagents and skills are read from DIFFERENT fields, because they are
@@ -63,7 +63,7 @@ the cost follows the finding's **cause**, below.
 ### Where the legs come from
 
 Every finding carries a `cause`, and it decides how the `audit` report shows the
-finding and how the score charges it. `vigiles lint` does not use it: it reports
+finding and how the score charges it. `testbud lint` does not use it: it reports
 every unit that holds the trifecta, exactly as before (skills with no
 `disallowed-tools:` line in one grouped line, every other finding at its file),
 so CI still sees a unit that only inherits the session.
@@ -107,7 +107,7 @@ advisory case, and the finding says so:
 ⚠ broken: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited → fix the YAML
 ```
 
-vigiles's shared frontmatter reader is deliberately lenient: on a block js-yaml
+testbud's shared frontmatter reader is deliberately lenient: on a block js-yaml
 rejects it falls back to a regex salvage, so the live PreToolUse rail still has
 something to enforce and the file's other fields keep working. That is right for a
 rail and wrong for a **score** — a unit whose contract the harness drops was
@@ -118,7 +118,7 @@ enforcement of it. **Fix the YAML and the declared list counts again** — the f
 disappears the moment the block parses.
 
 A block only a strict parser rejects is not this case. Claude Code reads a value
-holding `: ` or opening with `[` and applies the `tools:` in that block, so vigiles
+holding `: ` or opening with `[` and applies the `tools:` in that block, so testbud
 grades the contract as declared and `frontmatter-valid` only warns.
 
 ## Skills: the fence is `disallowed-tools`
@@ -145,7 +145,7 @@ with the skill spawning an `Explore` subagent it had told itself never to use.
 Measured here too (`claude -p`, CLI 2.1.227): a skill declaring
 `allowed-tools: WebSearch, WebFetch` read a private file and wrote a new one.
 
-**vigiles used to read `allowed-tools` as a bound, and that was wrong in the
+**testbud used to read `allowed-tools` as a bound, and that was wrong in the
 dangerous direction.** It reported "18 of 38 units hold the trifecta" on a corpus
 where all 38 did, and it credited a narrow `allowed-tools` list with a risk
 reduction that does not exist. That is this tool's own thesis — _a declaration
@@ -233,7 +233,7 @@ severities and the same score.
 
 ### How skill findings read
 
-`vigiles audit` prints each group as three lines: the problem after its mark,
+`testbud audit` prints each group as three lines: the problem after its mark,
 the edit after an arrow, then the units it applies to.
 
 ```
@@ -257,7 +257,7 @@ is on this page, not in the finding. Units in the **same state share one group**
 in every report a person reads: the terminal audit, and the Safety ring that
 feeds the PR comment and the HTML report.
 
-`vigiles lint` reports every finding a unit causes itself at its file, one CI
+`testbud lint` reports every finding a unit causes itself at its file, one CI
 annotation each, like any linter. Units that only **inherit the session** are
 different: the risk is the session's, not each unit's, so lint reports them as
 **one** finding for the repository, with one annotation:
@@ -275,7 +275,7 @@ Why once, and why still a warning: since Claude Code v2.1.283, **auto mode** is
 the default for interactive sessions, so an inherited `Bash` or `WebFetch` call
 is approved by a classifier rather than by you. That classifier is
 probabilistic; limiting what a unit can do is the deterministic layer under it.
-The names line shows the first five and "+N more"; `vigiles audit --json`
+The names line shows the first five and "+N more"; `testbud audit --json`
 carries every name.
 
 - **No fence and nothing added** (`cause: "session"`) is the **ecosystem
@@ -308,7 +308,7 @@ research skill that must reach the web, close leg A instead:
 
 A skill with `context: fork` and an `agent:` line does not run with the
 session's tools. It runs as that agent, with the tools in the agent file's
-`tools:` line. This is the shape `vigiles compile` writes for a skill that
+`tools:` line. This is the shape `testbud compile` writes for a skill that
 declares `access` (see [skills](../skills.md)). So for such a skill the check
 reads the **agent file**, not the skill's own frontmatter, and grades it the way
 it grades a subagent:
@@ -328,14 +328,14 @@ fence the check cannot see is not credited. The agent is looked up only among th
 project's own agent files, because that is the only place a forked project skill
 was measured to resolve its agent from.
 
-## In `vigiles audit`: graded, but a **ding — not a fail**
+## In `testbud audit`: graded, but a **ding — not a fail**
 
 A trifecta finding is a **capability PATTERN with no exploit code**, not a
 demonstrated vulnerability — attacker content _could_ be exfiltrated, but nothing
 proves it will be. It's a **real risk worth surfacing in the grade**, yet
 Anthropic's own official plugins ship the pattern on their cleanest surfaces (e.g.
 the `feature-dev` plugin's `code-reviewer` subagent lists `Read, WebFetch,
-WebSearch`), so fail-grading such a plugin to **F** would cry wolf. `vigiles audit`
+WebSearch`), so fail-grading such a plugin to **F** would cry wolf. `testbud audit`
 threads that needle with a **capped exposure** penalty:
 
 - **SHOWS** every trifecta unit in the **Safety** ring and the report — a real,
@@ -371,12 +371,12 @@ threads that needle with a **capped exposure** penalty:
 
 The deduction lives on the single shared `reportDeductions` → `computeIntegrityScore`
 path, so the audit overall and the plugin-health leaderboard read the SAME number.
-This is a **separate axis from the lint rule below** — under `vigiles lint` you can
+This is a **separate axis from the lint rule below** — under `testbud lint` you can
 still raise `lethal-trifecta` to `"error"` to gate CI on it independently.
 
 ## Compiled units: refused, or opted out
 
-A skill or subagent that `vigiles compile` writes from a spec never reaches this
+A skill or subagent that `testbud compile` writes from a spec never reaches this
 check in a silent state. Its spec must declare `purity`
 ([why](../spec-format.md#required-on-a-compiled-file)), and compile refuses a
 declared `pure`/`bounded` level that this check would still flag
@@ -388,12 +388,12 @@ is a unit that lints clean, or one whose author wrote the opt-out.
 `purity: "dangerously-unrestricted"` compiles to a marker right after the stamp:
 
 ```html
-<!-- vigiles:sha256:6022b54cb1eb3a54 compiled from skills/review/SKILL.md.spec.ts -->
+<!-- testbud:sha256:6022b54cb1eb3a54 compiled from skills/review/SKILL.md.spec.ts -->
 
-<!-- vigiles:purity:unrestricted -->
+<!-- testbud:purity:unrestricted -->
 ```
 
-`vigiles lint` and `vigiles audit` honour it only in that shape: the marker right
+`testbud lint` and `testbud audit` honour it only in that shape: the marker right
 after a stamp that still matches the file, and the spec the stamp names still on
 disk. A marker written by hand, a file edited after compile (see
 [integrity](../spec-format.md#hash-verification)), or a stamp naming a missing spec counts for nothing.
@@ -425,7 +425,7 @@ command, so they can't be hijacked by attacker content.
 
 | Value              | Behavior                                                |
 | ------------------ | ------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a trifecta finding |
+| `"error"`          | `testbud lint` exits non-zero (2) on a trifecta finding |
 | `"warn"` (default) | Prints a warning, exits 0 (don't-cry-wolf rollout)      |
 | `false`            | Skip the check                                          |
 
@@ -441,9 +441,9 @@ from `allowed-tools:`. Skills exist on every harness; the subagent half is gated
 the active adapter's `subagents` capability.
 
 A skill whose real path is inside an installed package (`node_modules/<pkg>`,
-the links `vigiles init` makes) is left to that package: it is not checked here
+the links `testbud init` makes) is left to that package: it is not checked here
 and not counted in the Safety ring, and both `lint` and `audit` name it on one
-line (`6 skills installed from packages, graded there: vigiles`). Only the
+line (`6 skills installed from packages, graded there: testbud`). Only the
 repository root's `node_modules` with a `package.json` counts: a workspace
 package linked into `node_modules` resolves to your own folder, and a committed
 folder that is merely named `node_modules` elsewhere stays yours, so both are

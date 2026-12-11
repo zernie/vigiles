@@ -690,7 +690,7 @@ export interface NormalizedLeaf {
  * git-branch(1) `-f, --force`, rm(1) `-f, --force` and `-r, --recursive`,
  * pip install `-i, --index-url`.
  *
- * 🔴 KEYED BY COMMAND, AND A COMMAND WITH NO ROW GETS NO EXPANSION (vigiles#501).
+ * 🔴 KEYED BY COMMAND, AND A COMMAND WITH NO ROW GETS NO EXPANSION (testbud#501).
  * This was one table for every program, so `-n` was `--no-verify` everywhere:
  * `runs("git push --no-verify")` matched `git push -n` — a DRY RUN — and a guard
  * that blocks skipping hooks on push blocked every dry run. `kubectl delete -f`
@@ -1330,7 +1330,7 @@ export type ShellEffect =
 
 /**
  * The simple commands AND every redirection of a command line, from one parse
- * (vigiles#470).
+ * (testbud#470).
  *
  * Bash attaches a redirection to a STATEMENT, and a statement can be a group
  * (`{ …; } > f`), a subshell, a loop, an `if`, a function definition, a
@@ -1436,7 +1436,7 @@ function expandsToMany(p: Readonly<MvdanNode>): boolean {
 }
 
 // ===========================================================================
-// A COMMAND HANDED TO ANOTHER PROGRAM (vigiles#460). `bash -c "git push -f"`
+// A COMMAND HANDED TO ANOTHER PROGRAM (testbud#460). `bash -c "git push -f"`
 // parses as ONE simple command, `bash`, whose third word is a string: to the
 // grammar that string is data, and only the program `bash` makes it code. So a
 // gate keyed on the leaf saw `bash` and allowed the push it was written to

@@ -1,7 +1,7 @@
 /**
  * The always-loaded check on a Claude Code repository, through the BUILT CLI
  * (vitest, e2e on `dist/cli.js`, no model): a fixed limit per part decides
- * first, and `.vigiles/baseline.json` decides only what is over one. Every
+ * first, and `.testbud/baseline.json` decides only what is over one. Every
  * state of the issue's list (#410): under the limits, over with no file, over
  * with a file, back under with a file, a limit override, the committed
  * setting that moves the listing budget, the old baseline file, and `init`.
@@ -103,23 +103,23 @@ function store(): BaselineStore {
   return parsed.success;
 }
 
-/** Every file under `.vigiles/`, so a test can say `lint` wrote nothing. */
-function vigilesDir(): readonly string[] {
-  const at = join(dir, ".vigiles");
+/** Every file under `.testbud/`, so a test can say `lint` wrote nothing. */
+function testbudDir(): readonly string[] {
+  const at = join(dir, ".testbud");
   return existsSync(at) ? readdirSync(at).sort() : [];
 }
 
-/** `lint`, asserting it left `.vigiles/` exactly as it found it. */
+/** `lint`, asserting it left `.testbud/` exactly as it found it. */
 async function lint(
   extra: readonly string[] = [],
   how: { readonly spawn?: boolean } = {},
 ): Promise<{ code: number; out: string }> {
-  const before = vigilesDir();
+  const before = testbudDir();
   const before2 = existsSync(join(dir, BASELINE_FILE))
     ? readFileSync(join(dir, BASELINE_FILE), "utf-8")
     : null;
   const r = await run(["lint", ...extra], how);
-  expect(vigilesDir()).toEqual(before);
+  expect(testbudDir()).toEqual(before);
   expect(
     existsSync(join(dir, BASELINE_FILE))
       ? readFileSync(join(dir, BASELINE_FILE), "utf-8")
@@ -143,7 +143,7 @@ function overTheListingBudget(): void {
 
 beforeEach(() => {
   dir = makeTmpDir("always-loaded-lint-cc");
-  put(".vigilesrc.json", JSON.stringify({ harnesses: { "claude-code": {} } }));
+  put(".testbudrc.json", JSON.stringify({ harnesses: { "claude-code": {} } }));
   put("CLAUDE.md", "# Project\n\nUse the npm scripts in package.json.\n");
 });
 afterEach(() => {
@@ -186,7 +186,7 @@ describe("the skill listing over Claude Code's listing budget (6,000 chars)", ()
   it("--summary carries the one-line instruction for the session-start hook", async () => {
     const r = await lint(["--summary"]);
     expect(r.out).toContain(
-      `vigiles: note — always-loaded context is over the harness's limit and no baseline is recorded — run \`${UPDATE_BASELINE_COMMAND}\``,
+      `testbud: note — always-loaded context is over the harness's limit and no baseline is recorded — run \`${UPDATE_BASELINE_COMMAND}\``,
     );
   });
 
@@ -214,7 +214,7 @@ describe("the skill listing over Claude Code's listing budget (6,000 chars)", ()
       "The size went down: 7,578 → 7,540 chars (-38), below the recorded baseline",
     );
     expect(shrunk.out).toContain(
-      "Record the new, lower number with `vigiles lint --update-baseline`",
+      "Record the new, lower number with `testbud lint --update-baseline`",
     );
     await run(["lint", "--update-baseline"]);
     expect((await lint()).code).toBe(0);
@@ -250,9 +250,9 @@ describe("what moves a limit", () => {
     expect(r.out).toContain("skillListingBudgetFraction");
   });
 
-  it("a limit override in .vigilesrc.json is read", async () => {
+  it("a limit override in .testbudrc.json is read", async () => {
     put(
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({
         harnesses: { "claude-code": {} },
         rules: { [RULE_ID]: ["error", { limits: { instructions: 20 } }] },
@@ -260,12 +260,12 @@ describe("what moves a limit", () => {
     );
     const r = await lint();
     expect(r.code).toBe(0);
-    expect(r.out).toContain("limit 20 (set in .vigilesrc.json)");
+    expect(r.out).toContain("limit 20 (set in .testbudrc.json)");
   });
 
   it("an invalid override fails the strict schema", async () => {
     put(
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({
         harnesses: { "claude-code": {} },
         rules: { [RULE_ID]: ["error", { limits: { "skill-listing": 0 } }] },
@@ -371,7 +371,7 @@ describe("init records the baseline only where it is needed", () => {
 /** Root and `plugins/alpha` both scored, each over an instructions limit of 20. */
 function twoBundles(): void {
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       harnesses: { "claude-code": {} },
       bundles: "all",
@@ -456,12 +456,12 @@ function oldFile(file: string, totals: Readonly<Record<string, number>>): void {
   );
 }
 
-/** Every file under `.vigiles/` with its bytes, so a test can say nothing changed. */
-const vigilesBytes = (): Readonly<Record<string, string>> =>
+/** Every file under `.testbud/` with its bytes, so a test can say nothing changed. */
+const testbudBytes = (): Readonly<Record<string, string>> =>
   Object.fromEntries(
-    vigilesDir().map((f) => [
+    testbudDir().map((f) => [
       f,
-      readFileSync(join(dir, ".vigiles", f), "utf-8"),
+      readFileSync(join(dir, ".testbud", f), "utf-8"),
     ]),
   );
 
@@ -515,7 +515,7 @@ describe("several bundles and an old file: every recorded bundle survives every 
   it("compile only reads: the store and the old file stay byte-identical", async () => {
     await run(["lint", "plugins/alpha", "--update-baseline"]);
     oldFile(LEGACY, { ".": 30 });
-    const before = vigilesBytes();
+    const before = testbudBytes();
     put(
       "CLAUDE.md.spec.ts",
       `import { instructionFile } from ${JSON.stringify(SPEC_ENTRY)};\n` +
@@ -523,7 +523,7 @@ describe("several bundles and an old file: every recorded bundle survives every 
     );
     const r = await run(["compile", "CLAUDE.md.spec.ts"]);
     expect(r.out).toContain("always-loaded context:");
-    expect(vigilesBytes()).toEqual(before);
+    expect(testbudBytes()).toEqual(before);
   });
 
   it("init beside an old file writes nothing and deletes nothing: migrating is the update's job", async () => {
@@ -538,7 +538,7 @@ describe("several bundles and an old file: every recorded bundle survives every 
 /** Instructions 90 chars, the `terse` style 20 chars, against an instructions limit of 100. */
 function styleOver(): void {
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       harnesses: { "claude-code": {} },
       rules: { [RULE_ID]: ["error", { limits: { instructions: 100 } }] },

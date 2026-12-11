@@ -1,14 +1,14 @@
-// 🔴 PUBLIC ENTRY POINT `vigiles/spec` — every export here is a promise to users. The default for a
+// 🔴 PUBLIC ENTRY POINT `testbud/spec` — every export here is a promise to users. The default for a
 // symbol is INTERNAL. It is exported only if (a) a NAMED external consumer uses it, or (b) it is
 // a deliberate extension point listed in STABILITY.md (the adapter kit is the example). "Might
-// be useful" is neither. Review point: the diff of `api-surface/vigiles-spec.api.md`, which
+// be useful" is neither. Review point: the diff of `api-surface/testbud-spec.api.md`, which
 // `npm run api:check` fails on.
 /**
- * `vigiles/spec` — what a spec AUTHOR imports to describe a CLAUDE.md /
+ * `testbud/spec` — what a spec AUTHOR imports to describe a CLAUDE.md /
  * AGENTS.md, a SKILL.md or a subagent: the builders, the verified-reference
  * constructors, their types, and the assertion that returns a subagent's
  * success value.
- * Compiling is the CLI's job (`vigiles compile` / `vigiles lint`), not this
+ * Compiling is the CLI's job (`testbud compile` / `testbud lint`), not this
  * door's.
  *
  * A package entry, and so a COMPOSITION ROOT: the builders are core
@@ -17,7 +17,7 @@
  *
  * Curated (named, not `export *`) so the compiler's phase types, the internal
  * config shape and the linter catalog stay out of the public surface. One door
- * since v50: `vigiles/linting`, a strict subset of this one, is gone.
+ * since v50: `testbud/linting`, a strict subset of this one, is gone.
  */
 
 // --- the authoring builders: instruction files, rules, references, and the two
@@ -105,12 +105,12 @@ export type {
   VerifiedGlob,
   VerifiedPath,
   VerifiedRef,
-  VigilesRef,
+  TestbudRef,
 } from "../core/spec.js";
 
 // --- a subagent's OUTCOME, as a value: the testing half of `experimental_agent`'s
 // result contract. A subagent with a `result()` contract ends its turn with a
-// vigiles:ok/err block; `experimental_assertAgentOk` wraps `parseAgentResult`
+// testbud:ok/err block; `experimental_assertAgentOk` wraps `parseAgentResult`
 // (src/core/agent-result.ts) so a test gets the worker's success value instead
 // of substring-matching prose. It THROWS, so after it TypeScript has narrowed
 // the result — the one reason it is an assertion and not a check. The other

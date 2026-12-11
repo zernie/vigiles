@@ -24,7 +24,7 @@ import {
 import { withRoleExit } from "./hook-program.js";
 
 const TOKENS = ["${PROJECT_DIR}"];
-const REF = ".vigiles/hooks/x.hook.mjs";
+const REF = ".testbud/hooks/x.hook.mjs";
 
 test("a compiled hook's planned line is exactly what the writer's helpers produce", () => {
   const [line] = plannedHookLines({
@@ -41,12 +41,12 @@ test("a compiled hook's planned line is exactly what the writer's helpers produc
   );
   assert.equal(
     line?.command,
-    'node "${PROJECT_DIR}/node_modules/vigiles/dist/cli.js" hook-runtime run-program "${PROJECT_DIR}/.vigiles/hooks/x.hook.mjs" || exit 0',
+    'node "${PROJECT_DIR}/node_modules/testbud/dist/cli.js" hook-runtime run-program "${PROJECT_DIR}/.testbud/hooks/x.hook.mjs" || exit 0',
   );
   assert.deepEqual(line?.files, [
-    "${PROJECT_DIR}/node_modules/vigiles/dist/cli.js",
-    "${PROJECT_DIR}/.vigiles/hooks/x.hook.mjs",
-    "${PROJECT_DIR}/.vigiles/hooks/x.hook.mjs.json",
+    "${PROJECT_DIR}/node_modules/testbud/dist/cli.js",
+    "${PROJECT_DIR}/.testbud/hooks/x.hook.mjs",
+    "${PROJECT_DIR}/.testbud/hooks/x.hook.mjs.json",
   ]);
 });
 
@@ -58,7 +58,7 @@ test("a gate ends `|| exit 2`; a harness with no root variable gets relative pat
   });
   assert.equal(
     line?.command,
-    "node node_modules/vigiles/dist/cli.js hook-runtime run-program .vigiles/hooks/x.hook.mjs || exit 2",
+    "node node_modules/testbud/dist/cli.js hook-runtime run-program .testbud/hooks/x.hook.mjs || exit 2",
   );
 });
 
@@ -85,7 +85,7 @@ test("commandNamesRef is compile's merge key: either spelling of a ref, never a 
   assert.equal(names(`node x "$PROJECT_DIR/${REF}"`), true);
   assert.equal(names(`node x "\${PROJECT_DIR}/${REF}" || exit 0`), true);
   assert.equal(names(`node x ./${REF} || exit 0`), true);
-  assert.equal(names("node x .vigiles/hooks/my-x.hook.mjs"), false);
+  assert.equal(names("node x .testbud/hooks/my-x.hook.mjs"), false);
   // The root variables are the caller's (its harness layout): core strips no
   // variable it was not handed.
   assert.equal(names(`node x "$OTHER_DIR/${REF}"`), false);

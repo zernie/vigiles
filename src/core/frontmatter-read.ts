@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url); /**
  *
  * This replaces three divergent hand-parsers (the old `readField` in scan.ts and
  * the regex parse in agent-runtime.ts); `core/frontmatter.ts` is a DIFFERENT
- * concern (the Level-1 `vigiles:` rule block) and is untouched.
+ * concern (the Level-1 `testbud:` rule block) and is untouched.
  */
 /**
  * 🔴 `js-yaml` IS REQUIRED LAZILY, AND THAT IS A MEASUREMENT, NOT A STYLE. The
@@ -50,8 +50,8 @@ export interface FrontmatterRead {
 // `(?:^|\n)` — means a `---` horizontal rule in the BODY is never mistaken for
 // frontmatter (which matters for the malformed-YAML verdict). A leading BOM is
 // stripped first; an optional leading HTML comment is allowed too, which is what
-// lets this reader still parse files compiled BEFORE 2026-08-17, when vigiles put
-// the `<!-- vigiles:sha256:… -->` stamp above the `---` and thereby hid the
+// lets this reader still parse files compiled BEFORE 2026-08-17, when testbud put
+// the `<!-- testbud:sha256:… -->` stamp above the `---` and thereby hid the
 // frontmatter from every stricter reader. Since then the stamp goes BELOW the
 // frontmatter (placeIntegrityHeader), so this branch is backward compatibility,
 // not a description of what the compiler emits today.
@@ -100,7 +100,7 @@ export type YamlBlock =
  * block mapping on the line of the key whose value it is, as in
  * `description: &x a: b` or `description: !!str a: b`. 4.3 reads that as the
  * mapping `{a: b}`; taking it would turn a block a harness parsing with Bun
- * drops into one vigiles calls loaded. The same property at the top level, on
+ * drops into one testbud calls loaded. The same property at the top level, on
  * a sequence item or after an explicit `:` stays loaded, as do a flow mapping
  * on the line and a block mapping on the next one.
  * `frontmatter-read.differential.test.ts` holds the cases, each with Bun's
@@ -169,7 +169,7 @@ export function frontmatterBlock(markdown: string): string | null {
 /**
  * Extract + parse the leading frontmatter block, never throwing.
  *
- * This answers vigiles's OWN question, "is this strictly valid YAML?" — not
+ * This answers testbud's OWN question, "is this strictly valid YAML?" — not
  * "does the harness load it?", which {@link loadFrontmatter} answers from the
  * dialect. The two differ: a harness may read a block
  * js-yaml rejects (#1108).

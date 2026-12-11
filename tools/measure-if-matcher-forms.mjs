@@ -39,8 +39,8 @@
  *
  * Run: node tools/measure-if-matcher-forms.mjs   (needs `claude` on PATH)
  */
-import cc from "vigiles/harness/claude-code";
-import v from "vigiles";
+import cc from "testbud/harness/claude-code";
+import v from "testbud";
 const { scriptModel, claudeAvailable } = cc;
 const { runHarnessTest } = v;
 if (!claudeAvailable()) {

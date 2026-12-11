@@ -1,7 +1,7 @@
 /**
  * Hook lines are read by IDENTITY, never parsed (#361, #362).
  *
- * A line is `compiled` exactly when it equals the line `vigiles compile` would
+ * A line is `compiled` exactly when it equals the line `testbud compile` would
  * write for one of the repo's hook sources; its files (runtime, program, stamp)
  * come from that plan and are what `hook-script-exists` checks. Every other line
  * is one `hand-written-hook` finding that names it. A line `compile`'s merge key
@@ -9,7 +9,7 @@
  * stale: recompile".
  *
  * The honest loss, pinned below: a hand-written hook whose script is missing is
- * no longer detected statically. The cure is to compile it; `vigiles test`
+ * no longer detected statically. The cure is to compile it; `testbud test`
  * (`runHook`) checks a hand-written hook by running it.
  *
  * Claude-Code-shaped fixtures (`.claude/settings.json`, `${CLAUDE_PROJECT_DIR}`),
@@ -63,7 +63,7 @@ function settings(...commands: string[]): string {
 function optIn(dir: string): void {
   write(
     dir,
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({ rules: { "hand-written-hook": "warn" } }),
   );
 }
@@ -84,23 +84,23 @@ function cli(
 const handWritten = (stdout: string): string[] =>
   stdout
     .split("\n")
-    .filter((l) => /vigiles did not write this line|edited or stale/.test(l));
+    .filter((l) => /testbud did not write this line|edited or stale/.test(l));
 
-/** A consumer project with vigiles installed (a link to this build) and one compiled react hook. */
+/** A consumer project with testbud installed (a link to this build) and one compiled react hook. */
 function compiledProject(name: string): string {
   const dir = makeTmpDir(name);
   write(dir, "CLAUDE.md", "# x\nRun `npm test`.\n");
   optIn(dir);
   write(dir, "package.json", JSON.stringify({ name: "consumer" }));
   mkdirSync(join(dir, "node_modules"));
-  symlinkSync(REPO, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO, join(dir, "node_modules", "testbud"), "dir");
   write(
     dir,
-    ".vigiles/hooks/x.hook.mjs",
-    'import { experimental_defineReact, nothing } from "vigiles/hook";\n' +
+    ".testbud/hooks/x.hook.mjs",
+    'import { experimental_defineReact, nothing } from "testbud/hook";\n' +
       'export default experimental_defineReact({ on: "PostToolUse", react: () => nothing() });\n',
   );
-  const compiled = cli(dir, "compile", ".vigiles/hooks/x.hook.mjs");
+  const compiled = cli(dir, "compile", ".testbud/hooks/x.hook.mjs");
   assert.equal(compiled.status, 0, compiled.stdout);
   return dir;
 }
@@ -112,14 +112,14 @@ function compiledGateProject(name: string): string {
   optIn(dir);
   write(dir, "package.json", JSON.stringify({ name: "consumer" }));
   mkdirSync(join(dir, "node_modules"));
-  symlinkSync(REPO, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO, join(dir, "node_modules", "testbud"), "dir");
   write(
     dir,
-    ".vigiles/hooks/g.hook.mjs",
-    'import { experimental_defineHook, allow } from "vigiles/hook";\n' +
+    ".testbud/hooks/g.hook.mjs",
+    'import { experimental_defineHook, allow } from "testbud/hook";\n' +
       'export default experimental_defineHook({ on: "PreToolUse", decide: () => allow() });\n',
   );
-  const compiled = cli(dir, "compile", ".vigiles/hooks/g.hook.mjs");
+  const compiled = cli(dir, "compile", ".testbud/hooks/g.hook.mjs");
   assert.equal(compiled.status, 0, compiled.stdout);
   return dir;
 }
@@ -161,8 +161,8 @@ test("a compiled gate whose `onFailure` was REMOVED is reported — it would fai
   try {
     setOnFailure(dir, undefined);
     const r = cli(dir, "lint");
-    assert.equal(staleFor(r.stdout, ".vigiles/hooks/g.hook.mjs").length, 1, r.stdout); // prettier-ignore
-    assert.doesNotMatch(r.stdout, /vigiles did not write this line/);
+    assert.equal(staleFor(r.stdout, ".testbud/hooks/g.hook.mjs").length, 1, r.stdout); // prettier-ignore
+    assert.doesNotMatch(r.stdout, /testbud did not write this line/);
   } finally {
     cleanupTmpDir(dir);
   }
@@ -173,7 +173,7 @@ test("a compiled gate whose `onFailure` was changed to `continue` is reported", 
   try {
     setOnFailure(dir, "continue");
     const r = cli(dir, "lint");
-    assert.equal(staleFor(r.stdout, ".vigiles/hooks/g.hook.mjs").length, 1, r.stdout); // prettier-ignore
+    assert.equal(staleFor(r.stdout, ".testbud/hooks/g.hook.mjs").length, 1, r.stdout); // prettier-ignore
   } finally {
     cleanupTmpDir(dir);
   }
@@ -184,7 +184,7 @@ test("a compiled NUDGE wired `onFailure: block` is reported too — it could blo
   try {
     setOnFailure(dir, "block");
     const r = cli(dir, "lint");
-    assert.equal(staleFor(r.stdout, ".vigiles/hooks/x.hook.mjs").length, 1, r.stdout); // prettier-ignore
+    assert.equal(staleFor(r.stdout, ".testbud/hooks/x.hook.mjs").length, 1, r.stdout); // prettier-ignore
   } finally {
     cleanupTmpDir(dir);
   }
@@ -203,12 +203,12 @@ test("the line `compile` writes is read back as compiled — writer and reader a
       claudeCodeDialect,
     ).hooks.map((h) => h.script.slice(dir.length + 1));
     assert.ok(
-      scripts.includes("node_modules/vigiles/dist/cli.js"),
+      scripts.includes("node_modules/testbud/dist/cli.js"),
       scripts.join(),
     );
-    assert.ok(scripts.includes(".vigiles/hooks/x.hook.mjs"), scripts.join());
+    assert.ok(scripts.includes(".testbud/hooks/x.hook.mjs"), scripts.join());
     assert.ok(
-      scripts.includes(".vigiles/hooks/x.hook.mjs.json"),
+      scripts.includes(".testbud/hooks/x.hook.mjs.json"),
       scripts.join(),
     );
   } finally {
@@ -220,7 +220,7 @@ test("a file a compiled hook needs is missing → hook-script-exists names it", 
   const dir = compiledProject("hwh-runtime-gone");
   try {
     // The runtime the line starts: a dependency that is not installed.
-    rmSync(join(dir, "node_modules", "vigiles"));
+    rmSync(join(dir, "node_modules", "testbud"));
     const r = spawnSync(process.execPath, [CLI, "lint"], {
       cwd: dir,
       encoding: "utf-8",
@@ -229,22 +229,22 @@ test("a file a compiled hook needs is missing → hook-script-exists names it", 
     assert.match(r.stdout, /Hook-script existence check:/);
     assert.match(
       r.stdout,
-      /node_modules\/vigiles\/dist\/cli\.js" is referenced but not installed/,
+      /node_modules\/testbud\/dist\/cli\.js" is referenced but not installed/,
     );
   } finally {
     cleanupTmpDir(dir);
   }
 });
 
-test("an edited compiled line is a hook-script-exists ERROR under the preset — vigiles wrote it, recompile", () => {
+test("an edited compiled line is a hook-script-exists ERROR under the preset — testbud wrote it, recompile", () => {
   const dir = compiledProject("hwh-stale");
   try {
     // Off: hand-written-hook. On: the preset. A stale line is not a hand-written
     // hook, so it must not depend on opting in to that rule.
     write(
       dir,
-      ".vigilesrc.json",
-      JSON.stringify({ extends: "vigiles:recommended" }),
+      ".testbudrc.json",
+      JSON.stringify({ extends: "testbud:recommended" }),
     );
     const path = join(dir, ".claude", "settings.json");
     writeFileSync(
@@ -259,7 +259,7 @@ test("an edited compiled line is a hook-script-exists ERROR under the preset —
     );
     assert.match(
       section,
-      /✗ .*wires \.vigiles\/hooks\/x\.hook\.mjs .*edited or stale/,
+      /✗ .*wires \.testbud\/hooks\/x\.hook\.mjs .*edited or stale/,
     );
     assert.doesNotMatch(r.stdout, /Hand-written hooks:/);
     // A stale line names no hand-written hook either.
@@ -267,7 +267,7 @@ test("an edited compiled line is a hook-script-exists ERROR under the preset —
     assert.deepEqual(scan.handWrittenHooks, []);
     assert.deepEqual(
       scan.staleHooks.map((h) => h.ref),
-      [".vigiles/hooks/x.hook.mjs"],
+      [".testbud/hooks/x.hook.mjs"],
     );
   } finally {
     cleanupTmpDir(dir);
@@ -296,7 +296,7 @@ test("a hand-written hook is one finding that names it; nothing in it is taken f
       lines[0] ?? "",
       /PostToolUse hook `sh -c 'node hooks\/gone\.mjs'`/,
     );
-    assert.match(r.stdout, /vigiles\/hook/);
+    assert.match(r.stdout, /testbud\/hook/);
     assert.match(r.stdout, /docs\/compiled-hooks\.md/);
   } finally {
     cleanupTmpDir(dir);
@@ -338,7 +338,7 @@ test("three hand-written hooks are three findings; `false` in the config turns t
     assert.equal(handWritten(cli(dir, "lint").stdout).length, 3);
     write(
       dir,
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({ rules: { "hand-written-hook": false } }),
     );
     assert.deepEqual(handWritten(cli(dir, "lint").stdout), []);

@@ -6,9 +6,9 @@
 > _routing_ map (which auto-maps freeform prose to a rule and supports ESLint + Pylint + Ruff
 > route-only). Don't conflate the two: this page's 11 catalogs are what `enforce()` can
 > VERIFY, and the three above are what prose routing can MAP. The routing/synthesis tier is
-> [`@vigiles/rule-enforcer`](../rule-enforcer/README.md).
+> [`@testbud/rule-enforcer`](../rule-enforcer/README.md).
 
-vigiles verifies that every `enforce()` rule in your spec actually exists and is enabled in your project. The rule name is resolved against the linter's own catalog rather than matched as a string, and the enabled state is read out of your config -- so a rule that is real but switched off is reported as clearly as one that was never real.
+testbud verifies that every `enforce()` rule in your spec actually exists and is enabled in your project. The rule name is resolved against the linter's own catalog rather than matched as a string, and the enabled state is read out of your config -- so a rule that is real but switched off is reported as clearly as one that was never real.
 
 ## How It Works
 
@@ -18,7 +18,7 @@ When you write:
 enforce("eslint/no-console", "Use the project logger instead.");
 ```
 
-vigiles does two things at compile time:
+testbud does two things at compile time:
 
 1. **Existence check** -- verifies the rule `no-console` exists in ESLint (via `builtinRules` or plugin resolution).
 2. **Config check** -- loads your ESLint flat config, calls `calculateConfigForFile`, and confirms the rule's severity is not `0` / `"off"`.
@@ -56,16 +56,16 @@ Node-based linters (ESLint, Stylelint) are resolved via `createRequire` from the
 
 The reference formats are `detekt/MagicNumber`, `ktlint/standard:no-wildcard-imports`, `checkstyle/MagicNumber`, and `golangci-lint/errcheck` (a golangci-lint "rule" is one of its bundled linters — that is golangci-lint's own unit of enablement).
 
-Three of the four have no direct "does rule X exist" query, so vigiles asks the real tool the closest honest question:
+Three of the four have no direct "does rule X exist" query, so testbud asks the real tool the closest honest question:
 
-- **Detekt** has no per-rule query, but `detekt --generate-config` exports the default config, which names every bundled rule — vigiles generates it once (into a temp dir), parses the rule keys, and checks your reference against that catalog. A rule from a third-party ruleset plugin won't be in the default catalog, so a rule named in your own detekt config is also accepted; if the catalog can't be generated at all, the check fails open rather than flagging every rule.
+- **Detekt** has no per-rule query, but `detekt --generate-config` exports the default config, which names every bundled rule — testbud generates it once (into a temp dir), parses the rule keys, and checks your reference against that catalog. A rule from a third-party ruleset plugin won't be in the default catalog, so a rule named in your own detekt config is also accepted; if the catalog can't be generated at all, the check fails open rather than flagging every rule.
 - **Ktlint** ships no rule catalog CLI at all (its only subcommands are `generateEditorConfig` and the git hooks), so the existence check is format-only: the reference must be a qualified `<ruleset>:<rule-id>`. The config check is real — it reads the `ktlint_<ruleset>_<rule-id> = enabled|disabled` properties (and the ruleset-level `ktlint_<ruleset>` fallback) from `.editorconfig`.
-- **Checkstyle** has no module-listing command, so vigiles probes: it runs `checkstyle -c` with a tiny generated config naming your module (first as a `TreeWalker` child, then directly under `Checker` for file-level checks and filters). Only a module-instantiation error means the check doesn't exist; a style violation on the probe file proves it does. A checkstyle config is a whitelist, so for the enabled check a module absent from your `checkstyle.xml` is reported `disabled`.
+- **Checkstyle** has no module-listing command, so testbud probes: it runs `checkstyle -c` with a tiny generated config naming your module (first as a `TreeWalker` child, then directly under `Checker` for file-level checks and filters). Only a module-instantiation error means the check doesn't exist; a style violation on the probe file proves it does. A checkstyle config is a whitelist, so for the enabled check a module absent from your `checkstyle.xml` is reported `disabled`.
 - **golangci-lint** lists every supported linter via `golangci-lint help linters` (existence) and your effective set via `golangci-lint linters`, which prints `Enabled by your configuration linters:` / `Disabled by your configuration linters:` sections (config check, run in your project so it respects `.golangci.yml`/`.yaml`/`.toml`).
 
 ## Cedar Policies
 
-Cedar is the policy language used by AWS Bedrock AgentCore (GA March 2026) and Vectimus to enforce deterministic constraints on agent tool calls at runtime. vigiles treats Cedar as a catalog of named rules the same way it treats ESLint — reference a policy by ID, vigiles verifies it exists in your project.
+Cedar is the policy language used by AWS Bedrock AgentCore (GA March 2026) and Vectimus to enforce deterministic constraints on agent tool calls at runtime. testbud treats Cedar as a catalog of named rules the same way it treats ESLint — reference a policy by ID, testbud verifies it exists in your project.
 
 ```ts
 "shell-command-allowlist": enforce(
@@ -91,7 +91,7 @@ Default search directories: `.cedar/` and `cedar/` at the project root. Each `.c
 
 2. **Filename fallback.** If a `.cedar` file has no `@id` annotations but contains at least one `permit`/`forbid` statement, the filename (minus `.cedar`) becomes the policy ID. So `.cedar/legacy-rule.cedar` resolves as `cedar/legacy-rule`.
 
-Multiple policies per file are supported via annotations. Override the search path via `linters.cedar.rulesDir` in `vigiles.json`:
+Multiple policies per file are supported via annotations. Override the search path via `linters.cedar.rulesDir` in `testbud.json`:
 
 ```json
 {
@@ -105,7 +105,7 @@ Cedar has no separate config layer the way ESLint does — a policy that exists 
 
 ## ESLint Plugin Support
 
-Plugin rules are referenced directly by `<plugin>/<rule>` (no `eslint/` prefix). vigiles resolves the plugin package and checks its exported `rules` object.
+Plugin rules are referenced directly by `<plugin>/<rule>` (no `eslint/` prefix). testbud resolves the plugin package and checks its exported `rules` object.
 
 **Scoped plugins** (`@scope/plugin`):
 
@@ -134,7 +134,7 @@ Config-enabled checks for plugin rules go through ESLint's `calculateConfigForFi
 
 ## Custom Linters
 
-For tools not built in, use the `linters` config option in `vigiles.json` (or `package.json` under `"vigiles"`):
+For tools not built in, use the `linters` config option in `testbud.json` (or `package.json` under `"testbud"`):
 
 ```json
 {
@@ -146,7 +146,7 @@ For tools not built in, use the `linters` config option in `vigiles.json` (or `p
 }
 ```
 
-vigiles checks if a file matching the rule name exists in the specified directory. For example, `enforce("my-tool/no-foo")` passes if `tools/my-tool/rules/no-foo.*` exists (any extension).
+testbud checks if a file matching the rule name exists in the specified directory. For example, `enforce("my-tool/no-foo")` passes if `tools/my-tool/rules/no-foo.*` exists (any extension).
 
 Multiple directories are supported via an array:
 
@@ -164,21 +164,21 @@ Custom linters only support existence checks. Config-enabled status is always `"
 
 ## generate-types
 
-`vigiles generate types` scans all 11 linter APIs, `package.json`, and project files, then emits `.vigiles/generated.d.ts` with type unions derived from your actual project state.
+`testbud generate types` scans all 11 linter APIs, `package.json`, and project files, then emits `.testbud/generated.d.ts` with type unions derived from your actual project state.
 
 ```sh
-npx vigiles generate types
+npx testbud generate types
 ```
 
 This produces a `.d.ts` file like:
 
 ```ts
 /**
- * Auto-generated by `vigiles generate types`.
- * DO NOT EDIT -- re-run `vigiles generate types` to update.
+ * Auto-generated by `testbud generate types`.
+ * DO NOT EDIT -- re-run `testbud generate types` to update.
  */
 
-declare module "vigiles/generated" {
+declare module "testbud/generated" {
   /** 42 enabled eslint rules (via flat config). */
   export type EslintRule =
     | "no-console"
@@ -197,7 +197,7 @@ declare module "vigiles/generated" {
 }
 ```
 
-The TypeScript compiler then proves references are valid at authoring time. A typo like `enforce("eslint/no-consloe")` becomes a type error in your editor before you ever run `vigiles compile`. This shifts rule-reference validation from runtime to authoring time.
+The TypeScript compiler then proves references are valid at authoring time. A typo like `enforce("eslint/no-consloe")` becomes a type error in your editor before you ever run `testbud compile`. This shifts rule-reference validation from runtime to authoring time.
 
 Discovery methods per linter:
 
@@ -213,29 +213,29 @@ Discovery methods per linter:
 - **golangci-lint** -- parses the `Enabled by your configuration linters:` section of `golangci-lint linters`
 - **Cedar** -- scans `.cedar/` and `cedar/` for files containing `@id("...")` annotations, with filename fallback for unannotated policies
 
-File paths are not in the generated types: `vigiles compile` checks every `file()` path on disk, so a list of the project's files would only go stale and need a commit each time a file is added.
+File paths are not in the generated types: `testbud compile` checks every `file()` path on disk, so a list of the project's files would only go stale and need a commit each time a file is added.
 
 ## generate-schema
 
-`vigiles generate types` gives authoring-time feedback to `.spec.ts` authors via the TypeScript compiler. For projects using markdown frontmatter instead of a typed spec, `vigiles generate schema` provides the same feedback without TypeScript:
+`testbud generate types` gives authoring-time feedback to `.spec.ts` authors via the TypeScript compiler. For projects using markdown frontmatter instead of a typed spec, `testbud generate schema` provides the same feedback without TypeScript:
 
 ```sh
-npx vigiles generate schema
+npx testbud generate schema
 ```
 
-It runs the same rule discovery and emits `.vigiles/schema.json` — a JSON Schema whose `rule` field is an `enum` of every enabled rule. Point your markdown frontmatter at it with a modeline and your editor's built-in YAML language server autocompletes rule names and red-squiggles typos:
+It runs the same rule discovery and emits `.testbud/schema.json` — a JSON Schema whose `rule` field is an `enum` of every enabled rule. Point your markdown frontmatter at it with a modeline and your editor's built-in YAML language server autocompletes rule names and red-squiggles typos:
 
 ```yaml
 ---
-# yaml-language-server: $schema=./.vigiles/schema.json
-vigiles:
+# yaml-language-server: $schema=./.testbud/schema.json
+testbud:
   enforce:
     - rule: eslint/no-consolee # red squiggle: not in the enum
       why: "..."
 ---
 ```
 
-When no linter rules are discoverable, the `rule` field falls back to a freeform string so the schema never false-flags a valid reference. CI freshness check: `npx vigiles generate schema --check`. See [markdown mode](verifying-instruction-files.md#markdown-mode-the-zero-setup-floor).
+When no linter rules are discoverable, the `rule` field falls back to a freeform string so the schema never false-flags a valid reference. CI freshness check: `npx testbud generate schema --check`. See [markdown mode](verifying-instruction-files.md#markdown-mode-the-zero-setup-floor).
 
 ## Catalog-Only Mode
 
@@ -253,7 +253,7 @@ In this mode, `checkLinterRule` returns `"unknown"` for the `enabled` field inst
 - You only care that referenced rules are real, not that they are currently turned on
 - The linter config is not available in the build environment
 
-The option can be set in `vigiles.json`, `package.json` under `"vigiles"`, or via the `INPUT_CATALOG_ONLY` environment variable in the GitHub Action.
+The option can be set in `testbud.json`, `package.json` under `"testbud"`, or via the `INPUT_CATALOG_ONLY` environment variable in the GitHub Action.
 
 ## Does a linter rule actually fire? — `experimental_ruleProof`
 
@@ -289,7 +289,7 @@ Each of these is a type in the API below, not a note to remember.
 ### The three steps
 
 ```ts
-import { experimental_ruleProof } from "vigiles/rule-proof";
+import { experimental_ruleProof } from "testbud/rule-proof";
 
 const installed = experimental_ruleProof.install("eslint", "/work/repo", {
   cacheDir: "/work/cache",
@@ -349,8 +349,8 @@ if (installed.kind === "installed") {
 ### Safety
 
 The install runs no scripts. Linting, however, loads plugin code from the
-repository you point it at. So this runs only when you call it: `vigiles audit`
-and `vigiles lint` never reach it. Run it on a throwaway machine, such as a CI
+repository you point it at. So this runs only when you call it: `testbud audit`
+and `testbud lint` never reach it. Run it on a throwaway machine, such as a CI
 runner, when the repository is not yours.
 
 ### Readings and scope
@@ -369,8 +369,8 @@ runner, when the repository is not yours.
   - Both planted files must be inside the scope, and must not already exist in
     the repository.
   - They are removed afterwards.
-  - The scratch config file (`.vigiles-rule-proof.config.mjs` or
-    `.vigiles-rule-proof.ruff.toml`) is written in the repository root and removed
+  - The scratch config file (`.testbud-rule-proof.config.mjs` or
+    `.testbud-rule-proof.ruff.toml`) is written in the repository root and removed
     afterwards. If a file already sits at that path, the result is
     `not-run: scratch-path-taken` and the file is left alone.
   - The `ignores` are given to ESLint as global ignores. Inside the rule's own

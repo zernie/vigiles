@@ -1,6 +1,6 @@
 # Stability
 
-> vigiles's **major version is high and still climbing** — read that as _"still
+> testbud's **major version is high and still climbing** — read that as _"still
 > moving fast,"_ not _"battle-hardened."_ `semantic-release` cuts a **new major on
 > every breaking API change**, and there have been a lot of them. The number is an
 > artifact of how it ships, not a claim of maturity, so this page names no version:
@@ -12,28 +12,28 @@ their exit codes. Most of the churn is in the library API underneath it.
 
 ## What's stable — depend on it
 
-- **The CLI** — the verbs (`init`, `compile`, `eject`, `lint`, `test`, `eval`,
+- **The CLI** — the verbs (`init`, `compile`, `eject`, `migrate`, `lint`, `test`, `eval`,
   `audit`, `generate`), their flags, and their **exit codes**
   ([the table](docs/cli.md#exit-codes)). This is the narrowest, steadiest contract
   and the surface almost everyone touches — including the GitHub Action, which wraps it.
 - **The authoring + testing library entry points:**
-  - `vigiles/spec` — what a spec author imports: the core builders (`enforce`,
+  - `testbud/spec` — what a spec author imports: the core builders (`enforce`,
     `guidance`, `instructionFile`, `file`, `cmd`, `ref`, `dir`, `glob`, `prose`),
     the verified-reference types, and `experimental_assertAgentOk` (the error
     track and predicates are `check.experimental_agentResult` on the root since
     v52). Skill authoring is **not** on this list — see
     `experimental_skill` below, and neither is subagent authoring (`result`,
     `delegate`, `railway` hang off `experimental_agent`). **Not the compiler** —
-    compile with the CLI (`vigiles compile`). (`vigiles/linting`, a strict subset
+    compile with the CLI (`testbud compile`). (`testbud/linting`, a strict subset
     of this door, was removed in v50.)
-  - `vigiles` (the package root) — the free harness-test + check vocabulary,
+  - `testbud` (the package root) — the free harness-test + check vocabulary,
     the report types, plus `defineEval`, which declares what a `*.eval.mjs` file
     measures.
     **`*.eval.*` FILE SHAPE IS A CONTRACT** and it changed in a major release —
     an eval file DESCRIBES its eval, it does not run one; see
     [eval files describe their eval](docs/harness-testing.md#eval-files-describe-their-eval)
     for the migration.
-  - `vigiles/eval` — the measurement API: the model-calling runners, each
+  - `testbud/eval` — the measurement API: the model-calling runners, each
     carrying a `paid_` prefix (`paid_runEval`, which takes an eval description
     from `defineEval`, `paid_judge`, `paid_judged`, `paid_claudeEvalDriver`), and the free readers
     of their report (`compare`, `assertRates`, `assertImproves`,
@@ -43,8 +43,8 @@ their exit codes. Most of the churn is in the library API underneath it.
     [migration table](docs/api/migrating.md#migrating-to-v52)); the two
     checks-scored runners folded into `paid_runEval` in v55
     ([migration](docs/api/migrating.md#migrating-to-v55)); a model spawns only inside
-    a vigiles runner since v57 ([migration](docs/api/migrating.md#migrating-to-v57)).
-  - `vigiles/hook/testing` — everything for testing a hook: prove a guard
+    a testbud runner since v57 ([migration](docs/api/migrating.md#migrating-to-v57)).
+  - `testbud/hook/testing` — everything for testing a hook: prove a guard
     blocks (`runGuardrail` with its check `guardrail`, the case sets
     `disasters` / `experimental_crossRepo`, `DISASTER_CATALOG`; v53, see the
     [migration table](docs/api/migrating.md#migrating-to-v53)) and test a
@@ -52,36 +52,36 @@ their exit codes. Most of the churn is in the library API underneath it.
     `experimental_decision`).
     The `experimental_*` names are not stable. Two earlier entries merged into this
     one in v51 (see the [migration table](docs/api/migrating.md#migrating-to-v51)).
-  - `vigiles/fixtures` — what a test runs against: `experimental_stub` (tool
+  - `testbud/fixtures` — what a test runs against: `experimental_stub` (tool
     stubs on PATH) and `experimental_startServices` / `experimental_dockerRuntime`
     (disposable services). All experimental; nothing here is stable yet.
-  - `vigiles/harness/claude-code`, `vigiles/harness/codex` — the per-harness surfaces.
-    `vigiles/harness/codex` is experimental. It is built and tested for what the capability probes prove:
+  - `testbud/harness/claude-code`, `testbud/harness/codex` — the per-harness surfaces.
+    `testbud/harness/codex` is experimental. It is built and tested for what the capability probes prove:
     text turns and scripted shell calls through `runHarnessTest`, with `tools`,
     `extensions` and per-reply checks refused by name
     ([what the probes cover](docs/harnesses.md#what-the-codex-probes-cover)).
     Codex support is experimental: confined runs and `runEval` have no Codex parity,
     and some gaps are silent ([every known gap](docs/harnesses.md#every-known-gap-on-codex)).
-  - `vigiles/harness/kit` — the adapter-authoring kit. This is a **deliberate
+  - `testbud/harness/kit` — the adapter-authoring kit. This is a **deliberate
     extension point**: third-party harness adapters are an intended use, so the
     kit is public before a named external adapter exists.
-- **Hook and provider file names.** `vigiles compile` compiles a file in
-  `.vigiles/hooks/` only if its name carries `.hook.` before the extension
-  (`guard.hook.mjs`), and one in `.vigiles/providers/` only with `.provider.`. This
+- **Hook and provider file names.** `testbud compile` compiles a file in
+  `.testbud/hooks/` only if its name carries `.hook.` before the extension
+  (`guard.hook.mjs`), and one in `.testbud/providers/` only with `.provider.`. This
   **changed in a major release**, and an unmarked file now makes `compile` exit `1`
   and print the rename; see
   [what counts as a hook](docs/compiled-hooks.md#what-counts-as-a-hook-the-hook-name)
-  and [upgrading](docs/compiled-hooks.md#upgrading-from-a-vigiles-that-compiled-every-file).
+  and [upgrading](docs/compiled-hooks.md#upgrading-from-a-testbud-that-compiled-every-file).
 - **`purity` on a compiled skill or subagent.** A skill or subagent spec that
   compiles to a file must declare `purity` wherever the harness reads that
   surface. This **changed in a major release**: a spec without it now makes
   `compile` exit `1` and print the line that keeps today's behaviour,
   `purity: "dangerously-unrestricted",`. See
   [purity on a compiled file](docs/spec-format.md#required-on-a-compiled-file).
-- **Compiled output contracts** — the `vigiles:sha256` integrity header and the
+- **Compiled output contracts** — the `testbud:sha256` integrity header and the
   emitted markdown/settings shapes a hook or spec compiles to.
-- **The `vigiles:recommended` preset** — the rules a `.vigilesrc.json` with
-  `"extends": "vigiles:recommended"` gates at `error`. **Adding a rule to it is a
+- **The `testbud:recommended` preset** — the rules a `.testbudrc.json` with
+  `"extends": "testbud:recommended"` gates at `error`. **Adding a rule to it is a
   breaking change** (a new major), because it can turn your CI red with no change
   on your side; removing one is not. See
   [`extends`](docs/configuration.md#extends).
@@ -130,8 +130,8 @@ its title.
   internal modules under `dist/core/…`, or any symbol not exported from an
   [entry](docs/api/README.md)) may change in any release, minor or patch.
   Import from the published subpaths.
-- **`vigiles/hook`** (compiled hooks) is exported and usable but **not yet
-  frozen**. Testing a hook is stable: `vigiles/hook/testing` (`runGuardrail`,
+- **`testbud/hook`** (compiled hooks) is exported and usable but **not yet
+  frozen**. Testing a hook is stable: `testbud/hook/testing` (`runGuardrail`,
   `guardrail`, `disasters`, which take any hook command, compiled or not) is a
   stable entry, and only its `experimental_` names (the in-process compiled-hook
   tests, `experimental_crossRepo`) carry no promise. The compiled hooks' long-standing delivery caveat
@@ -204,7 +204,7 @@ the first is the one the prefix alone could not:
 3. **The warning survives destructuring.** `const { result } = experimental_agent`
    still names the root at the binding site — unlike a namespace OBJECT or an
    import subpath, which mark the import line and are out of view by the time
-   anyone reads the call. That is why `vigiles/experimental` was retired rather
+   anyone reads the call. That is why `testbud/experimental` was retired rather
    than reused here.
 
 TYPES stay top-level: a type annotation is not a call site, which is the same
@@ -216,7 +216,7 @@ merges only with `function` declarations (`experimental_skill` is a `const`).
 
 ### What's on the list
 
-- **`experimental_skill()`** in `vigiles/spec` / `vigiles/harness/claude-code` — skill
+- **`experimental_skill()`** in `testbud/spec` / `testbud/harness/claude-code` — skill
   authoring. Compiles, and its gates are verified, but no real skill corpus has
   been converted and a compiled `SKILL.md` has never been exercised as an
   installed skill. See `docs/skills.md` §Status.
@@ -224,19 +224,19 @@ merges only with `function` declarations (`experimental_skill` is a `const`).
   by skill specs, yet is exported with no tag and no prefix, so nothing warns
   you. The check enforces "tagged ⇒ named", not "everything that should be
   tagged is". Treat both as carrying `experimental_skill`'s promise.
-- **`experimental_agent()`** in `vigiles/spec` — subagent authoring. Moved off
+- **`experimental_agent()`** in `testbud/spec` — subagent authoring. Moved off
   the stable list on 2026-08-21, and the reason matters because the evidence
   points the other way: a compiled `agents/code-reviewer.md` was loaded by real
   Claude Code, dispatched to and read, **100% of trials** (2026-06-20) — stronger
   end-to-end proof than `experimental_skill` has. What is unsettled is the
   **shape**, which is what this marker promises. `agent` stays as a `@deprecated`
   alias for one major.
-- **Typed-composition combinators** in `vigiles/spec` — `experimental_pipe` /
+- **Typed-composition combinators** in `testbud/spec` — `experimental_pipe` /
   `experimental_pipeStep` / `experimental_needs` / `experimental_start` /
   `experimental_andThen`, and their helper types (`Supplies`, `Handoff`,
   `KnownAgentName`). The types stay unprefixed: the convention covers callables,
   since a type annotation is not a call site.
-- **`experimental_ruleProof`** in `vigiles/rule-proof` — install a repository's pinned
+- **`experimental_ruleProof`** in `testbud/rule-proof` — install a repository's pinned
   ESLint or Ruff, prove one configuration on a planted pair, list the files it flags
   (`docs/linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof`). One consumer so far; the reading shape may change.
 - **`experimental_effect()`** / effect-region (parked).
@@ -244,22 +244,22 @@ merges only with `function` declarations (`experimental_skill` is a `const`).
 - Internal-only research/spike modules (`guards`, `hook-spec`, `evolve`) — not
   exported from any entry point.
 - **Every export named `experimental_`**, wherever it lives. The prefix is the
-  whole signal — there is no quarantined subpath any more. `vigiles/experimental`
+  whole signal — there is no quarantined subpath any more. `testbud/experimental`
   was deleted 2026-08-21: it marked the IMPORT LINE, which is out of view by the
   time anyone reads the call, and it split each draft feature across two doors
   (7 of the 20 experimental names were behind it; the other 13 already sat beside
-  stable ones in `vigiles/spec` and `vigiles/hook`, so the subpath was not even a
+  stable ones in `testbud/spec` and `testbud/hook`, so the subpath was not even a
   reliable place to look). The prefix marks every call site instead, and
   the ESLint rule `local/experimental-name` fails CI when a declaration tagged
   `@experimental` is not named for it. Today that covers the R3 disposable-service tier
-  (`experimental_startServices`, … — on `vigiles/fixtures`: it starts containers and calls
-  no model, so it is not behind the paid `vigiles/eval` door, though it does have
+  (`experimental_startServices`, … — on `testbud/fixtures`: it starts containers and calls
+  no model, so it is not behind the paid `testbud/eval` door, though it does have
   real side effects), the per-invocation tool stub (`experimental_stub` with
-  `.rest` and `.called` — on `vigiles/fixtures`; the rule shapes it builds, `ToolStub` and
+  `.rest` and `.called` — on `testbud/fixtures`; the rule shapes it builds, `ToolStub` and
   friends, are plain data and the `EvalSpec.stubs` field takes a literal of the
-  same shape), the emit channel (`experimental_emitTool`, … — on `vigiles`), the
-  compiled-hook entry points (`vigiles/hook`), and the spec builders
-  `experimental_skill` / `experimental_agent` (`vigiles/spec`).
+  same shape), the emit channel (`experimental_emitTool`, … — on `testbud`), the
+  compiled-hook entry points (`testbud/hook`), and the spec builders
+  `experimental_skill` / `experimental_agent` (`testbud/spec`).
 
 ## How the surface is enforced
 

@@ -61,14 +61,14 @@ export async function verifyLiveMcpTools(
   );
 }
 
-/** One instruction file's `vigiles:mcp` marks the live servers did not confirm. */
+/** One instruction file's `testbud:mcp` marks the live servers did not confirm. */
 export interface McpMarkFileErrors {
   readonly file: string;
   readonly errors: readonly McpRefError[];
 }
 
 /**
- * LIVE check of the `vigiles:mcp server#tool` marks in `marks.files` (paths relative
+ * LIVE check of the `testbud:mcp server#tool` marks in `marks.files` (paths relative
  * to `view.root`) against the servers the harness's MCP config declares — the
  * half of the `mcp-refs` rule `lint` leaves as "not checked", because it STARTS
  * each server a mark names (#949). So, like `verifyLiveMcpTools`, `audit` runs
@@ -116,12 +116,12 @@ async function marksOf(
     : [];
 }
 
-/** Render the live `vigiles:mcp` mark check (human-readable). */
+/** Render the live `testbud:mcp` mark check (human-readable). */
 export function formatMcpMarksReport(
   files: readonly McpMarkFileErrors[],
 ): string {
   if (files.length === 0) {
-    return "Live MCP mark check: every vigiles:mcp mark resolves ✓";
+    return "Live MCP mark check: every testbud:mcp mark resolves ✓";
   }
   return [
     "Live MCP mark check:",

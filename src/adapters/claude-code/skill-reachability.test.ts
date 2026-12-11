@@ -2,8 +2,8 @@
  * Tests for the shipped-skill reachability alarm (`src/adapters/claude-code/skill-reachability.ts`).
  *
  * The defect it exists for, observed in a real consumer repo: `npm install
- * vigiles` puts six user-facing skills on disk at `node_modules/vigiles/skills/`,
- * which Claude Code never scans. They reach the agent through the links `vigiles
+ * testbud` puts six user-facing skills on disk at `node_modules/testbud/skills/`,
+ * which Claude Code never scans. They reach the agent through the links `testbud
  * init` commits into `.claude/skills/`, or through the per-machine plugin
  * install; until one of those exists the skills are silently unreachable — a
  * user can spend a day doing exactly what `test-harness` teaches with the skill
@@ -38,32 +38,32 @@ function writeSkills(root: string, names: readonly string[]): void {
   });
 }
 
-/** Link each skill the way `vigiles init` does: a relative link into node_modules. */
+/** Link each skill the way `testbud init` does: a relative link into node_modules. */
 function linkSkills(dir: string, names: readonly string[]): void {
   names.forEach((s) => {
     mkdirSync(join(dir, ".claude", "skills"), { recursive: true });
     symlinkSync(
-      `../../node_modules/vigiles/skills/${s}`,
+      `../../node_modules/testbud/skills/${s}`,
       join(dir, ".claude", "skills", s),
       "dir",
     );
   });
 }
 
-/** A repo that depends on vigiles, plus a fake $HOME to point the check at. */
+/** A repo that depends on testbud, plus a fake $HOME to point the check at. */
 function scaffold(opts: {
-  readonly dependsOnVigiles?: boolean;
+  readonly dependsOnTestbud?: boolean;
   /** Raw `~/.claude/plugins/installed_plugins.json`, or omitted for none. */
   readonly installedPlugins?: string;
   /** Raw repo `.claude/settings.json`, or omitted for none. */
   readonly settings?: string;
   /** Skill dir names to vendor into the repo's `.claude/skills/`. */
   readonly repoSkills?: readonly string[];
-  /** Vendor the shipped skills into `node_modules/vigiles/skills/`. */
+  /** Vendor the shipped skills into `node_modules/testbud/skills/`. */
   readonly nodeModulesSkills?: boolean;
   /** Skill names to LINK as `init` does: `.claude/skills/<s>` → node_modules. */
   readonly linkedSkills?: readonly string[];
-  /** Make the audited dir vigiles itself. */
+  /** Make the audited dir testbud itself. */
   readonly self?: boolean;
 }): {
   dir: string;
@@ -76,14 +76,14 @@ function scaffold(opts: {
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify({
-      name: opts.self ? "vigiles" : "consumer",
-      devDependencies: opts.dependsOnVigiles === false ? {} : { vigiles: "^4" },
+      name: opts.self ? "testbud" : "consumer",
+      devDependencies: opts.dependsOnTestbud === false ? {} : { testbud: "^4" },
     }),
   );
   if (opts.self) {
     writeFileSync(
       join(dir, "plugin.json"),
-      JSON.stringify({ name: "vigiles" }),
+      JSON.stringify({ name: "testbud" }),
     );
   }
   if (opts.installedPlugins !== undefined) {
@@ -97,7 +97,7 @@ function scaffold(opts: {
   }
   writeSkills(join(dir, ".claude", "skills"), opts.repoSkills ?? []);
   writeSkills(
-    join(dir, "node_modules", "vigiles", "skills"),
+    join(dir, "node_modules", "testbud", "skills"),
     opts.nodeModulesSkills ? SHIPPED_SKILLS : [],
   );
   linkSkills(dir, opts.linkedSkills ?? []);
@@ -118,8 +118,8 @@ function scaffold(opts: {
 const INSTALLED = JSON.stringify({
   version: 2,
   plugins: {
-    "vigiles@vigiles": [
-      { scope: "user", installPath: "/root/.claude/plugins/cache/vigiles" },
+    "testbud@testbud": [
+      { scope: "user", installPath: "/root/.claude/plugins/cache/testbud" },
     ],
   },
 });
@@ -129,8 +129,8 @@ const OTHER_PLUGIN_ONLY = JSON.stringify({
   enabledPlugins: { "superpowers@superpowers": true },
 });
 
-test("says nothing about a repo that does not depend on vigiles", () => {
-  const s = scaffold({ dependsOnVigiles: false });
+test("says nothing about a repo that does not depend on testbud", () => {
+  const s = scaffold({ dependsOnTestbud: false });
   try {
     assert.equal(checkSkillReachability(s.read), null);
   } finally {
@@ -138,7 +138,7 @@ test("says nothing about a repo that does not depend on vigiles", () => {
   }
 });
 
-test("says nothing when the audited dir IS the vigiles plugin itself", () => {
+test("says nothing when the audited dir IS the testbud plugin itself", () => {
   const s = scaffold({ self: true });
   try {
     assert.equal(checkSkillReachability(s.read), null);
@@ -149,7 +149,7 @@ test("says nothing when the audited dir IS the vigiles plugin itself", () => {
 
 test("a user-scope install in the GLOBAL registry counts as reachable, even when settings.json enables only an unrelated plugin", () => {
   // The misread that started this: `.claude/settings.json` lists
-  // `superpowers@superpowers` and no vigiles, which LOOKS un-wired — but
+  // `superpowers@superpowers` and no testbud, which LOOKS un-wired — but
   // `claude plugin install` records a user-scope install in the global
   // registry, and that is what actually decides.
   const s = scaffold({
@@ -168,7 +168,7 @@ test("a user-scope install in the GLOBAL registry counts as reachable, even when
     assert.ok(msg);
     assert.doesNotMatch(msg, /NOT reachable/);
     assert.match(msg, /fresh clone/);
-    assert.match(msg, /npx vigiles init/);
+    assert.match(msg, /npx testbud init/);
   } finally {
     s.cleanup();
   }
@@ -179,11 +179,11 @@ test("a project-level enabledPlugins entry is NOT reachable on its own — Claud
   // as of CC v2.1.195: "A plugin that only the project's `.claude/settings.json`
   // enables, and that comes from an external source such as a GitHub repository
   // or npm package, doesn't load until the team member installs it."
-  // vigiles ships from a GitHub marketplace, so it is exactly that case.
+  // testbud ships from a GitHub marketplace, so it is exactly that case.
   // Treating this as reachable would silence the warning for a repo that is in
   // fact un-wired — the precise failure the check exists to prevent.
   const s = scaffold({
-    settings: JSON.stringify({ enabledPlugins: { "vigiles@vigiles": true } }),
+    settings: JSON.stringify({ enabledPlugins: { "testbud@testbud": true } }),
   });
   try {
     const r = checkSkillReachability(s.read);
@@ -198,7 +198,7 @@ test("a project-level enabledPlugins entry is NOT reachable on its own — Claud
 
 test("declared-but-not-installed says so specifically, and points at the per-repo fix", () => {
   const s = scaffold({
-    settings: JSON.stringify({ enabledPlugins: { "vigiles@vigiles": true } }),
+    settings: JSON.stringify({ enabledPlugins: { "testbud@testbud": true } }),
   });
   try {
     const msg = formatSkillReachability(checkSkillReachability(s.read));
@@ -206,7 +206,7 @@ test("declared-but-not-installed says so specifically, and points at the per-rep
     // Guards: reading as "you forgot to configure it" — the repo DID declare it.
     assert.match(msg, /declares/i);
     // Guards: sending the user to the retired per-machine plugin install.
-    assert.match(msg, /npx vigiles init/);
+    assert.match(msg, /npx testbud init/);
     assert.doesNotMatch(msg, /claude plugin install/);
   } finally {
     s.cleanup();
@@ -216,7 +216,7 @@ test("declared-but-not-installed says so specifically, and points at the per-rep
 test("a global install PLUS a project declaration is reachable — the declaration is not harmful, just insufficient", () => {
   const s = scaffold({
     installedPlugins: INSTALLED,
-    settings: JSON.stringify({ enabledPlugins: { "vigiles@vigiles": true } }),
+    settings: JSON.stringify({ enabledPlugins: { "testbud@testbud": true } }),
   });
   try {
     const r = checkSkillReachability(s.read);
@@ -231,7 +231,7 @@ test("a global install PLUS a project declaration is reachable — the declarati
 
 test("enabledPlugins set to FALSE is not reachable, and is not 'declared' either", () => {
   const s = scaffold({
-    settings: JSON.stringify({ enabledPlugins: { "vigiles@vigiles": false } }),
+    settings: JSON.stringify({ enabledPlugins: { "testbud@testbud": false } }),
   });
   try {
     const r = checkSkillReachability(s.read);
@@ -255,7 +255,7 @@ test("skills vendored into the repo's .claude/skills count as reachable", () => 
   }
 });
 
-test("unrelated repo skills do NOT count — 38 skills, none of them vigiles', is still un-wired", () => {
+test("unrelated repo skills do NOT count — 38 skills, none of them testbud', is still un-wired", () => {
   const s = scaffold({
     repoSkills: ["argument-arc", "handoff", "session-retro"],
     settings: OTHER_PLUGIN_ONLY,
@@ -288,7 +288,7 @@ test("un-wired + skills stranded in node_modules is LOUD, names the stranded ski
     assert.match(msg, /test-harness/);
     assert.match(msg, /node_modules/);
     // Guards: a fix that reaches only this machine, not every clone.
-    assert.match(msg, /npx vigiles init/);
+    assert.match(msg, /npx testbud init/);
     assert.doesNotMatch(msg, /claude plugin install/);
   } finally {
     s.cleanup();
@@ -349,7 +349,7 @@ test("a plain `dependencies` entry counts, not just devDependencies", () => {
   try {
     writeFileSync(
       join(dir, "package.json"),
-      JSON.stringify({ name: "c", dependencies: { vigiles: "^4" } }),
+      JSON.stringify({ name: "c", dependencies: { testbud: "^4" } }),
     );
     const r = checkSkillReachability(
       buildInstallReader(claudeCodeAdapter, dir, { home }),
@@ -362,11 +362,11 @@ test("a plain `dependencies` entry counts, not just devDependencies", () => {
   }
 });
 
-test("an empty install record for vigiles is not an install", () => {
+test("an empty install record for testbud is not an install", () => {
   const s = scaffold({
     installedPlugins: JSON.stringify({
       version: 2,
-      plugins: { "vigiles@vigiles": [] },
+      plugins: { "testbud@testbud": [] },
     }),
   });
   try {
@@ -383,7 +383,7 @@ test("formatSkillReachability(null) is null — nothing to say", () => {
 });
 
 test("skills LINKED into .claude/skills from node_modules are reachable with no plugin at all", () => {
-  // The state `vigiles init` leaves behind, in a clone that ran `npm install`.
+  // The state `testbud init` leaves behind, in a clone that ran `npm install`.
   const s = scaffold({
     linkedSkills: SHIPPED_SKILLS,
     nodeModulesSkills: true,
@@ -428,13 +428,13 @@ test("a skill the installed package ships but the repo has not linked is named �
     const msg = formatSkillReachability(r);
     assert.ok(msg);
     assert.match(msg, new RegExp(missing));
-    assert.match(msg, /npx vigiles init/);
+    assert.match(msg, /npx testbud init/);
   } finally {
     s.cleanup();
   }
 });
 
-test("a dangling link that only shares a shipped skill's NAME is the user's, not a vigiles link", () => {
+test("a dangling link that only shares a shipped skill's NAME is the user's, not a testbud link", () => {
   // The user's own `test-harness` links into a folder of theirs that is gone.
   // Saying "run npm install" about it would send them to fix the wrong thing.
   const s = scaffold({ nodeModulesSkills: true });

@@ -1,7 +1,7 @@
 /**
  * Doc-command coverage — the INVERSE of self-command-refs, and the deterministic
  * FLOOR under the `document-the-why` rule. self-command-refs checks that every
- * `vigiles <cmd>` reference in the docs resolves to a REAL command (docs → code).
+ * `testbud <cmd>` reference in the docs resolves to a REAL command (docs → code).
  * This checks the other direction (code → docs): every public CLI VERB must be
  * MENTIONED somewhere under `docs/`, so a verb shipped without a doc home is a
  * failing test, not a thing a reader discovers is missing.
@@ -9,7 +9,7 @@
  * HIGH-PRECISION, and biased toward NOT crying wolf: the risk here is a FALSE
  * "undocumented" alarm on a verb that IS documented, so "mentioned" is matched
  * GENEROUSLY — a verb counts as documented if it appears in a COMMAND context:
- * `vigiles <verb>` (covers `npx vigiles <verb>`) OR a backtick immediately
+ * `testbud <verb>` (covers `npx testbud <verb>`) OR a backtick immediately
  * followed by the verb (`` `<verb>` ``, `` `<verb> ./x` ``). A bare English word
  * ("test", "audit", "eval", "compile" all double as prose) is NOT enough — it
  * must sit in a command context — so the check still fires on a genuinely
@@ -31,13 +31,13 @@ function escapeRegExp(s: string): string {
 
 /**
  * Whether `verb` appears in a COMMAND context anywhere in `content`:
- * `vigiles <verb>` or a backtick-prefixed `` `<verb> ``. Generous on purpose
+ * `testbud <verb>` or a backtick-prefixed `` `<verb> ``. Generous on purpose
  * (see the file header) — over-counting a verb as documented is the SAFE
  * direction; under-counting would cry wolf.
  */
 export function verbMentioned(verb: string, content: string): boolean {
   const esc = escapeRegExp(verb);
-  return new RegExp(String.raw`(\bvigiles\s+|\x60)${esc}\b`).test(content);
+  return new RegExp(String.raw`(\btestbud\s+|\x60)${esc}\b`).test(content);
 }
 
 /**

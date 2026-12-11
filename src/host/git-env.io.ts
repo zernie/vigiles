@@ -1,5 +1,5 @@
 /**
- * The environment of every git process vigiles starts on a workspace: every
+ * The environment of every git process testbud starts on a workspace: every
  * inherited `GIT_*` variable dropped (a `GIT_DIR`, `GIT_INDEX_FILE` or
  * `GIT_WORK_TREE` set by a git hook or a shell would point the command back
  * at the caller's checkout, and `GIT_CONFIG_COUNT` injects config), the
@@ -12,12 +12,12 @@
  * refuses a partial clone first), a neutral identity, no credential prompt.
  */
 
-/** The identity of the commits vigiles makes in its own copies. */
+/** The identity of the commits testbud makes in its own copies. */
 export const IDENTITY = {
-  GIT_AUTHOR_NAME: "vigiles",
-  GIT_AUTHOR_EMAIL: "vigiles@localhost",
-  GIT_COMMITTER_NAME: "vigiles",
-  GIT_COMMITTER_EMAIL: "vigiles@localhost",
+  GIT_AUTHOR_NAME: "testbud",
+  GIT_AUTHOR_EMAIL: "testbud@localhost",
+  GIT_COMMITTER_NAME: "testbud",
+  GIT_COMMITTER_EMAIL: "testbud@localhost",
 } as const;
 
 /** `process.env` without any `GIT_*`, with git's user and system config and the repo's hooks off, and the identity set. */

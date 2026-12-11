@@ -53,18 +53,21 @@ import {
  * is now `categories[].deadSurface: true`, and `score.cap` says when the
  * headline was capped.
  * v6 (2026-12-08): `score.overall` and `score.grade` are `null` when there was
- * nothing vigiles checks, where v5 said `0` and `"F"` (#1098); `score.notScored`
+ * nothing testbud checks, where v5 said `0` and `"F"` (#1098); `score.notScored`
  * says why. `empty` is now `true` only when nothing loads at all: a plugin of
  * only LSP servers is not empty and not scored. The leaderboard's `score` and
  * `grade` are `null` in the same case. A v5 consumer would read the null as a
  * number.
+ * v7 (2026-12-11): the tool is renamed to testbud, so `meta.vigilesVersion` is
+ * now `meta.testbudVersion`. A v6 consumer reading the old field gets
+ * `undefined`.
  */
-export const AUDIT_SCHEMA_VERSION = 6;
+export const AUDIT_SCHEMA_VERSION = 7;
 
 export interface AuditReportMeta {
   /** Wire-format version — consumers gate on this. */
   readonly schemaVersion: typeof AUDIT_SCHEMA_VERSION;
-  readonly tool: "vigiles";
+  readonly tool: "testbud";
   /**
    * Discriminates the three `audit --json` shapes a consumer may receive:
    * `audit` (one plugin → {@link AuditReport}), `leaderboard` (a marketplace /
@@ -73,12 +76,12 @@ export interface AuditReportMeta {
    * JSON is self-describing.
    */
   readonly kind: "audit";
-  /** The vigiles version that produced the report. */
-  readonly vigilesVersion: string;
+  /** The testbud version that produced the report. */
+  readonly testbudVersion: string;
   /** The detected/selected harness (`claude-code`, `codex`, …). */
   readonly harness: string;
   /**
-   * Why that harness: `--harness=`, `.vigilesrc.json`, or the repo-relative
+   * Why that harness: `--harness=`, `.testbudrc.json`, or the repo-relative
    * file that is its own evidence (#1025). Additive/optional — schema version
    * unchanged.
    */
@@ -150,7 +153,7 @@ export interface AuditInventory {
   readonly unevaluated?: number;
   /**
    * HOW the covered surfaces were decided to be covered — `declared` (an explicit
-   * `vigiles:covers` marker), `colocated` (a test placed at the surface), or
+   * `testbud:covers` marker), `colocated` (a test placed at the surface), or
    * `mention` (the surface's path/namespace appears in a test's code). Carried in
    * the product boundary because a coverage count without its derivation is not
    * auditable: a repo whose coverage is entirely `mention` looks, in a bare
@@ -194,7 +197,7 @@ export interface AlwaysLoadedFile {
 /**
  * One part of the always-loaded context. Only a `counted` part has a size: every other
  * state is a reason there is none, kept apart because each reads differently
- * (nothing selected · the harness has no such thing · vigiles does not model
+ * (nothing selected · the harness has no such thing · testbud does not model
  * it · a style selected by a name no repository file declares).
  */
 export type AlwaysLoadedPart =
@@ -261,7 +264,7 @@ export interface AuditReport {
    */
   readonly deprecatedKeyFiles?: readonly DeprecatedKeyFilesFinding[];
   /**
-   * The UNGRADED rule groups — checks vigiles ships but has not measured as
+   * The UNGRADED rule groups — checks testbud ships but has not measured as
    * reliable enough to grade you on. One block per group with a rule this run
    * turned on (a preset, `--preset=`, or the rule in `rules`), headed by the
    * group's own label, each rule listed even when it found nothing; absent
@@ -280,7 +283,7 @@ export interface AuditReport {
    */
   readonly findings?: readonly RuleResult[];
   /**
-   * The adoption preview — "what would vigiles catch in your repo?" Present only
+   * The adoption preview — "what would testbud catch in your repo?" Present only
    * when the model-gated tier ran (behind consent); a deterministic read omits it.
    * Additive/optional, so the schema version is unchanged.
    */
@@ -294,7 +297,7 @@ export interface AuditReport {
   readonly adoptable?: Adoptable;
   /**
    * The flight-recorder summary — what the harness actually DID in real sessions
-   * (hook/agent decisions, counts, recent denials), read off `.vigiles/runs.jsonl`.
+   * (hook/agent decisions, counts, recent denials), read off `.testbud/runs.jsonl`.
    * Present only when the local ledger has records. Additive/optional — schema
    * version unchanged. The CLI reads + summarizes the ledger and passes it in, so
    * the pure builder stays fs-free.
@@ -334,7 +337,7 @@ export interface BuildAuditReportOptions extends AuditScoreOptions {
   readonly harness: string;
   /** See {@link AuditReportMeta.harnessBasis}. */
   readonly harnessBasis?: string;
-  readonly vigilesVersion: string;
+  readonly testbudVersion: string;
   /** The flight-recorder summary from the local ledger (omit when empty). */
   readonly observations?: LedgerSummary;
   /**
@@ -357,11 +360,11 @@ export interface BuildAuditReportOptions extends AuditScoreOptions {
 }
 
 /** The one command that adopts every un-spec'd surface (bare `init`). */
-const CREATE_ALL_COMMAND = "npx vigiles init";
+const CREATE_ALL_COMMAND = "npx testbud init";
 
 /** The command that adopts ONE surface at a given repo-relative path. */
 function adoptCommand(path: string): string {
-  return `npx vigiles init --target=${path}`;
+  return `npx testbud init --target=${path}`;
 }
 
 /**
@@ -496,9 +499,9 @@ function auditMeta(
 ): AuditReportMeta {
   return {
     schemaVersion: AUDIT_SCHEMA_VERSION,
-    tool: "vigiles",
+    tool: "testbud",
     kind: "audit",
-    vigilesVersion: opts.vigilesVersion,
+    testbudVersion: opts.testbudVersion,
     harness: opts.harness,
     ...(opts.harnessBasis === undefined
       ? {}
@@ -552,9 +555,9 @@ export function buildAuditReport(
 export interface LeaderboardReport {
   readonly meta: {
     readonly schemaVersion: typeof AUDIT_SCHEMA_VERSION;
-    readonly tool: "vigiles";
+    readonly tool: "testbud";
     readonly kind: "leaderboard";
-    readonly vigilesVersion: string;
+    readonly testbudVersion: string;
     /** The marketplace / parent dir that was expanded and ranked. */
     readonly dir: string;
     readonly generatedAt?: string;
@@ -565,14 +568,14 @@ export interface LeaderboardReport {
 /** Assemble the versioned {@link LeaderboardReport} — pure, no clock. */
 export function buildLeaderboardReport(
   plugins: readonly PluginScore[],
-  opts: { vigilesVersion: string; dir: string },
+  opts: { testbudVersion: string; dir: string },
 ): LeaderboardReport {
   return {
     meta: {
       schemaVersion: AUDIT_SCHEMA_VERSION,
-      tool: "vigiles",
+      tool: "testbud",
       kind: "leaderboard",
-      vigilesVersion: opts.vigilesVersion,
+      testbudVersion: opts.testbudVersion,
       dir: opts.dir,
     },
     plugins,
@@ -588,9 +591,9 @@ export function buildLeaderboardReport(
 export interface MarketplaceReport {
   readonly meta: {
     readonly schemaVersion: typeof AUDIT_SCHEMA_VERSION;
-    readonly tool: "vigiles";
+    readonly tool: "testbud";
     readonly kind: "marketplace";
-    readonly vigilesVersion: string;
+    readonly testbudVersion: string;
     readonly dir: string;
     readonly generatedAt?: string;
   };
@@ -600,14 +603,14 @@ export interface MarketplaceReport {
 /** Assemble the versioned {@link MarketplaceReport} — pure, no clock. */
 export function buildMarketplaceReport(
   marketplace: MarketplaceInfo,
-  opts: { vigilesVersion: string; dir: string },
+  opts: { testbudVersion: string; dir: string },
 ): MarketplaceReport {
   return {
     meta: {
       schemaVersion: AUDIT_SCHEMA_VERSION,
-      tool: "vigiles",
+      tool: "testbud",
       kind: "marketplace",
-      vigilesVersion: opts.vigilesVersion,
+      testbudVersion: opts.testbudVersion,
       dir: opts.dir,
     },
     marketplace,

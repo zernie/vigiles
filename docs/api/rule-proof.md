@@ -1,4 +1,4 @@
-# `vigiles/rule-proof`
+# `testbud/rule-proof`
 
 > **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
 
@@ -7,8 +7,8 @@ files it flags. Supports ESLint and Ruff.
 
 **For:** people who compare configurations of one rule across real repositories,
 or who want proof that a rule catches what they think it catches, rather than a
-reading of the config. It is explicit and runs on demand; `vigiles audit` and
-`vigiles lint` never reach it.
+reading of the config. It is explicit and runs on demand; `testbud audit` and
+`testbud lint` never reach it.
 
 It installs another repository's linter and plugins. Install scripts are off, but
 linting loads plugin code, so run it on a throwaway machine such as a CI runner.
@@ -16,7 +16,7 @@ The entry is beta and its reading shape may change.
 
 The guide, with the reasoning and the install rules per linter, is
 [Does a linter rule actually fire?](../linter-support.md#does-a-linter-rule-actually-fire--experimental_ruleproof). This entry is not part of
-the generated API reference; its signatures are in `api-surface/vigiles-rule-proof.api.md`
+the generated API reference; its signatures are in `api-surface/testbud-rule-proof.api.md`
 in the repository.
 
 ## Typical tasks
@@ -27,7 +27,7 @@ Three steps, each taking only what the one before returned: `install`, `prove`,
 `flagged`.
 
 ```ts
-import { experimental_ruleProof } from "vigiles/rule-proof";
+import { experimental_ruleProof } from "testbud/rule-proof";
 
 const installed = experimental_ruleProof.install("eslint", "/work/repo", {
   cacheDir: "/work/cache",

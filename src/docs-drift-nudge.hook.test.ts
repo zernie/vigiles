@@ -1,5 +1,5 @@
 /**
- * This repository's OWN compiled hook #2, tested — `.vigiles/hooks/docs-drift-nudge.hook.mjs`.
+ * This repository's OWN compiled hook #2, tested — `.testbud/hooks/docs-drift-nudge.hook.mjs`.
  *
  * PURE / in-process only, and that is a decision rather than a shortcut. The
  * hook's `react` is a pure function of (path, two `StateFact`s), so every
@@ -32,7 +32,7 @@ import { runHookProgram, type AnyHook } from "./core/hook-program.js";
 import { stateFact, type StateFact } from "./core/hook-state.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
-const HOOK = ".vigiles/hooks/docs-drift-nudge.hook.mjs";
+const HOOK = ".testbud/hooks/docs-drift-nudge.hook.mjs";
 
 let hook: AnyHook;
 beforeAll(async () => {

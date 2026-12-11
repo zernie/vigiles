@@ -152,7 +152,7 @@ export interface InstructionWeight {
    */
   readonly unreadImports: readonly string[];
   /**
-   * Globs and URLs the harness would expand at launch and vigiles will not walk
+   * Globs and URLs the harness would expand at launch and testbud will not walk
    * (OpenCode `instructions`). Reported for the same reason.
    */
   readonly unweighedPatterns: readonly string[];

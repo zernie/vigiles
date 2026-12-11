@@ -1,5 +1,5 @@
 /**
- * `vigiles audit` test suite. Builds a tiny fake plugin in a tmp dir and asserts
+ * `testbud audit` test suite. Builds a tiny fake plugin in a tmp dir and asserts
  * the deterministic report: skill description/user-invoked flags, agent tool
  * contracts (incl. the inherits-all footgun), hook script resolution across the
  * braced/unbraced `$CLAUDE_PLUGIN_ROOT` forms (ok / missing / unresolved),
@@ -471,7 +471,7 @@ test("scanPlugin lists every hand-written hook (a compiled one, by identity, exc
   write(dir, "hooks/guard.sh", "#!/usr/bin/env bash\n");
   // A compiled hook: its source, the stamp compile recorded, and the exact line
   // compile writes for it.
-  const ref = ".vigiles/hooks/x.hook.mjs";
+  const ref = ".testbud/hooks/x.hook.mjs";
   write(dir, ref, "export default {};\n");
   write(dir, `${ref}.json`, JSON.stringify({ stamp: "s", role: "react" }));
   const tokens = claudeCodeLayout.projectRootTokens;
@@ -518,15 +518,15 @@ test("scanPlugin lists every hand-written hook (a compiled one, by identity, exc
   );
   assert.match(
     out,
-    /PreToolUse hook `bash \$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/guard\.sh`: vigiles did not write this line/,
+    /PreToolUse hook `bash \$\{CLAUDE_PLUGIN_ROOT\}\/hooks\/guard\.sh`: testbud did not write this line/,
   );
-  assert.match(out, /Stop hook `npm test`: vigiles did not write this line/);
+  assert.match(out, /Stop hook `npm test`: testbud did not write this line/);
   assert.match(out, /docs\/compiled-hooks\.md/);
   // Guards: the finding names the mark that keeps a rule's script checked (#640).
   const finding = out
     .split("\n")
     .find((l) => l.includes("Stop hook `npm test`"));
-  assert.ok(finding?.includes("<!-- vigiles:file <path> -->"), finding);
+  assert.ok(finding?.includes("<!-- testbud:file <path> -->"), finding);
   cleanupTmpDir(dir);
 });
 test("scanPlugin lists no hand-written hooks when there are none", () => {
@@ -581,7 +581,7 @@ test("scanPlugin reports the instruction file on any repo (spec-managed vs hand-
 test("scanPlugin flags a never-available agent tool, suppresses unrecognized plugin tools", () => {
   const dir = makeTmpDir("scan-toolcontract");
   // A real-world shape (wshobson agent-teams): an unconditionally-withheld tool
-  // (AskUserQuestion) mixed with a plugin-provided tool (TeamCreate) vigiles
+  // (AskUserQuestion) mixed with a plugin-provided tool (TeamCreate) testbud
   // can't know, plus `Agent` and `TaskGet`, which ARE real and must not score —
   // `Agent` is the tool a lead exists to use.
   write(
@@ -1164,7 +1164,7 @@ test("scanPlugin does not treat a commands/agents/ dir as subagents", () => {
 });
 
 test("scanPlugin reads agents/ SUBDIRECTORIES, scoping the name by subfolder", () => {
-  // The vendor documents this and vigiles read only the top level. Verbatim from
+  // The vendor documents this and testbud read only the top level. Verbatim from
   // https://code.claude.com/docs/en/sub-agents (re-fetched 2026-08-18):
   //   "Plugin `agents/` directories are also scanned recursively. Unlike project
   //    and user scopes, a subfolder inside a plugin's `agents/` directory becomes
@@ -1323,7 +1323,7 @@ test("the coverage discoverer sees exactly the agents the scan classifier does",
   }
   const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
   assert.equal(r.agents.length, 4);
-  // `untested` counts surfaces with no vigiles test; none of these has one, so
+  // `untested` counts surfaces with no testbud test; none of these has one, so
   // it must equal the agent count. If the discoverers disagree, so do these.
   assert.equal(r.untested, r.agents.length);
   cleanupTmpDir(dir);
@@ -1348,7 +1348,7 @@ test("scanPlugin still flags a real top-level subagent missing frontmatter", () 
 test("scanPlugin reads no hand-written hook line for a script: every one is named, none path-checked", () => {
   const dir = fixture();
   const r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
-  // present.sh, absent.sh, "$HOME"/weird.sh and `npm test`: four lines vigiles
+  // present.sh, absent.sh, "$HOME"/weird.sh and `npm test`: four lines testbud
   // did not write. Whether their scripts exist is a run-time question now.
   assert.deepEqual(r.hooks, []);
   assert.deepEqual(
@@ -2091,13 +2091,13 @@ test("a directory symlink is not descended into, so a cycle cannot hang the scan
   write(
     dir,
     ".claude/skills/loop/loop.test.mjs",
-    'import { paid_runEval } from "vigiles/eval";\nawait paid_runEval({});\n',
+    'import { paid_runEval } from "testbud/eval";\nawait paid_runEval({});\n',
   );
   // …and an ordinary nested dir, to pin that descent still happens at all.
   write(
     dir,
     ".claude/skills/loop/nested/deep.test.mjs",
-    'import { paid_runEval } from "vigiles/eval";\nawait paid_runEval({});\n',
+    'import { paid_runEval } from "testbud/eval";\nawait paid_runEval({});\n',
   );
   // `.claude/skills/loop/self` → `.claude/skills` : an ancestor, so following it
   // re-enters `loop/` forever.
@@ -2175,7 +2175,7 @@ test("a surface ROOT that links back over the repo is refused, so the walk stays
   write(
     dir,
     "node_modules/junk/planted.test.mjs",
-    'import { paid_runEval } from "vigiles/eval";\nawait paid_runEval({});\n',
+    'import { paid_runEval } from "testbud/eval";\nawait paid_runEval({});\n',
   );
   write(dir, "unrelated/notes.md", "# not a surface\n");
   mkdirSync(join(dir, ".claude"), { recursive: true });
@@ -2242,7 +2242,7 @@ test("…but a symlink to a FILE is still collected — it cannot recurse", () =
   write(
     dir,
     "real/driver.test.mjs",
-    'import { paid_runEval } from "vigiles/eval";\nawait paid_runEval({});\n',
+    'import { paid_runEval } from "testbud/eval";\nawait paid_runEval({});\n',
   );
   mkdirSync(join(dir, ".claude", "skills", "s"), { recursive: true });
   write(
@@ -2371,7 +2371,7 @@ test("advisory vocabulary notes REACH the report (computed-then-dropped guard)",
   const text = formatScanReport(shown(r));
   assert.match(text, /Vocabulary notes \(advisory, not graded\)/);
   assert.match(text, /OnFileSave/);
-  assert.match(text, /vigiles is out of date — not your config/);
+  assert.match(text, /testbud is out of date — not your config/);
 
   // …while contributing NOTHING to the graded findings.
   assert.deepEqual(r.hookEventIssues, []);
@@ -2454,7 +2454,7 @@ test("weight: at a root session Codex loads the ROOT file only — the walk is n
     writeFileSync(join(dir, "AGENTS.md"), "a".repeat(100));
     // 🔴 THE ASSERTION BELOW IS REVERSED FROM THE ONE THIS REPLACED, which said
     // a nested AGENTS.md "pays into the same Codex budget" and counted 150.
-    // Vendor (zernie/vigiles#262): Codex walks root→cwd taking AT MOST ONE file
+    // Vendor (zernie/testbud#262): Codex walks root→cwd taking AT MOST ONE file
     // per directory, so at a repo-root session there is nothing to walk down to.
     // The old number was not merely generous — it is why a monorepo with twelve
     // package-level files was told it was 12x over a budget no session reaches,
@@ -2490,7 +2490,7 @@ test("weight: at a root session Codex loads the ROOT file only — the walk is n
  * Claude Code not yet reading `AGENTS.md` natively (anthropics/claude-code#34235
  * — reversed in v2.1.277; the idiom and its files remain), and
  * four of the six real imports in the measured 198-file corpus are exactly this.
- * Before the import pass, vigiles reported such a repository as having an
+ * Before the import pass, testbud reported such a repository as having an
  * eleven-byte instruction file — reassuring, and wrong by two orders of
  * magnitude.
  */
@@ -2646,7 +2646,7 @@ test("a surface directory no harness reads is graded alone, shown beside a read 
     assert.ok(structure !== undefined);
     assert.equal(structure.score, 100);
     assert.ok(
-      structure.findings.some((f) => f.includes("no harness vigiles knows")),
+      structure.findings.some((f) => f.includes("no harness testbud knows")),
       JSON.stringify(structure.findings),
     );
 
@@ -3203,7 +3203,7 @@ for (const adapter of ADAPTERS) {
       write(dir, "test/pipeline.harness.mjs", "// builds paths at runtime\n");
       write(
         dir,
-        ".vigiles/coverage.json",
+        ".testbud/coverage.json",
         JSON.stringify({
           v: COVERAGE_ARTIFACT_VERSION,
           generated: "2026-08-11T10:00:00.000Z",
@@ -3230,7 +3230,7 @@ for (const adapter of ADAPTERS) {
         [tree.untested, tree.coverageEvidence?.executed],
         [0, 1],
       );
-      // Guards: a ScanSource "snapshot" run never reads .vigiles/coverage.json even when the view holds one.
+      // Guards: a ScanSource "snapshot" run never reads .testbud/coverage.json even when the view holds one.
       assert.deepEqual(
         [snapshot.untested, snapshot.coverageEvidence?.executed],
         [1, 0],

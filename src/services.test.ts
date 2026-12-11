@@ -148,10 +148,10 @@ describe("experimental_startServices (orchestration)", () => {
 describe("docker command builders (pure)", () => {
   it("sanitises + uniquifies the container name", () => {
     expect(containerNameFor("my/db name", "42-1")).toBe(
-      "vigiles-my-db-name-42-1",
+      "testbud-my-db-name-42-1",
     );
-    expect(containerNameFor("", "42-1")).toBe("vigiles-svc-42-1");
-    expect(containerNameFor(".hidden", "9")).toBe("vigiles-hidden-9");
+    expect(containerNameFor("", "42-1")).toBe("testbud-svc-42-1");
+    expect(containerNameFor(".hidden", "9")).toBe("testbud-hidden-9");
   });
 
   it("builds `docker run` with env + published ports", () => {
@@ -160,12 +160,12 @@ describe("docker command builders (pure)", () => {
       env: { POSTGRES_PASSWORD: "test" },
       port: 5432,
     };
-    expect(dockerRunArgs(spec, "vigiles-db-1")).toEqual([
+    expect(dockerRunArgs(spec, "testbud-db-1")).toEqual([
       "run",
       "-d",
       "--rm",
       "--name",
-      "vigiles-db-1",
+      "testbud-db-1",
       "-e",
       "POSTGRES_PASSWORD=test",
       "-p",
@@ -254,7 +254,7 @@ describe("experimental_makeDockerRuntime (over a fake docker CLI)", () => {
     const out = handle.exec("select 1");
     expect(calls.at(-1)).toEqual([
       "exec",
-      expect.stringContaining("vigiles-db-"),
+      expect.stringContaining("testbud-db-"),
       "sh",
       "-c",
       "select 1",

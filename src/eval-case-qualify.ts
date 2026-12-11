@@ -1,5 +1,5 @@
 /**
- * The pre-flight of a regression case (vigiles#416): every check that can
+ * The pre-flight of a regression case (testbud#416): every check that can
  * refuse a case before its first trial, in the order a user fixes them, and
  * the case's world built from its fix commit. A case that passes is a
  * {@link PreparedCase}; one that cannot measure anything is refused, at no
@@ -22,7 +22,7 @@
  *    the shipped `scoreTree` and the run's scoring lock.
  *
  * The user's checkout is only read: the reads are behind the
- * `CaseWorldHost` port, the copies are vigiles' own temp dirs.
+ * `CaseWorldHost` port, the copies are testbud' own temp dirs.
  */
 import { controlVerdict, type ControlOutcomes } from "./core/case-controls.js";
 import type { TreeOutcome } from "./core/case-scoring.js";
@@ -74,7 +74,7 @@ export interface PreparedCase {
   dispose(): void;
 }
 
-/** What the pre-flight decides. A vigiles fault throws instead. */
+/** What the pre-flight decides. A testbud fault throws instead. */
 export type Qualification =
   | { readonly kind: "qualified"; readonly prepared: PreparedCase }
   | { readonly kind: "refused"; readonly refusal: RegressionCaseRefusal };

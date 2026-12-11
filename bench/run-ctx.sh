@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# vigiles benchmark #3 — does context load reveal the gate's value?
+# testbud benchmark #3 — does context load reveal the gate's value?
 #
 # Benchmarks #1/#2 came out flat/negative because a fresh, short agent
 # self-verifies. The hypothesis here: agents degrade under context load

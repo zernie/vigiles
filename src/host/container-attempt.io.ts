@@ -1,5 +1,5 @@
 /**
- * One container's life for `./container.io.ts` (vigiles#599): start it with
+ * One container's life for `./container.io.ts` (testbud#599): start it with
  * only the allowlisted `ContainerOptions`, run one exec in it, and tear it
  * down — stop, remove, then confirm by label that nothing is left — before
  * the result exists.
@@ -30,9 +30,9 @@ type ExecResult = import("testcontainers").ExecResult;
 type Builder = import("testcontainers").GenericContainer;
 
 /** The label every container this adapter starts carries; its value says why. */
-export const RUNNER_LABEL = "vigiles.container-runner";
+export const RUNNER_LABEL = "testbud.container-runner";
 /** The label naming one container, so its absence can be confirmed. */
-const ATTEMPT_LABEL = "vigiles.attempt";
+const ATTEMPT_LABEL = "testbud.attempt";
 /** How long a stopped exec may take to hand back what it printed. */
 const KILLED_EXEC_GRACE_MS = 15_000;
 

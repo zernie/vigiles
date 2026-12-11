@@ -1,5 +1,5 @@
 /**
- * The `vigiles test` sandbox preflight over injected facts: it installs only
+ * The `testbud test` sandbox preflight over injected facts: it installs only
  * where the pure decision says so, re-probes after, and every failure ends as
  * a notice rather than a refusal or a throw.
  */
@@ -166,7 +166,7 @@ describe("sandboxPreflight off a GitHub-hosted runner, or when an install fails"
     const r = recorder(() => {
       throw new Error("no /proc");
     });
-    // Guards: the preflight cannot crash `vigiles test` or change its exit code.
+    // Guards: the preflight cannot crash `testbud test` or change its exit code.
     expect(sandboxPreflight(r.deps).kind).toBe("notice");
     expect(r.ran).toEqual([]);
   });

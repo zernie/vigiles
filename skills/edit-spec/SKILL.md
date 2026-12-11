@@ -1,7 +1,7 @@
 ---
 name: edit-spec
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-description: Edit a vigiles .spec.ts to change a compiled instruction file (CLAUDE.md / AGENTS.md) — add, modify, or remove a rule, section, command, or file pointer (including a request to add a "key file" — the keyFiles field is deprecated). Use whenever you need to change a CLAUDE.md/AGENTS.md that carries a vigiles hash (edit the spec, never the artifact), including adding a new enforce()/check()/guidance() rule.
+description: Edit a testbud .spec.ts to change a compiled instruction file (CLAUDE.md / AGENTS.md) — add, modify, or remove a rule, section, command, or file pointer (including a request to add a "key file" — the keyFiles field is deprecated). Use whenever you need to change a CLAUDE.md/AGENTS.md that carries a testbud hash (edit the spec, never the artifact), including adding a new enforce()/check()/guidance() rule.
 argument-hint: <what to change — e.g., "add a rule about error handling" or "update the testing section">
 ---
 
@@ -28,14 +28,14 @@ Look for spec files in the repo root:
 - Any `*.spec.ts` matching instruction files
 
 If no spec exists: if there's a hand-written `CLAUDE.md`, suggest the
-`adopt-spec` skill; otherwise suggest `npx vigiles init` to scaffold one.
+`adopt-spec` skill; otherwise suggest `npx testbud init` to scaffold one.
 
 ### Step 2: Read and Understand the Spec
 
 Read the spec file. It's a TypeScript file that exports an `instructionFile()` call with these fields:
 
 ```typescript
-import { instructionFile, enforce, guidance, check, every } from "vigiles/spec";
+import { instructionFile, enforce, guidance, check, every } from "testbud/spec";
 
 export default instructionFile({
   // Optional: output target (defaults to "CLAUDE.md")
@@ -66,7 +66,7 @@ export default instructionFile({
       "Use unknown and narrow with type guards.",
     ),
 
-    // check() — filesystem assertion run by vigiles
+    // check() — filesystem assertion run by testbud
     "test-pairing": check(
       every("src/**/*.service.ts").has("{name}.test.ts"),
       "Every service must have tests.",
@@ -113,7 +113,7 @@ Based on what the user asked for:
 **A pointer to a file (what used to be a "key file"):**
 
 - 🔴 **Never add a `keyFiles` entry — not one, not even to a spec that already
-  has the field.** It is deprecated (`vigiles lint` reports it as
+  has the field.** It is deprecated (`testbud lint` reports it as
   `deprecated-key-files`) and removed in the next major: it compiles a file
   map into the instruction file loaded on every request, and the agent finds
   files itself.
@@ -124,7 +124,7 @@ Based on what the user asked for:
      **nested `CLAUDE.md`** (its own `<folder>/CLAUDE.md.spec.ts`, compiled).
      It is not free: it loads the first time a file in that folder is read and
      stays for the rest of the session (until compaction), and past the
-     harness's per-file cut the rest is dropped (`vigiles lint` reports it).
+     harness's per-file cut the rest is dropped (`testbud lint` reports it).
      So rules only — a list, an index or a dated record goes in a file that is
      not auto-loaded, linked from there;
   4. only if nothing else would lead an agent there → a **one-line pointer**,
@@ -134,7 +134,7 @@ Based on what the user asked for:
      path typed there is not verified.)
 - **Opened a spec that still has `keyFiles`?** Propose removing it, in the same
   reply: go through the entries with the same four steps (the full recipe is
-  `docs/rules/deprecated-key-files.md` in the vigiles repository; a path that
+  `docs/rules/deprecated-key-files.md` in the testbud repository; a path that
   no longer exists is deleted) and show, per entry, where it goes and why.
   Where each entry goes is the user's call; apply it once they confirm.
 
@@ -143,7 +143,7 @@ Based on what the user asked for:
 After editing the spec, run:
 
 ```bash
-npx vigiles compile
+npx testbud compile
 ```
 
 This regenerates the compiled instruction file(s). Review the output for any errors:
@@ -156,15 +156,15 @@ This regenerates the compiled instruction file(s). Review the output for any err
 ### Step 5: Verify
 
 ```bash
-npx vigiles lint
+npx testbud lint
 ```
 
-If the vigiles plugin is installed (`/plugin marketplace add zernie/vigiles` then `/plugin install vigiles@vigiles`, or `npx vigiles init`), the PostToolUse hook recompiles automatically after you save the spec.
+If the testbud plugin is installed (`/plugin marketplace add zernie/testbud` then `/plugin install testbud@testbud`, or `npx testbud init`), the PostToolUse hook recompiles automatically after you save the spec.
 
 ## Important
 
 - **Do what's asked; don't silently escalate enforcement.** Add the rule the user asked for. If making it an `enforce()` would need a linter-config edit or a plugin install (a cost), or if it could fail a clean CI, **say so and let the user choose** — don't change linter config or flip on strict / `workflow` gating on your own. A pure win (a rule that's already enabled) you can just apply. The `strengthen` skill owns `guidance()` → `enforce()` upgrades.
-- **Never edit CLAUDE.md or AGENTS.md directly** — they have a vigiles hash comment and are build artifacts
+- **Never edit CLAUDE.md or AGENTS.md directly** — they have a testbud hash comment and are build artifacts
 - **The spec is TypeScript** — you get type checking, autocomplete, and verified references
 - **`enforce()` rules are verified** — the compiler checks the rule exists AND is enabled in your linter config
 - **Sections must not contain `#` or `##` headers** — use separate named sections instead

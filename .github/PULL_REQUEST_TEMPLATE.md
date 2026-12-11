@@ -13,7 +13,7 @@
 ## Safety impact
 
 <!--
-  Required. vigiles executes untrusted harness code and, at the eval tier, lets a
+  Required. testbud executes untrusted harness code and, at the eval tier, lets a
   real model choose tool calls — so a change can quietly widen what gets through.
 
   Answer if this PR touches ANY of:

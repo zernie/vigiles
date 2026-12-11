@@ -11,7 +11,7 @@
  * things were wrong with that at once, and they share one cause:
  *
  *   1. **An adapter drove the domain's walk.** `codexDialect` shipped
- *      `"**\/AGENTS.md"`, so registering that adapter made vigiles read every
+ *      `"**\/AGENTS.md"`, so registering that adapter made testbud read every
  *      directory of somebody else's repository. The whole discovery refactor
  *      (`./surface-discovery.ts`) exists to make that impossible for SURFACES;
  *      instructions had a side door. The discovery lint did not catch it
@@ -53,7 +53,7 @@
  * (ii) is the one worth reading twice. An import IS a widening of the read —
  * `@docs/style.md` points outside the dot-directory bound — and it is allowed
  * anyway, because the bound exists so that REGISTERING AN ADAPTER cannot widen
- * what vigiles reads in someone else's repository, and an `@import` token is a
+ * what testbud reads in someone else's repository, and an `@import` token is a
  * concrete path written by the REPOSITORY OWNER in their own instruction file.
  * The adapter only FINDS it; it does not choose it, which is exactly what (ii)
  * makes checkable. Leaving imports out would under-report the weight, and an
@@ -485,7 +485,7 @@ export function instructionCandidatePaths(
  * Refuses an absolute path, a `~` home reference, and anything with a `..`
  * segment — an instruction file that points outside the repository is not a
  * fact about the repository, and following it would let a file decide what
- * vigiles opens on the machine running it.
+ * testbud opens on the machine running it.
  */
 export function isRepoRootedImport(token: string): boolean {
   if (token === "" || token.startsWith("/") || token.startsWith("~")) {
@@ -515,7 +515,7 @@ export function isRepoRootedImport(token: string): boolean {
  * some of them land inside the repository (`@../notes.md` from `.claude/`).
  * {@link isRepoRootedImport} rejects them before this is called, and lifting
  * that is a separate decision needing its own fixture: the refusal is what
- * stops an instruction file deciding what vigiles opens on the machine running
+ * stops an instruction file deciding what testbud opens on the machine running
  * it, and "it happens to stay inside" is a property of one path, not a rule.
  */
 export function resolveImportPath(from: string, token: string): string {
@@ -600,7 +600,7 @@ export function instructionViews(
  *
  * 🔴 THIS READS OUTSIDE THE DOT-DIRECTORY BOUND, DELIBERATELY, AND THE REASON IS
  * WHO CHOSE THE PATH. The bound exists so that REGISTERING AN ADAPTER cannot
- * widen what vigiles reads in someone else's repository. An `@import` token is a
+ * widen what testbud reads in someone else's repository. An `@import` token is a
  * concrete path written by the REPOSITORY OWNER in their own instruction file;
  * the adapter only finds it, and `adapter-properties.test.ts` asserts exactly
  * that — every reported import literally occurs in the file that reports it.
@@ -616,7 +616,7 @@ export function instructionViews(
  *
  * Every one is a single concrete path at depth 1. Nothing in that corpus needs
  * recursion, a depth budget or an exclude pass, and a recursive walk driven by
- * strings found in files is the exact defect zernie/vigiles#262 is about.
+ * strings found in files is the exact defect zernie/testbud#262 is about.
  *
  * 🔴 AND THE SAME IS NOW MEASURED FOR `AGENTS.md`, WHICH USED TO BE THE HOLE IN
  * THIS BOUND. The corpus above is `CLAUDE.md` BY CONSTRUCTION, so it said

@@ -5,7 +5,7 @@
  *
  * A gate that decides by Wilson intervals cannot call 0/1 against 1/1 a drop:
  * with one trial a side the intervals always overlap. So `trials: 1` — the
- * `measureTriggerRate` default — and a lock replayed by `vigiles eval --check`
+ * `measureTriggerRate` default — and a lock replayed by `testbud eval --check`
  * gate nothing, and the green they print is not evidence. This module names
  * that number so the gate can say it out loud (and fail on it when asked).
  *

@@ -56,7 +56,7 @@ export function loadPlan(json: string): Readonly<Plan> {
     return PlanSchema.parse(JSON.parse(json));
   } catch (e) {
     process.stderr.write(
-      `vigiles egress proxy: the plan must be an allow list (a JSON array of "host" or "host:port" strings) or {"mockModel": {host, mockUrl, caBundle}} (${messageOf(e)})\n`,
+      `testbud egress proxy: the plan must be an allow list (a JSON array of "host" or "host:port" strings) or {"mockModel": {host, mockUrl, caBundle}} (${messageOf(e)})\n`,
     );
     return process.exit(2);
   }
@@ -64,7 +64,7 @@ export function loadPlan(json: string): Readonly<Plan> {
 
 /** Refuse to start: one line where the spawner looks, one on stderr, exit 2, no port file. */
 function refuseStart(portPath: string, e: unknown): never {
-  const line = `vigiles egress proxy could not stand in for the model host: ${messageOf(e)}`;
+  const line = `testbud egress proxy could not stand in for the model host: ${messageOf(e)}`;
   try {
     writeFileSync(`${portPath}.failed`, `${line}\n`);
   } catch {

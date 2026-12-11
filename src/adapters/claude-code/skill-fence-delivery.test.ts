@@ -52,7 +52,7 @@ const spec: SkillSpec = {
   ],
 };
 
-/** The pair exactly as `vigiles compile` would write it. */
+/** The pair exactly as `testbud compile` would write it. */
 async function compiledPair(): Promise<Readonly<Record<string, string>>> {
   const r = await compileSkill(spec, {
     basePath: process.cwd(),
@@ -111,7 +111,7 @@ async function runProbe(files: Readonly<Record<string, string>>) {
 
 describe("a compiled skill's fence holds on the real binary", () => {
   // Loud, not silent: without claude this test skips with the reason in its
-  // name, and fails instead where CI requires claude (vigiles#984).
+  // name, and fails instead where CI requires claude (testbud#984).
   const it = testWithBinary(claudeCodeRuntime.agentBinary);
   it(
     "the fenced fork cannot run Bash, while the same pair with Bash can",

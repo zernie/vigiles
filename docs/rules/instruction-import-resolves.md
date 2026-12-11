@@ -2,11 +2,11 @@
 
 An `@path` import in an instruction file the harness loads names a file that is
 not in the repository. The harness tries to load it and gets nothing, and
-nothing tells you. `vigiles lint` and `vigiles audit` report it at the file and
+nothing tells you. `testbud lint` and `testbud audit` report it at the file and
 line where the token is written, from the same detector (`unresolvedImports` in
 `src/core/instruction-imports.ts`).
 
-Default: `"warn"`. In the `structural` group, so `vigiles:recommended` raises it
+Default: `"warn"`. In the `structural` group, so `testbud:recommended` raises it
 to `"error"`. It costs points in the audit's **Truthfulness** ring, for imports
 written in committed files.
 
@@ -46,7 +46,7 @@ The JSON report carries each finding in `findings` as
 
 ## What counts as an import
 
-The harness decides, not vigiles. Each harness adapter reports the imports its
+The harness decides, not testbud. Each harness adapter reports the imports its
 loader follows, already resolved to a repository path, and this rule checks
 those paths:
 

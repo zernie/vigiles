@@ -1,5 +1,5 @@
 /**
- * Type-level constraint: importing `vigiles/vitest` makes the matchers
+ * Type-level constraint: importing `testbud/vitest` makes the matchers
  * type-check on vitest's `expect`. Compiled with `tsc --noEmit` (npm run
  * test:types) — it asserts types, it is not executed.
  */

@@ -71,5 +71,5 @@ test("the pr-review-loop generator (real source) compiles to nested markdown", (
   assert.ok(markdown.includes("### Repeat"), "loops render as Repeat sections");
   assert.ok(markdown.includes("Collect all review comments"));
   assert.match(markdown, /## Result/);
-  assert.match(markdown, /<!-- vigiles:result "true" -->/);
+  assert.match(markdown, /<!-- testbud:result "true" -->/);
 });

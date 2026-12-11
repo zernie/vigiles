@@ -19,7 +19,7 @@ test is an unmeasured gate in the deterministic layer.
 
 | Value              | Behavior                                              |
 | ------------------ | ----------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero when a hook is untested |
+| `"error"`          | `testbud lint` exits non-zero when a hook is untested |
 | `"warn"` (default) | Prints a warning, exits 0 — a nudge, not a gate       |
 | `false`            | Skip hook coverage entirely                           |
 
@@ -35,16 +35,16 @@ manifest shadows) — by **identity**, the same reading as
 
 | the line                                         | surface                                      |
 | ------------------------------------------------ | -------------------------------------------- |
-| compiled (the line `vigiles compile` writes)     | its program, e.g. `.vigiles/hooks/x.hook.ts` |
+| compiled (the line `testbud compile` writes)     | its program, e.g. `.testbud/hooks/x.hook.ts` |
 | edited / stale (wires one of the repo's sources) | that source                                  |
 | hand-written                                     | none — coverage **not measured**             |
 
-vigiles never parses a hook line, so it does not know what a hand-written line
+testbud never parses a hook line, so it does not know what a hand-written line
 runs and cannot say whether anything tests it. Those lines are not counted as
 untested; the report says how many there are instead:
 
 ```
-  2 hand-written hook line(s): coverage not measured — vigiles does not read what they run
+  2 hand-written hook line(s): coverage not measured — testbud does not read what they run
 ```
 
 To get a hand-written hook measured, compile it ([compiled hooks](../compiled-hooks.md)).
@@ -52,8 +52,8 @@ To check it works today, run it in a test (`runHook`).
 
 ## What counts as "tested"
 
-**A recorded run first** (`.vigiles/coverage.json`): `runHook` / `runScript`
-name the hook from the command line they executed, so a `vigiles test` run that
+**A recorded run first** (`.testbud/coverage.json`): `runHook` / `runScript`
+name the hook from the command line they executed, so a `testbud test` run that
 fires this hook covers it wherever the test file happens to live — and coverage
 prints `MEASURED BY A RUN`; a harness that evaluates a compiled hook in-process
 (`experimental_loadHook` + `runHookProgram`) records it too. **Colocation second**, as the
@@ -66,7 +66,7 @@ mechanics and why the three are reported separately.
 ## Exemptions
 
 Every compiled hook is held to this; the only opt-out is an explicit
-`vigiles:ignore-test` marker in the hook program, reported as `exempt`.
+`testbud:ignore-test` marker in the hook program, reported as `exempt`.
 
 ## Why
 

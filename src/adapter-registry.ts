@@ -1,12 +1,12 @@
 /**
  * Adapter registry — the composition-root list the CLI uses to auto-detect which
  * harness a repo targets. The library API selects an adapter by import
- * (`vigiles/harness/claude-code`); the CLI can't, so it walks this registry. Claude Code
+ * (`testbud/harness/claude-code`); the CLI can't, so it walks this registry. Claude Code
  * is the default, so detection is backwards-compatible: an undetected repo (or a
  * repo with no adapter markers) resolves to Claude Code exactly as before.
  *
  * Adding a harness = add its `HarnessAdapter` to `ADAPTERS` (and a
- * `vigiles/<harness>` export). Order matters only if two adapters could both
+ * `testbud/<harness>` export). Order matters only if two adapters could both
  * match a repo; `detect()` returns a specificity score so the strongest signal
  * wins regardless of order.
  */
@@ -110,7 +110,7 @@ export interface DetectResult {
 /**
  * Auto-detect the harness for a repo at `root` by highest detect() specificity.
  *
- * SCOPE (2026-07-21): `vigiles audit` is CLAUDE-CODE-FOCUSED for now. This is
+ * SCOPE (2026-07-21): `testbud audit` is CLAUDE-CODE-FOCUSED for now. This is
  * file-marker detection (a specificity score); it picks ONE harness (or the CC
  * default) and reports `ambiguousWith` when several genuinely match. Mirror-collapse
  * (below) is done; the rest — treating a LONE `AGENTS.md` (an AAIF cross-tool
@@ -334,7 +334,7 @@ export function selectionFromEvidence(
  * Resolve the single harness a command should use, with explicit precedence:
  *
  *   1. `--harness=` flag (wins; throws if unknown).
- *   2. `.vigilesrc.json#harnesses` naming one harness → it; several → the
+ *   2. `.testbudrc.json#harnesses` naming one harness → it; several → the
  *      first, with a loud notice. A config WITHOUT that key declares nothing.
  *   3. otherwise the repository's OWN files ({@link harnessEvidenceAt}): the
  *      strongest wins, a notice when several harnesses have own files, and
@@ -416,7 +416,7 @@ export function resolveHarnessAdapters(opts: {
 }
 
 // ---------------------------------------------------------------------------
-// The repo's own declaration — `.vigilesrc.json#harnesses` (#240)
+// The repo's own declaration — `.testbudrc.json#harnesses` (#240)
 // ---------------------------------------------------------------------------
 
 /**
@@ -430,7 +430,7 @@ export function resolveHarnessAdapters(opts: {
  */
 export interface DeclaredHarness {
   readonly adapter: HarnessAdapter;
-  /** Normalized `.vigilesrc.json#harnesses.<name>.roots`, in declaration order. */
+  /** Normalized `.testbudrc.json#harnesses.<name>.roots`, in declaration order. */
   readonly roots: readonly string[];
 }
 

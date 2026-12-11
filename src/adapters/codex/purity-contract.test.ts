@@ -74,7 +74,7 @@ const SPEC_ENTRY = resolve(
   "spec.js",
 );
 
-test("`vigiles compile --harness=codex` does not require `purity` on an agent spec", () => {
+test("`testbud compile --harness=codex` does not require `purity` on an agent spec", () => {
   const dir = makeTmpDir("purity-required-codex-agent");
   const rel = "agents/a.md.spec.ts";
   mkdirSync(dirname(join(dir, rel)), { recursive: true });

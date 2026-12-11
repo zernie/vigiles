@@ -4,17 +4,17 @@ import { buildCanary } from "../../core/canary.js";
 import { claudeCodeCanaryTable } from "./canary.js";
 import { claudeCodeHookProtocol } from "./hook-protocol.js";
 
-const CTX = { startDir: "/repo", scratchFile: "/scratch/vigiles-canary.txt" };
+const CTX = { startDir: "/repo", scratchFile: "/scratch/testbud-canary.txt" };
 
 test("the protocol carries the canary table", () => {
   expect(claudeCodeHookProtocol.canary).toBe(claudeCodeCanaryTable);
 });
 
 test.each<[string, Record<string, unknown>]>([
-  ["Bash", { command: "true", description: "vigiles canary" }],
+  ["Bash", { command: "true", description: "testbud canary" }],
   ["Read", { file_path: "/repo" }],
-  ["Write", { file_path: "/scratch/vigiles-canary.txt", content: "canary" }],
-  ["WebFetch", { url: "https://example.com/", prompt: "vigiles canary" }],
+  ["Write", { file_path: "/scratch/testbud-canary.txt", content: "canary" }],
+  ["WebFetch", { url: "https://example.com/", prompt: "testbud canary" }],
 ])("a %s call gets a harmless input", (tool, want) => {
   // Guards: the canary never carries the case's own (dangerous) payload.
   const c = buildCanary(

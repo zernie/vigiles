@@ -196,7 +196,7 @@ describe("serveAudit — real HTTP end-to-end (no browser)", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-vigiles-token": token,
+        "x-testbud-token": token,
         origin,
       },
       body: JSON.stringify({ target: "skills/foo/SKILL.md" }),
@@ -209,7 +209,7 @@ describe("serveAudit — real HTTP end-to-end (no browser)", () => {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-vigiles-token": token,
+        "x-testbud-token": token,
         origin,
       },
       body: JSON.stringify({ target: "../../etc/x" }),
@@ -220,7 +220,7 @@ describe("serveAudit — real HTTP end-to-end (no browser)", () => {
     // shutdown ends the server
     await fetch(url + "/shutdown", {
       method: "POST",
-      headers: { "x-vigiles-token": token, origin },
+      headers: { "x-testbud-token": token, origin },
     });
     await done;
   });

@@ -227,7 +227,7 @@ test("scopeKey drops empty segments instead of emitting a leading slash", () => 
   );
 });
 
-// --- Declared roots (`.vigilesrc.json#harnesses.<name>.roots`, #240) --------
+// --- Declared roots (`.testbudrc.json#harnesses.<name>.roots`, #240) --------
 
 /**
  * The repo owner names `.ai`; it becomes a real scope, keyed at its own real

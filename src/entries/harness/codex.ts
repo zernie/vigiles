@@ -1,11 +1,11 @@
-// 🔴 PUBLIC ENTRY POINT `vigiles/harness/codex` — every export here is a promise to users. The default for a
+// 🔴 PUBLIC ENTRY POINT `testbud/harness/codex` — every export here is a promise to users. The default for a
 // symbol is INTERNAL. It is exported only if (a) a NAMED external consumer uses it, or (b) it is
 // a deliberate extension point listed in STABILITY.md (the adapter kit is the example). "Might
-// be useful" is neither. Review point: the diff of `api-surface/vigiles-harness-codex.api.md`, which
+// be useful" is neither. Review point: the diff of `api-surface/testbud-harness-codex.api.md`, which
 // `npm run api:check` fails on.
 /**
- * `vigiles/harness/codex` — the OpenAI Codex harness adapter. Sits beside
- * `vigiles/harness/claude-code`: same harness-agnostic `vigiles` testing core, a
+ * `testbud/harness/codex` — the OpenAI Codex harness adapter. Sits beside
+ * `testbud/harness/claude-code`: same harness-agnostic `testbud` testing core, a
  * different transport (the `codex` binary + the OpenAI **Responses** SSE mock).
  *
  * Pillar 2 (harness testing) is proven here — `startCodexMock` serves the

@@ -1,5 +1,5 @@
 /**
- * Why a regression case (vigiles#416) is refused before its first trial: one
+ * Why a regression case (testbud#416) is refused before its first trial: one
  * tagged union and a one-line renderer. The workspace's own refusals stay in
  * `./workspace.ts`.
  */

@@ -1,10 +1,10 @@
 /**
  * The half `.gitignore` cannot do: tell the owner when a per-checkout file under
- * `.vigiles/` is ALREADY tracked.
+ * `.testbud/` is ALREADY tracked.
  *
  * `ensureLocalFilesIgnored` (`local-files.ts`) keeps new copies out of git, but
  * an ignore rule does not untrack a file git already follows — a repo that
- * committed `.vigiles/coverage.json` before this existed keeps committing every
+ * committed `.testbud/coverage.json` before this existed keeps committing every
  * rewrite of it. Only the owner can fix that (`git rm --cached`), and changing
  * the index is theirs to decide, so this reports and never acts.
  *
@@ -18,21 +18,21 @@ import { posix } from "node:path";
 import {
   LOCAL_FILES,
   LOCAL_GITIGNORE_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   entriesNotInEffect,
 } from "./local-files.js";
 
-/** `.vigiles/.gitignore`, repo-relative. */
-const IGNORE_FILE = posix.join(VIGILES_DIR, LOCAL_GITIGNORE_FILE);
+/** `.testbud/.gitignore`, repo-relative. */
+const IGNORE_FILE = posix.join(TESTBUD_DIR, LOCAL_GITIGNORE_FILE);
 
 /**
- * The per-checkout files under `<root>/.vigiles/` that git tracks, as
+ * The per-checkout files under `<root>/.testbud/` that git tracks, as
  * repo-relative paths from `root`. Empty when nothing is tracked, when `root` is
  * not in a git work tree, or when `git` is missing — silence is the answer to
  * every "cannot tell".
  */
 export function trackedLocalFiles(root: string): string[] {
-  const specs = LOCAL_FILES.map((f) => posix.join(VIGILES_DIR, f.name));
+  const specs = LOCAL_FILES.map((f) => posix.join(TESTBUD_DIR, f.name));
   try {
     const r = spawnSync("git", ["ls-files", "-z", "--", ...specs], {
       cwd: root,
@@ -47,15 +47,15 @@ export function trackedLocalFiles(root: string): string[] {
 }
 
 /**
- * Does the COMMITTED `.vigiles/.gitignore` (the one at `HEAD`) lack entries
- * vigiles needs — i.e. will vigiles' additions show up as a change to a tracked
+ * Does the COMMITTED `.testbud/.gitignore` (the one at `HEAD`) lack entries
+ * testbud needs — i.e. will testbud' additions show up as a change to a tracked
  * file until someone commits them.
  *
  * The question is asked of `HEAD`, not of the worktree's dirtiness, and that
  * is the point (Codex review on #275, third pass). "The file is modified" was
- * the earlier predicate; it could not tell vigiles' additions from the owner's
+ * the earlier predicate; it could not tell testbud' additions from the owner's
  * own unrelated edit, and then advised committing work in progress. Reading the
- * committed copy answers only for vigiles' entries, staged or not, and says
+ * committed copy answers only for testbud' entries, staged or not, and says
  * nothing once they are committed, whatever else the owner is editing.
  * `HEAD:./path`, not `HEAD:path`: without `./` git resolves the path from the
  * REPOSITORY root, so a package nested in a larger worktree read the wrong file
@@ -88,14 +88,14 @@ export function formatTrackedLocalFiles(
 ): string | null {
   const lines: string[] = [];
   if (tracked.length > 0) {
-    // `.vigiles/state/.claude/hooks/x.json` → `.vigiles/state`: the list entry.
+    // `.testbud/state/.claude/hooks/x.json` → `.testbud/state`: the list entry.
     const entries = [
       ...new Set(tracked.map((p) => p.split("/").slice(0, 2).join("/"))),
     ];
     const one = entries.length === 1;
     lines.push(
       `⚠ ${entries.join(", ")} ${one ? "is" : "are"} tracked by git, but ` +
-        `${VIGILES_DIR}/ local files describe one checkout and would credit a ` +
+        `${TESTBUD_DIR}/ local files describe one checkout and would credit a ` +
         `machine where nothing ran. .gitignore does not untrack a tracked file; ` +
         `untrack ${one ? "it" : "them"} once: git rm -r --cached ${entries.join(" ")}`,
     );
@@ -105,7 +105,7 @@ export function formatTrackedLocalFiles(
   if (committedLacksEntries)
     lines.push(
       `⚠ ${IGNORE_FILE} is tracked by git and its committed version lacks ` +
-        `vigiles' local-file entries, which vigiles adds to your copy. Commit ` +
+        `testbud' local-file entries, which testbud adds to your copy. Commit ` +
         `those lines once; entries are appended only when missing.`,
     );
   return lines.length > 0 ? lines.join("\n") : null;

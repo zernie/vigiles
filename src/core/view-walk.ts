@@ -1,5 +1,5 @@
 /**
- * The ONE symlink policy for every recursive directory walk in vigiles, over a
+ * The ONE symlink policy for every recursive directory walk in testbud, over a
  * {@link FileView} — the disk, or the browser's file map.
  *
  * 🔴 WHY THIS IS A MODULE AND NOT A HELPER INSIDE ONE WALK. Two walks used to
@@ -157,11 +157,11 @@ export interface LinkedEntry extends Entry {
  * {@link entryOfIn} for a walk over a SKILLS folder, where ONE symlinked directory
  * per path may be entered.
  *
- * 🔴 WHY SKILLS GET THIS AND OTHER SURFACES DO NOT. `vigiles init` installs a
+ * 🔴 WHY SKILLS GET THIS AND OTHER SURFACES DO NOT. `testbud init` installs a
  * shipped skill by linking its folder into the skills folder, and both Claude
  * Code and Codex list a linked skill folder like a real one. Under
  * {@link entryOfIn} alone the loader refused every such link, so on a real
- * repository `vigiles audit` printed `Skills (58)` while the skill listing it
+ * repository `testbud audit` printed `Skills (58)` while the skill listing it
  * weighs — and the harness — carried 83: 27 skill folders were links. The
  * listing reader and the loader now both classify through this function, so the
  * count and the listing cannot disagree about which folders exist.

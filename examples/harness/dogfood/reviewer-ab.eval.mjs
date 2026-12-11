@@ -2,14 +2,14 @@
  * A/B — does applying OUR SPEC to a subagent actually help? (run on your sub)
  *
  * The measurement-authority experiment: take ONE code-reviewer subagent and run
- * the SAME review task two ways, changing only whether vigiles's typed contract
+ * the SAME review task two ways, changing only whether testbud's typed contract
  * is applied. A controlled A/B (the review instruction is identical in both arms;
  * only the contract differs):
  *
- *   - arm `prose` — the reviewer WITHOUT a vigiles spec: a plain prose subagent
+ *   - arm `prose` — the reviewer WITHOUT a testbud spec: a plain prose subagent
  *     that ends with a free-text summary (./reviewer-ab/prose/).
  *   - arm `spec`  — the SAME reviewer WITH our spec: a `result()` typed outcome
- *     (ends with a vigiles:ok/err block) + side-effect separation
+ *     (ends with a testbud:ok/err block) + side-effect separation
  *     (`purity:"pure"` + disallowedTools) (./reviewer-ab/spec/, compiled from a
  *     .spec.ts).
  *
@@ -20,7 +20,7 @@
  *      the A/B is fair — the only difference is the contract, not whether it runs).
  *   2. `foundBug`    — it caught the planted defect (QUALITY — must stay ~equal;
  *      if `spec` < `prose` the contract HURT, and that's the finding).
- *   3. `typedOutcome`— the final turn carries a vigiles:ok/err block (only `spec`
+ *   3. `typedOutcome`— the final turn carries a testbud:ok/err block (only `spec`
  *      can pass — this is the payoff the contract BUYS: a free deterministic test
  *      instead of a model judge).
  *
@@ -28,8 +28,8 @@
  * ≫ typedOutcome(prose). If foundBug drops on `spec`, the contract is net-negative
  * — exactly the kind of honest result this layer exists to surface.
  *
- *   npx vigiles eval examples/harness/dogfood/reviewer-ab.eval.mjs
- *   npx vigiles eval --trials=5 examples/harness/dogfood/reviewer-ab.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/reviewer-ab.eval.mjs
+ *   npx testbud eval --trials=5 examples/harness/dogfood/reviewer-ab.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  *
@@ -37,7 +37,7 @@
  *   - a `--plugin-dir` agent's `subagent_type` is NAMESPACED `plugin:agent` (captured
  *     "reviewer-spec:code-reviewer"), so a bare-name `check.subagent("code-reviewer")` check
  *     must match the last `:`-segment;
- *   - the sub's `result()` vigiles:ok/err block lands in its RETURN — the dispatch's
+ *   - the sub's `result()` testbud:ok/err block lands in its RETURN — the dispatch's
  *     top-level tool_result — NOT in the lead's text and NOT in the sub's own assistant
  *     messages. So all three checks read the SUB's trace via `check.subagent(name,[…])`;
  *   - sonnet won't DELEGATE on a soft task (it reviews inline), so `allowedTools:["Task"]`
@@ -50,7 +50,7 @@
  * So the spec HELPED: it makes the subagent's outcome DETERMINISTICALLY PARSEABLE
  * (experimental_assertAgentOk, no LLM judge) at ZERO quality cost. Categorical (0 vs 100, no
  * variance → no p-value needed). The "typed contracts make measurement affordable"
- * thesis, validated on vigiles's OWN contract. (NOTE: all three checks label as
+ * thesis, validated on testbud's OWN contract. (NOTE: all three checks label as
  * `subagent(code-reviewer)` — they're nested checks — so the report keys them
  * `subagent(code-reviewer)`, `… #2`, `… #3`, in the order (1)/(2)/(3) above.)
  */
@@ -100,7 +100,7 @@ export default defineEval({
         check.output(/subtract|a - b|minus|should add|wrong operator/i),
       ]),
       // (3) PAYOFF — the sub RETURNED a parseable typed block. Only `spec` can pass.
-      check.subagent("code-reviewer", [check.output(/```vigiles:(ok|err)/)]),
+      check.subagent("code-reviewer", [check.output(/```testbud:(ok|err)/)]),
     ],
   },
   assert: (report) => {

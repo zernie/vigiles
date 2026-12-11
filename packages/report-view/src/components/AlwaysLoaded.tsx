@@ -9,7 +9,7 @@ import { cn } from "../lib/utils";
  * slice of the AuditReport contract.
  *
  * Only a `counted` part has a size. Every other kind is a REASON there is none,
- * and it renders as that reason, never as `0` — "nothing selected" and "vigiles
+ * and it renders as that reason, never as `0` — "nothing selected" and "testbud
  * cannot see it" are different facts from "weighs nothing".
  *
  * The bar uses the theme's three series colours (`--part-1..3`), not the band
@@ -45,7 +45,7 @@ function reason(p: Exclude<AlwaysLoadedPart, { kind: "counted" }>): string {
     case "not-supported":
       return "not supported by this harness";
     case "not-modelled":
-      return "not modelled by vigiles";
+      return "not modelled by testbud";
     case "unresolved":
       return `"${p.name}" selected — no repository file declares it`;
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# vigiles benchmark #2 — PROCESS conformance (step/order enforcement).
+# testbud benchmark #2 — PROCESS conformance (step/order enforcement).
 #
 # Tests the claim the result gate CANNOT make: that a deterministic constraint
 # forces the agent to follow a *procedure* (here: TDD — write a failing test
@@ -59,7 +59,7 @@ run_one() {
   : > .trace
 
   if [ "$arm" = "gated" ]; then
-    mkdir -p .vigiles; cp action-gates.json .vigiles/action-gates.json
+    mkdir -p .testbud; cp action-gates.json .testbud/action-gates.json
     cat > settings.json <<EOF
 { "hooks": {
   "PreToolUse":  [ { "matcher": "Edit|Write|Bash", "hooks": [ { "type": "command", "command": "node $CLI action-hook" } ] } ],

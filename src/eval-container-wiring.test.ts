@@ -1,5 +1,5 @@
 /**
- * `env: { kind: "docker" }` (vigiles#599) through the trial pipeline
+ * `env: { kind: "docker" }` (testbud#599) through the trial pipeline
  * of `./eval.ts`, driven by `runEvalWith` against a FAKE `ContainerHost` — no
  * Docker. What the fake records is what the real adapter would be asked: one
  * `run` per attempt, after the attempt's world is reset; a preflight before
@@ -21,7 +21,7 @@ import {
 import { ContainerRefusalError } from "./eval-container.js";
 import { HOST_CONTAINMENT_LINE } from "./eval-container-attempt.js";
 import {
-  CONTAINER_VIGILES_CLI,
+  CONTAINER_TESTBUD_CLI,
   type ContainerAttempt,
   type ContainerHost,
   type ContainerPreflight,
@@ -174,7 +174,7 @@ test("each attempt is one container run, after the preflight, never the injected
   assert.equal(report.containment?.kind, "container");
 });
 
-test("a container trial's ctx.sh throws unless the eval opts in, and always under VIGILES_EXPECT_SANDBOX=1", async () => {
+test("a container trial's ctx.sh throws unless the eval opts in, and always under TESTBUD_EXPECT_SANDBOX=1", async () => {
   const answers: string[] = [];
   const measure = (ctx: RunContext): { ok: boolean } => {
     try {
@@ -187,7 +187,7 @@ test("a container trial's ctx.sh throws unless the eval opts in, and always unde
   const plain = spec({ measure });
   const optedIn = spec({ measure, unconfinedSh: { reason: "my own check" } });
   // CI sets the promise for the whole job; these halves are about a run without it.
-  vi.stubEnv("VIGILES_EXPECT_SANDBOX", "");
+  vi.stubEnv("TESTBUD_EXPECT_SANDBOX", "");
   await runEvalWith(plain, hostRunner().run, hostWith(fakeContainer().port));
   // Guards: by default the check never runs on the host, and the line names
   // both cures.
@@ -200,12 +200,12 @@ test("a container trial's ctx.sh throws unless the eval opts in, and always unde
   // Guards: the named opt-in runs it on the host.
   assert.deepEqual(answers, ["scored"]);
   answers.length = 0;
-  vi.stubEnv("VIGILES_EXPECT_SANDBOX", "1");
+  vi.stubEnv("TESTBUD_EXPECT_SANDBOX", "1");
   await runEvalWith(optedIn, hostRunner().run, hostWith(fakeContainer().port));
   // Guards: the promise that nothing model-written runs unconfined beats the
   // opt-in: the command never ran, and the error names the promise and the cure.
   assert.equal(answers.length, 1);
-  assert.ok(answers[0]?.includes("VIGILES_EXPECT_SANDBOX=1"));
+  assert.ok(answers[0]?.includes("TESTBUD_EXPECT_SANDBOX=1"));
   assert.ok(answers[0]?.includes("ctx.file"));
 });
 
@@ -397,7 +397,7 @@ test("a preflight that is not ready stops the run before trial 1, with its one l
   assert.deepEqual(fake.log, ["preflight"]);
 });
 
-test("a container attempt gets the image's PATH plus the stub dir, and calls the image's vigiles", async () => {
+test("a container attempt gets the image's PATH plus the stub dir, and calls the image's testbud", async () => {
   const GH = experimental_stub("gh", [
     { argv: ["x"], reply: { kind: "always", stdout: "y" } },
   ]);
@@ -428,10 +428,10 @@ test("a container attempt gets the image's PATH plus the stub dir, and calls the
   assert.equal(attempt?.run.env?.PATH, stubPaths(stubRoot).binDir);
   // Guards: the container gets a complete env, never an overlay on the host's.
   assert.equal(attempt?.run.replaceEnv, true);
-  // Guards: a stub shim calls the vigiles inside the image, not the host's.
-  assert.ok(shim.includes(CONTAINER_VIGILES_CLI));
+  // Guards: a stub shim calls the testbud inside the image, not the host's.
+  assert.ok(shim.includes(CONTAINER_TESTBUD_CLI));
   // Guards: so does the auto-wired intercept hook.
-  assert.ok(settings.includes(CONTAINER_VIGILES_CLI));
+  assert.ok(settings.includes(CONTAINER_TESTBUD_CLI));
 });
 
 test("a container run's lock inputs differ from the host's, and between two option sets", async () => {

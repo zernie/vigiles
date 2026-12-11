@@ -6,7 +6,7 @@
  * must stay SILENT. Silence alone proves nothing about a detector that is
  * supposed to be quiet most of the time.
  *
- * The regression these pin: until 2026-08-17 vigiles had the vendor's rename
+ * The regression these pin: until 2026-08-17 testbud had the vendor's rename
  * backwards — `Agent` (current) was on the never-available denylist and `Task`
  * (the deprecated alias) was in the built-in catalog — so it told orchestrator
  * subagents to delete the one tool they exist to use, while real tools it had
@@ -123,12 +123,12 @@ test("an invented tool is REPORTED, not silently accepted", () => {
   assert.equal(issues.length, 1);
   assert.equal(issues[0].kind, "unknown");
   assert.equal(issues[0].severity, "advisory");
-  assert.match(issues[0].message, /not in vigiles's/);
+  assert.match(issues[0].message, /not in testbud's/);
 });
 
 test("the newly-real tools are recognised, not flagged", () => {
   // PowerShell / ToolSearch / SendMessage / Artifact / Monitor / worktrees are
-  // in the vendor's background-subagent kept-list; vigiles had none of them.
+  // in the vendor's background-subagent kept-list; testbud had none of them.
   assert.deepEqual(
     verifyToolContract(
       [

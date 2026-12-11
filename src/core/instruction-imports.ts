@@ -206,7 +206,7 @@ function matching(
  * committed file (`fromScope: "repo"`); an import in one machine's file is
  * shown, never scored (see `InstructionScope`).
  *
- * Except one WRITTEN in a file `.vigilesrc.json#exclude` drops (`excluded`
+ * Except one WRITTEN in a file `.testbudrc.json#exclude` drops (`excluded`
  * answers for the importing file's repo-relative path). Exclude beats every
  * rule with no finding either, and this is the one place both scan engines
  * ask it for imports.

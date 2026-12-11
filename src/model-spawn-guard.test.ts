@@ -30,7 +30,7 @@ import { globSync } from "glob";
 const ROOT = resolve(import.meta.dirname, "..");
 
 /** Declares a spawn free — a `--version` probe, or the mock-wired harness tier. */
-const FREE_TIER = "vigiles:free-tier";
+const FREE_TIER = "testbud:free-tier";
 const GUARD = "refuseUnderForeignRunner(";
 
 /**

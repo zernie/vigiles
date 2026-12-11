@@ -21,7 +21,7 @@ import type { OsRelease } from "./sandbox-cure.js";
 /** What the host layer reads before it probes. */
 export interface HostSandboxFacts {
   readonly platform: NodeJS.Platform;
-  /** Each tool the Linux sandbox needs, found (on PATH, or vigiles's own ripgrep) or not. */
+  /** Each tool the Linux sandbox needs, found (on PATH, or testbud's own ripgrep) or not. */
   readonly tools: Readonly<Record<SandboxTool, boolean>>;
   /** `/proc/sys/user/max_user_namespaces`, when the file exists. */
   readonly maxUserNamespaces: number | undefined;

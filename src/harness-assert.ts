@@ -1,5 +1,5 @@
 /**
- * vigiles — runner-agnostic helpers for harness tests / evals.
+ * testbud — runner-agnostic helpers for harness tests / evals.
  *
  * `runHarnessTest` and `runEval` are plain async functions that return data, so
  * they already work inside any runner (node:test, vitest, jest, mocha). These
@@ -11,7 +11,7 @@
  *   `assertToolUsed`-style forms, the boolean predicates and the last throwing
  *   assertions (`assertDelivered`, `assertEgressOnly`, `assertNoWrite`,
  *   `assertWroteOnly`) became `check.*` members in v50.
- *   - `vigilesMatchers` — register with `expect.extend(vigilesMatchers)` for
+ *   - `testbudMatchers` — register with `expect.extend(testbudMatchers)` for
  *     `expect(...).toHaveCreated(...)` sugar. The signature is identical for
  *     vitest and jest, so the same object supports both.
  */
@@ -26,7 +26,7 @@ function fail(message: string): never {
 
 /**
  * Mark the current `*.harness.*` / `*.eval.*` SCRIPT as SKIPPED and exit, so
- * `vigiles test` / `vigiles eval` report a loud `⊘ SKIPPED` instead of a silent
+ * `testbud test` / `testbud eval` report a loud `⊘ SKIPPED` instead of a silent
  * `✓` — e.g. the deterministic tier when the `claude` CLI isn't installed. A skip
  * never fails the run. Exit 77 is the runner's `SKIP_EXIT_CODE` (run-scripts.ts).
  *
@@ -45,7 +45,7 @@ export function skip(reason?: string): never {
 // --- jest / vitest matchers (expect.extend) --------------------------------
 
 /**
- * What each matcher in {@link vigilesMatchers} returns: the `{ pass, message }`
+ * What each matcher in {@link testbudMatchers} returns: the `{ pass, message }`
  * pair `expect.extend` reads.
  *
  * @public
@@ -81,15 +81,15 @@ function decidedBlock(r: HookRunResult): boolean {
  * Custom matchers compatible with both vitest and jest. Register once:
  *
  *   import { expect } from "vitest"; // or "@jest/globals"
- *   import { vigilesMatchers } from "vigiles";
- *   expect.extend(vigilesMatchers);
+ *   import { testbudMatchers } from "testbud";
+ *   expect.extend(testbudMatchers);
  *
  *   expect(result).toHaveCreated("RESULT");
  *   expect(report).toBeatBaseline("vanilla", "gated", "caught");
  *
  * @public
  */
-export const vigilesMatchers = {
+export const testbudMatchers = {
   /** Assert a harness-test run left a file at `path` in its world, e.g. the artifact a skill should produce. */
   toHaveCreated(received: HarnessTestResult, path: string): MatcherOutput {
     const pass = received.file(path) !== null;

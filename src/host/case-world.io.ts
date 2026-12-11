@@ -1,5 +1,5 @@
 /**
- * The machine side of a regression case's world (vigiles#416): the reads of
+ * The machine side of a regression case's world (testbud#416): the reads of
  * the user's repository that the world is built from. The host adapter of
  * core's `CaseWorldHost` port; the pure rules are `src/core/case-world.ts`.
  *

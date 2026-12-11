@@ -396,12 +396,12 @@ function verdictCase(
     : { k: "blocked", grade: score.grade, dom, next };
 }
 
-/** "fixing everything vigiles can fix still leaves it below a B" */
+/** "fixing everything testbud can fix still leaves it below a B" */
 function stillBelow(next: string): string {
-  return `fixing everything vigiles can fix still leaves it below ${article(next)} ${next}`;
+  return `fixing everything testbud can fix still leaves it below ${article(next)} ${next}`;
 }
 
-/** The verdict for a machine with nothing vigiles grades. */
+/** The verdict for a machine with nothing testbud grades. */
 function unscoredSentence(why: NotScored): string {
   return why.kind === "no-surface"
     ? "No loadable harness surface — nothing to grade yet."
@@ -522,7 +522,7 @@ export function computeVerdict(input: VerdictInput): Verdict {
     : scoredVerdict({ ...input, score });
 }
 
-/** Nothing vigiles checks: no grade, no next band, no fix moves a number. */
+/** Nothing testbud checks: no grade, no next band, no fix moves a number. */
 function unscoredVerdict(input: VerdictInput, why: NotScored): Verdict {
   const c: VerdictCase = { k: "unscored", why };
   return {

@@ -4,9 +4,9 @@
  * companion's current bytes. `compile` and `lint` both read through here, so
  * they see the same agents.
  *
- * The walk does NOT honour `.vigilesrc.json#exclude`, unlike the walks that
- * decide what vigiles reports on. This one models what the HARNESS resolves an
- * agent name against, and the harness does not read vigiles's config: an
+ * The walk does NOT honour `.testbudrc.json#exclude`, unlike the walks that
+ * decide what testbud reports on. This one models what the HARNESS resolves an
+ * agent name against, and the harness does not read testbud's config: an
  * excluded agent directory still wins a name lookup, and an excluded hand-written
  * file at the companion's path would still be overwritten. Only directories no
  * harness loads agents from are skipped.

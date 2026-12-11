@@ -113,9 +113,9 @@ test("a repo with no harness shows the in-frame empty state, not an error", asyn
 
   await expect(page.getByText(/No Claude Code harness in/i)).toBeVisible();
   // The in-frame empty state hands off to the CLI via an inline copy pill — the
-  // command is `npx vigiles audit` (repo-agnostic), not a `$ vigiles audit <slug>`
+  // command is `npx testbud audit` (repo-agnostic), not a `$ testbud audit <slug>`
   // echo. There's also the always-present private-repo hand-off pill, so match ≥1.
-  await expect(page.getByText("npx vigiles audit").first()).toBeVisible();
+  await expect(page.getByText("npx testbud audit").first()).toBeVisible();
 });
 
 for (const width of [400, 1280]) {

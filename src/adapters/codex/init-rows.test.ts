@@ -1,5 +1,5 @@
 /**
- * The hook row `vigiles init` writes for Codex must fire on Codex's own edit tool.
+ * The hook row `testbud init` writes for Codex must fire on Codex's own edit tool.
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";

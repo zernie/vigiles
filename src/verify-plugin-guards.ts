@@ -45,7 +45,7 @@
  * of these is "safe" and none is "blocks nothing".
  *
  * 🔴 KNOWN REMAINDER, and it is one class rather than a list of spellings
- * (zernie/vigiles#213). `blocked` is decided by exit code 2, and an interpreter
+ * (zernie/testbud#213). `blocked` is decided by exit code 2, and an interpreter
  * that cannot start its script ALSO exits 2 — so a guard that never ran and a
  * guard that denied are the same observation. The preflight below is a PROXY for
  * "did it run": it resolves the script and reports `unresolved` when the file is

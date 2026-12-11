@@ -22,7 +22,7 @@ export const claudeCodeHookProtocol: HookProtocol = {
   // the agent — a stronger stop than a per-call deny, and a documented one.
   haltsTurnField: "continue",
   // Events that honor `hookSpecificOutput.additionalContext` (developer-context
-  // injection). Covers vigiles's shipped inject hooks (the SessionStart lint
+  // injection). Covers testbud's shipped inject hooks (the SessionStart lint
   // summary, the PostToolUse refs / eval-lock nudges) AND the two events added
   // 2026-09-15 after a MEASUREMENT contradicted the assumption below.
   //
@@ -57,8 +57,8 @@ export const claudeCodeHookProtocol: HookProtocol = {
   // Claude Code's per-machine plugin registry.
   legacyHookPlugin: {
     registry: [".claude", "plugins", "installed_plugins.json"],
-    id: "vigiles@vigiles",
-    uninstall: "claude plugin uninstall vigiles@vigiles",
+    id: "testbud@testbud",
+    uninstall: "claude plugin uninstall testbud@testbud",
   },
   // Claude Code NESTS: one matcher block holds a list of commands. The failure
   // policy is a key on the handler itself, beside `type` and `command`

@@ -1,6 +1,6 @@
 /**
  * The schema of a container env's settings (`env: { kind: "docker" }`,
- * vigiles#599): an ALLOWLIST of the {@link ContainerOptions} fields, which
+ * testbud#599): an ALLOWLIST of the {@link ContainerOptions} fields, which
  * cannot break the containment that stops every process an attempt started.
  * Any other field is refused by name, saying why, because an eval file is
  * often plain JavaScript and nothing else would catch it. Read by the `env`

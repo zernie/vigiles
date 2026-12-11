@@ -250,7 +250,7 @@ describe("local/harness-scope — a test reaches a harness only through the suit
   });
 });
 
-describe("boundaries — a harness adapter imports vigiles only through the kit (#993)", () => {
+describe("boundaries — a harness adapter imports testbud only through the kit (#993)", () => {
   // The import fences need the files a planted import resolves to, so every
   // planted import below points at a real module; the planted file itself is
   // only a path.

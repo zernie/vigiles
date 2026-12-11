@@ -5,7 +5,7 @@ Flag a **SKILL.md** that begins with **frontmatter-looking keys** (`name:`,
 When the fence is absent, the harness loads the entire file as plain body text —
 no name, no description, no tool list — so the skill is **invisible and never
 fires**. This is a very common real-world authoring mistake. Same detector
-`vigiles audit` uses (`skillMissingFence` in
+`testbud audit` uses (`skillMissingFence` in
 `src/core/skill-missing-fence.ts`).
 
 ## What it flags
@@ -49,7 +49,7 @@ By the same don't-cry-wolf discipline as `skill-resource-resolves` and
   skipped.
 - A leading UTF-8 BOM and any number of blank lines are stripped before the
   check.
-- A leading **vigiles integrity comment** (`<!-- vigiles:… -->`) is skipped so
+- A leading **testbud integrity comment** (`<!-- testbud:… -->`) is skipped so
   that a compiled skill with the comment on line 1 and `name:` on line 2 is
   still caught.
 
@@ -66,7 +66,7 @@ fence check would teach users to ignore it.
 
 | Value              | Behaviour                                            |
 | ------------------ | ---------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a missing fence |
+| `"error"`          | `testbud lint` exits non-zero (2) on a missing fence |
 | `"warn"` (default) | Prints a warning, exits 0 (don't-cry-wolf rollout)   |
 | `false`            | Skip the check                                       |
 
@@ -92,7 +92,7 @@ freeform markdown body:
   model-invocably.
 
 The mistake is easy to make when copy-pasting a snippet or when an editor
-auto-strips leading `---` lines. vigiles catches it before the skill is ever
+auto-strips leading `---` lines. testbud catches it before the skill is ever
 deployed.
 
 ## Fix

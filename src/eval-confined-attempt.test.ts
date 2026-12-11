@@ -261,7 +261,7 @@ test(
       hosts: [open],
       env: {},
     });
-    // Guards: a dead model host is named as the hop past vigiles's proxy.
+    // Guards: a dead model host is named as the hop past testbud's proxy.
     assert.ok(refusal?.includes("could not reach it directly"), refusal);
   },
 );

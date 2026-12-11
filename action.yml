@@ -1,4 +1,4 @@
-name: "vigiles"
+name: "testbud"
 description: "Verify the references in your agent instruction files (CLAUDE.md/AGENTS.md) and compile typed specs — in CI."
 author: "zernie"
 branding:
@@ -8,12 +8,12 @@ branding:
 inputs:
   command:
     description: >
-      Which vigiles command to run: 'lint' (verify references + integrity +
+      Which testbud command to run: 'lint' (verify references + integrity +
       coverage), 'compile' (specs → markdown), 'test' (run the *.harness.*
       files against a scripted model — free, no API key; installs the repo's
       dependencies first, see `install`), or 'eval-check' (verify committed
       eval locks against current inputs — the staleness gate; runs NO model, so
-      it is the CI-safe half of evals you produce locally with `vigiles eval --update`).
+      it is the CI-safe half of evals you produce locally with `testbud eval --update`).
     required: false
     default: "lint"
   paths:
@@ -22,11 +22,11 @@ inputs:
     default: ""
   version:
     description: >
-      Version of the vigiles npm package to run (e.g. '34', '34.1.2', 'latest').
-      Empty (the default) runs the vigiles THIS repo declares in package.json:
+      Version of the testbud npm package to run (e.g. '34', '34.1.2', 'latest').
+      Empty (the default) runs the testbud THIS repo declares in package.json:
       the installed copy when node_modules has it, else the version in
       package-lock.json, else the declared range — and 'latest' only when the
-      repo does not declare vigiles. Use 'local' to run the action's own
+      repo does not declare testbud. Use 'local' to run the action's own
       checkout — for dogfooding via `uses: ./` in this repo's CI.
     required: false
     default: ""
@@ -41,18 +41,18 @@ inputs:
   harness:
     description: >
       The harness this repo targets, e.g. 'claude-code' or 'codex' (maps to
-      the CLI's --harness= on every vigiles call this Action makes: the
+      the CLI's --harness= on every testbud call this Action makes: the
       command, the audit summary and the capability diff). Needed only when
       the repo has no harness's own files — only a shared AGENTS.md, or none
-      — and no "harnesses" key in .vigilesrc.json; then lint and audit stop
+      — and no "harnesses" key in .testbudrc.json; then lint and audit stop
       with exit 2 and say so. Empty (the default) lets the repo decide.
     required: false
     default: ""
   preset:
     description: >
-      Add a preset for this run, on top of the repo's .vigilesrc.json (maps to
+      Add a preset for this run, on top of the repo's .testbudrc.json (maps to
       the CLI's --preset=; lint only). The names are the ones `extends` takes,
-      with or without the `vigiles:` prefix: 'experimental' turns on the checks
+      with or without the `testbud:` prefix: 'experimental' turns on the checks
       not yet measured reliable enough to grade on, at warn — so they report
       and never fail the run. Comma-separate several. Empty (the default) adds
       none.
@@ -98,7 +98,7 @@ inputs:
     required: false
     default: "true"
   working-directory:
-    description: "Directory to run vigiles in."
+    description: "Directory to run testbud in."
     required: false
     default: "."
   comment:
@@ -136,39 +136,39 @@ inputs:
 
 outputs:
   valid:
-    description: "'true' if vigiles passed (exit 0), 'false' otherwise."
-    value: ${{ steps.vigiles.outputs.valid }}
+    description: "'true' if testbud passed (exit 0), 'false' otherwise."
+    value: ${{ steps.testbud.outputs.valid }}
 
 runs:
   using: "composite"
   steps:
-    - id: vigiles
+    - id: testbud
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         # The commands the Action accepts — the ONE list, as data:
         # src/action-dogfood.test.ts reads it and fails unless this repo's CI
         # runs each through `uses: ./`.
-        VIGILES_COMMANDS: "lint compile test eval-check"
+        TESTBUD_COMMANDS: "lint compile test eval-check"
         # Inputs are passed through the environment (never interpolated into
         # the script body) so a value can't break out of the command line.
-        VIGILES_COMMAND: ${{ inputs.command }}
-        VIGILES_PATHS: ${{ inputs.paths }}
-        VIGILES_VERSION: ${{ inputs.version }}
-        VIGILES_MAX_RULES: ${{ inputs.max-rules }}
-        VIGILES_CATALOG_ONLY: ${{ inputs.catalog-only }}
-        VIGILES_PRESET: ${{ inputs.preset }}
-        VIGILES_HARNESS: ${{ inputs.harness }}
-        VIGILES_ACTION_PATH: ${{ github.action_path }}
-        VIGILES_COMMENT: ${{ inputs.comment }}
-        VIGILES_CAPABILITY_DIFF: ${{ inputs.capability-diff }}
-        VIGILES_FAIL_ON_WIDEN: ${{ inputs.fail-on-widen }}
-        VIGILES_AUDIT_SUMMARY: ${{ inputs.audit-summary }}
-        VIGILES_CHANGED_ONLY: ${{ inputs.changed-only }}
-        VIGILES_MIN: ${{ inputs.min }}
-        VIGILES_NO_SKIP: ${{ inputs.no-skip }}
-        VIGILES_INSTALL: ${{ inputs.install }}
-        VIGILES_INSTALL_CLAUDE: ${{ inputs.install-claude }}
+        TESTBUD_COMMAND: ${{ inputs.command }}
+        TESTBUD_PATHS: ${{ inputs.paths }}
+        TESTBUD_VERSION: ${{ inputs.version }}
+        TESTBUD_MAX_RULES: ${{ inputs.max-rules }}
+        TESTBUD_CATALOG_ONLY: ${{ inputs.catalog-only }}
+        TESTBUD_PRESET: ${{ inputs.preset }}
+        TESTBUD_HARNESS: ${{ inputs.harness }}
+        TESTBUD_ACTION_PATH: ${{ github.action_path }}
+        TESTBUD_COMMENT: ${{ inputs.comment }}
+        TESTBUD_CAPABILITY_DIFF: ${{ inputs.capability-diff }}
+        TESTBUD_FAIL_ON_WIDEN: ${{ inputs.fail-on-widen }}
+        TESTBUD_AUDIT_SUMMARY: ${{ inputs.audit-summary }}
+        TESTBUD_CHANGED_ONLY: ${{ inputs.changed-only }}
+        TESTBUD_MIN: ${{ inputs.min }}
+        TESTBUD_NO_SKIP: ${{ inputs.no-skip }}
+        TESTBUD_INSTALL: ${{ inputs.install }}
+        TESTBUD_INSTALL_CLAUDE: ${{ inputs.install-claude }}
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         # This step maps inputs to CLI flags and reports the result. Any
@@ -177,11 +177,11 @@ runs:
         # prod-grade-gha-cli rule, docs/contributing/rules.md).
         set -euo pipefail
 
-        cmd="${VIGILES_COMMAND:-lint}"
-        # Anything outside VIGILES_COMMANDS used to pass through and fail as a
-        # CLI error that looked like a vigiles bug.
-        if [[ " ${VIGILES_COMMANDS} " != *" ${cmd} "* ]]; then
-          echo "::error::vigiles: unknown command '${cmd}' (one of: ${VIGILES_COMMANDS})"
+        cmd="${TESTBUD_COMMAND:-lint}"
+        # Anything outside TESTBUD_COMMANDS used to pass through and fail as a
+        # CLI error that looked like a testbud bug.
+        if [[ " ${TESTBUD_COMMANDS} " != *" ${cmd} "* ]]; then
+          echo "::error::testbud: unknown command '${cmd}' (one of: ${TESTBUD_COMMANDS})"
           exit 2
         fi
         # 'eval-check' is the CI staleness gate — it maps to the real verb
@@ -194,38 +194,38 @@ runs:
         fi
 
         # paths: split on commas and whitespace into positional args.
-        paths="${VIGILES_PATHS:-}"
+        paths="${TESTBUD_PATHS:-}"
         if [[ -n "${paths// /}" ]]; then
           IFS=', ' read -r -a _paths <<< "$paths"
           args+=("${_paths[@]}")
         fi
 
-        max_rules="${VIGILES_MAX_RULES:-}"
+        max_rules="${TESTBUD_MAX_RULES:-}"
         if [[ -n "${max_rules// /}" ]]; then
           args+=("--max-rules=${max_rules}")
         fi
 
-        if [[ "${VIGILES_CATALOG_ONLY:-false}" == "true" ]]; then
+        if [[ "${TESTBUD_CATALOG_ONLY:-false}" == "true" ]]; then
           args+=("--catalog-only")
         fi
 
         # The CLI validates the name (an unknown preset exits 2 naming the
         # valid ones), so the value is passed through as written.
-        preset="${VIGILES_PRESET:-}"
+        preset="${TESTBUD_PRESET:-}"
         if [[ -n "${preset// /}" ]]; then
           args+=("--preset=${preset// /}")
         fi
 
-        # harness → --harness= on EVERY vigiles call below (the command, the
+        # harness → --harness= on EVERY testbud call below (the command, the
         # capability diff, the audit summary); the CLI validates the name.
         harness=()
-        harness_in="${VIGILES_HARNESS:-}"
+        harness_in="${TESTBUD_HARNESS:-}"
         [[ -z "${harness_in// /}" ]] || harness=("--harness=${harness_in// /}")
         args+=(${harness[@]+"${harness[@]}"})
 
         # The count floor and the no-skip gate: the CLI validates both per
         # verb (an unknown flag exits 2), so they are passed through as written.
-        min="${VIGILES_MIN:-}"
+        min="${TESTBUD_MIN:-}"
         # test: a run in which every file skipped tested nothing, so it is not
         # a pass. An explicit value (even 0) wins.
         if [[ "$cmd" == "test" && -z "${min// /}" ]]; then
@@ -234,25 +234,25 @@ runs:
         if [[ -n "${min// /}" ]]; then
           args+=("--min=${min// /}")
         fi
-        if [[ "${VIGILES_NO_SKIP:-false}" == "true" ]]; then
+        if [[ "${TESTBUD_NO_SKIP:-false}" == "true" ]]; then
           args+=("--no-skip")
         fi
 
         # changed-only → a bare `--changed`: the CLI picks the base (the PR's on
         # pull_request, everything on any other event) and fetches it.
-        if [[ "$cmd" == "test" && "${VIGILES_CHANGED_ONLY:-false}" == "true" ]]; then
+        if [[ "$cmd" == "test" && "${TESTBUD_CHANGED_ONLY:-false}" == "true" ]]; then
           args+=("--changed")
         fi
 
         # test runs the repo's harness files, which import its dependencies.
         # Installed BEFORE the runner is resolved, so the default `version`
-        # then finds the vigiles this repo declares, installed.
-        if [[ "$cmd" == "test" && "${VIGILES_INSTALL:-true}" == "true" && ! -d node_modules ]]; then
+        # then finds the testbud this repo declares, installed.
+        if [[ "$cmd" == "test" && "${TESTBUD_INSTALL:-true}" == "true" && ! -d node_modules ]]; then
           if [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
-            echo "vigiles: npm ci (the harness files import this repo's dependencies)"
+            echo "testbud: npm ci (the harness files import this repo's dependencies)"
             npm ci --no-audit --no-fund
           elif [[ -f package.json ]]; then
-            echo "::warning::vigiles test: no package-lock.json and no node_modules — install dependencies in a step before this one"
+            echo "::warning::testbud test: no package-lock.json and no node_modules — install dependencies in a step before this one"
           fi
         fi
 
@@ -264,55 +264,55 @@ runs:
         if [[ "$cmd" == "test" && -x node_modules/.bin/claude ]] && ! command -v claude >/dev/null 2>&1; then
           export PATH="$PWD/node_modules/.bin:$PATH"
         fi
-        if [[ "$cmd" == "test" && "${VIGILES_INSTALL_CLAUDE:-true}" == "true" ]] \
+        if [[ "$cmd" == "test" && "${TESTBUD_INSTALL_CLAUDE:-true}" == "true" ]] \
           && ! command -v claude >/dev/null 2>&1; then
-          echo "vigiles: npm install -g @anthropic-ai/claude-code (harness files drive the claude CLI; no API key)"
+          echo "testbud: npm install -g @anthropic-ai/claude-code (harness files drive the claude CLI; no API key)"
           npm install -g --no-audit --no-fund @anthropic-ai/claude-code
         fi
 
         # Resolve the runner. 'local' runs the action's own build (CI
         # dogfood via `uses: ./`); an explicit version runs the published npm
-        # package at that version. EMPTY (the default) runs the vigiles this
-        # repo declares, so CI and a local `npx vigiles` are the same version
+        # package at that version. EMPTY (the default) runs the testbud this
+        # repo declares, so CI and a local `npx testbud` are the same version
         # rather than two pins that drift: the installed copy, else the
         # lockfile's version, else the declared range; `latest` only when the
-        # repo does not declare vigiles at all.
-        version="${VIGILES_VERSION:-}"
+        # repo does not declare testbud at all.
+        version="${TESTBUD_VERSION:-}"
         if [[ "$version" == "local" ]]; then
-          runner=(node "${VIGILES_ACTION_PATH}/dist/cli.js")
+          runner=(node "${TESTBUD_ACTION_PATH}/dist/cli.js")
           from="the action's own checkout"
         elif [[ -n "$version" ]]; then
-          runner=(npx --yes "vigiles@${version}")
+          runner=(npx --yes "testbud@${version}")
           from="the version input"
         else
           declared="$(node -e '
             const fs = require("fs");
             const read = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
             const pkg = read("package.json") ?? {};
-            const spec = pkg.devDependencies?.vigiles ?? pkg.dependencies?.vigiles;
+            const spec = pkg.devDependencies?.testbud ?? pkg.dependencies?.testbud;
             if (typeof spec !== "string") { console.log("none"); process.exit(0); }
-            if (fs.existsSync("node_modules/.bin/vigiles")) { console.log("installed"); process.exit(0); }
+            if (fs.existsSync("node_modules/.bin/testbud")) { console.log("installed"); process.exit(0); }
             const lock = read("package-lock.json") ?? {};
-            const locked = lock.packages?.["node_modules/vigiles"]?.version ?? lock.dependencies?.vigiles?.version;
+            const locked = lock.packages?.["node_modules/testbud"]?.version ?? lock.dependencies?.testbud?.version;
             console.log(typeof locked === "string" ? "lock " + locked : "range " + spec);
           ' 2>/dev/null || echo none)"
           case "$declared" in
             installed)
-              runner=(npx --no-install vigiles)
-              from="this repo's installed vigiles" ;;
+              runner=(npx --no-install testbud)
+              from="this repo's installed testbud" ;;
             "lock "*)
-              runner=(npx --yes "vigiles@${declared#lock }")
+              runner=(npx --yes "testbud@${declared#lock }")
               from="package-lock.json" ;;
             "range "*)
-              runner=(npx --yes "vigiles@${declared#range }")
+              runner=(npx --yes "testbud@${declared#range }")
               from="the range package.json declares" ;;
             *)
-              runner=(npx --yes "vigiles@latest")
-              from="latest (this repo does not declare vigiles)" ;;
+              runner=(npx --yes "testbud@latest")
+              from="latest (this repo does not declare testbud)" ;;
           esac
         fi
 
-        echo "vigiles: ${runner[*]} ${args[*]}  (version from ${from})"
+        echo "testbud: ${runner[*]} ${args[*]}  (version from ${from})"
 
         # Run, streaming to the log AND capturing for the summary/comment.
         out="$(mktemp)"
@@ -327,7 +327,7 @@ runs:
         # a detached worktree of the PR base; the AFTER tree is this checkout.
         capdiff=""       # markdown appended to the sticky comment
         capstatus=0
-        if [[ "${VIGILES_CAPABILITY_DIFF:-false}" == "true" \
+        if [[ "${TESTBUD_CAPABILITY_DIFF:-false}" == "true" \
               && "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
           base_sha="$(jq -r '.pull_request.base.sha // empty' "${GITHUB_EVENT_PATH:-/dev/null}")"
           if [[ -z "$base_sha" ]]; then
@@ -346,7 +346,7 @@ runs:
               rel="$(git rev-parse --show-prefix 2>/dev/null || echo '')"
               before="${base_dir%/}/${rel}"; before="${before%/}"
               capout="$(mktemp)"
-              fail_flag=(); [[ "${VIGILES_FAIL_ON_WIDEN:-false}" == "true" ]] && fail_flag=(--fail-on-widen)
+              fail_flag=(); [[ "${TESTBUD_FAIL_ON_WIDEN:-false}" == "true" ]] && fail_flag=(--fail-on-widen)
               # --no-html --no-json: this run is for the diff only, so skip the
               # report artifacts. The full audit still streams to the CI log; only
               # the capability-diff paragraph is extracted for the sticky comment.
@@ -370,10 +370,10 @@ runs:
         # PR the change against its base. The CLI decides and does all of it
         # (which base, copying it, sizing the section): `--compare` picks the
         # base the way `test --changed` does. It NEVER touches `status`, and
-        # output without the CLI's marker (an older vigiles, an audit that
+        # output without the CLI's marker (an older testbud, an audit that
         # errored) becomes a one-line note, never a pasted dump.
         auditmd=""
-        if [[ "${VIGILES_AUDIT_SUMMARY:-true}" == "true" ]]; then
+        if [[ "${TESTBUD_AUDIT_SUMMARY:-true}" == "true" ]]; then
           # ${a[@]+"${a[@]}"}, not "${a[@]}": under set -u, bash 3.2 to 4.3
           # (macOS's /bin/bash is 3.2) call an EMPTY array unbound and exit.
           compare=(); [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]] && compare=(--compare)
@@ -382,11 +382,11 @@ runs:
           "${runner[@]}" audit . --format=md ${compare[@]+"${compare[@]}"} ${harness[@]+"${harness[@]}"} > "$auditout" 2>&1
           auditstatus=$?
           set -e
-          if [[ "$(head -n 1 "$auditout")" == "<!-- vigiles-audit-summary -->" ]]; then
+          if [[ "$(head -n 1 "$auditout")" == "<!-- testbud-audit-summary -->" ]]; then
             auditmd="$(cat "$auditout")"
           else
-            auditmd="_vigiles audit summary unavailable (\`audit --format=md\` exit ${auditstatus}); run \`npx vigiles audit\` locally for the grade._"
-            echo "::warning::vigiles: audit summary unavailable (audit --format=md exit ${auditstatus})"
+            auditmd="_testbud audit summary unavailable (\`audit --format=md\` exit ${auditstatus}); run \`npx testbud audit\` locally for the grade._"
+            echo "::warning::testbud: audit summary unavailable (audit --format=md exit ${auditstatus})"
           fi
         fi
 
@@ -398,11 +398,11 @@ runs:
 
         if [[ "$status" -eq 0 ]]; then
           echo "valid=true" >> "$GITHUB_OUTPUT"
-          headline="✅ \`vigiles ${cmd}\` passed"
+          headline="✅ \`testbud ${cmd}\` passed"
         else
           echo "valid=false" >> "$GITHUB_OUTPUT"
-          headline="❌ \`vigiles ${cmd}\` failed (exit ${status})"
-          echo "::error::vigiles ${cmd} failed (exit ${status})"
+          headline="❌ \`testbud ${cmd}\` failed (exit ${status})"
+          echo "::error::testbud ${cmd} failed (exit ${status})"
         fi
 
         # Build a markdown report. The log tail is capped so the comment stays
@@ -410,7 +410,7 @@ runs:
         # caps at 20,000) beside it: a refused update leaves the OLD result up.
         report="$(mktemp)"
         {
-          echo "## vigiles"
+          echo "## testbud"
           echo
           echo "$headline"
           echo
@@ -441,9 +441,9 @@ runs:
         fi
 
         # Sticky PR comment (pull_request events only, best-effort): find the
-        # prior vigiles comment by marker and update it in place, else create.
-        marker="<!-- vigiles-action -->"
-        if [[ "${VIGILES_COMMENT:-true}" == "true" \
+        # prior testbud comment by marker and update it in place, else create.
+        marker="<!-- testbud-action -->"
+        if [[ "${TESTBUD_COMMENT:-true}" == "true" \
               && "${GITHUB_EVENT_NAME:-}" == "pull_request" \
               && -n "${GH_TOKEN:-}" ]] && command -v gh >/dev/null 2>&1; then
           pr="$(jq -r '.pull_request.number // empty' "${GITHUB_EVENT_PATH:-/dev/null}")"

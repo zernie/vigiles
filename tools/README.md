@@ -11,7 +11,7 @@ repo root. (The BUILD pipeline — `api-extractor.mjs`, `build-report.mjs` — l
 - **`refresh-vendor.sh`** — re-fetch + re-pin the SHA-pinned vendored plugin
   snapshots under `test/dogfood/`. **Run when:** bumping a vendored plugin to a
   newer upstream commit. See `research/dogfood-corpus.md`.
-- **`dogfood-sweep.sh`** — run `vigiles audit` across a pinned list of real OSS
+- **`dogfood-sweep.sh`** — run `testbud audit` across a pinned list of real OSS
   Claude Code plugins and tally what the detectors find. **Run when:** before a
   release or after a detector change, to prove no false-positive regression on
   real plugins (breadth, vs the few SHA-pinned slices asserted in tests).
@@ -49,23 +49,23 @@ repo root. (The BUILD pipeline — `api-extractor.mjs`, `build-report.mjs` — l
   people at. Every gate in `ci.yml` runs the CLI out of `dist/` (`version: local`),
   so the suite can be green while the artifact users download is broken — a file
   missing from `files[]`, a subpath not exported, a resolve hook that only works
-  when vigiles is a local dependency. Usage: `bash tools/smoke-published.sh [version]`
+  when testbud is a local dependency. Usage: `bash tools/smoke-published.sh [version]`
   (default `latest`); exits 77 and says so when `ruff` is absent, since the linter
-  check is the point. Measured 2026-09-07 against `vigiles@latest`: it FAILED,
+  check is the point. Measured 2026-09-07 against `testbud@latest`: it FAILED,
   naming both live launch blockers — `lint` printing "No linters detected" on a
   configured ruff repo, and `compile` exiting 1 with a raw Node module-resolution
   stack.
 
 - **`fp-sweep.sh`** — launch-readiness "don't cry wolf" sweep: clone popular
-  plugins/marketplaces, run `vigiles audit`, surface any high-precision rule flag
+  plugins/marketplaces, run `testbud audit`, surface any high-precision rule flag
   as a false-positive candidate to triage. **Run when:** pre-launch FP triage.
 
 ## README picture — after the audit's terminal output changes
 
-- **`render-audit-image.ts`** — redraw `vigiles-audit-terminal.png`, the README's
-  coloured terminal sample, from a real `vigiles audit` run on
+- **`render-audit-image.ts`** — redraw `testbud-audit-terminal.png`, the README's
+  coloured terminal sample, from a real `testbud audit` run on
   `test/fixtures/lint-mixed-findings`, and write the text it drew to
-  `vigiles-audit-terminal.txt`. **Run when:** its test
+  `testbud-audit-terminal.txt`. **Run when:** its test
   (`render-audit-image.test.ts`) fails because the audit prints something
   new: `npm run build && node tools/render-audit-image.ts`. Live.
 
@@ -86,12 +86,12 @@ repo root. (The BUILD pipeline — `api-extractor.mjs`, `build-report.mjs` — l
 
 ## Demo assets — for the UNBUILT "polished demo" (roadmap)
 
-- **`demo.sh`** — record an asciinema cast of `vigiles lint` catching stale
-  references (`asciinema rec --command "bash tools/demo.sh" vigiles.cast`).
+- **`demo.sh`** — record an asciinema cast of `testbud lint` catching stale
+  references (`asciinema rec --command "bash tools/demo.sh" testbud.cast`).
 - **`make-demo-gif.py`** — generate an animated terminal GIF (Pillow).
 
   > ⚠️ **Status:** both feed the roadmap item "Build the ONE polished front-door
-  > demo," which is **not built yet**. The old `vigiles-demo.gif` was removed as
+  > demo," which is **not built yet**. The old `testbud-demo.gif` was removed as
   > unreferenced, so their output is currently unused. Kept as the tooling for
   > that item — delete if the demo direction is dropped.
 

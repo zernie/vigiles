@@ -1,8 +1,8 @@
-<!-- vigiles:sha256:aacbda14c3ac1dd1 compiled from examples/railway/ship-pr.md.spec.ts -->
+<!-- testbud:sha256:438811d02cc9c1ed compiled from examples/railway/ship-pr.md.spec.ts -->
 
 # Railway: ship-pr
 
-Dispatch these subagents on the **success track**, in order. Each returns a result block (`vigiles:ok` / `vigiles:err`). If a step returns an error, stop the success track and run the error handler with that error payload.
+Dispatch these subagents on the **success track**, in order. Each returns a result block (`testbud:ok` / `testbud:err`). If a step returns an error, stop the success track and run the error handler with that error payload.
 
 ## Success track
 

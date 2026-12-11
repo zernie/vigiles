@@ -1,5 +1,5 @@
 /**
- * The BASELINE STORE: one committed file, `.vigiles/baseline.json`, holding the
+ * The BASELINE STORE: one committed file, `.testbud/baseline.json`, holding the
  * size each rule last ACCEPTED for each thing it measures. A rule stays
  * stateless — it measures, compares against a fixed limit and reports what is
  * over — and this module, applied AFTER the rule has produced its findings,
@@ -17,7 +17,7 @@
  * touches another's entries.
  *
  * WHAT AN ENTRY SAYS. `value` in `unit`, recorded by `measure` (bumped when a
- * release changes what counts, so a vigiles change reads as "re-record", not
+ * release changes what counts, so a testbud change reads as "re-record", not
  * as growth the author made), and `direction`: `shrink-only` is the one
  * direction today — the number may hold or fall, never rise. `parts` is an
  * optional breakdown that sums to `value`, so a message can say which part
@@ -46,11 +46,11 @@
 import * as Result from "effect/Result";
 import { z } from "zod";
 
-/** Where the store lives, relative to the directory `.vigilesrc.json` is read from. */
-export const BASELINE_FILE = ".vigiles/baseline.json";
+/** Where the store lives, relative to the directory `.testbudrc.json` is read from. */
+export const BASELINE_FILE = ".testbud/baseline.json";
 
 /** The command that writes the store — named once, quoted by every message. */
-export const UPDATE_BASELINE_COMMAND = "vigiles lint --update-baseline";
+export const UPDATE_BASELINE_COMMAND = "testbud lint --update-baseline";
 
 /** The on-disk shape this release reads and writes. */
 export const BASELINE_STORE_VERSION = 1;
@@ -357,7 +357,7 @@ function incomparable(
     return `The baseline is in ${stored.unit}, this harness counts ${m.unit}. Re-record it with \`${UPDATE_BASELINE_COMMAND}\`.`;
   }
   if (stored.measure !== m.measure) {
-    return `The baseline was recorded by measurement ${String(stored.measure)}, this vigiles uses ${String(m.measure)} — what counts changed in vigiles, not in your files. Re-record it with \`${UPDATE_BASELINE_COMMAND}\`.`;
+    return `The baseline was recorded by measurement ${String(stored.measure)}, this testbud uses ${String(m.measure)} — what counts changed in testbud, not in your files. Re-record it with \`${UPDATE_BASELINE_COMMAND}\`.`;
   }
   return undefined;
 }

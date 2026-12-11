@@ -17,8 +17,8 @@
  *                       differentiate them so the selector can disambiguate."
  *
  * It REUSES the scan findings (one-detector-no-drift) — it never re-detects. So
- * it's pure over a `ScanReport`, free, model-less, and consistent with `vigiles
- * lint`/`scan`. It's the diagnostic the per-repo optimizer (`vigiles optimize`,
+ * it's pure over a `ScanReport`, free, model-less, and consistent with `testbud
+ * lint`/`scan`. It's the diagnostic the per-repo optimizer (`testbud optimize`,
  * A2) prints next to each "drop / swap" recommendation. See
  * `research/measurement-authority.md` ("what becomes of the linting", role 2).
  */
@@ -209,7 +209,7 @@ export function explainSurface(
 /** Render explanations for a CLI/report — grouped under the symptom, fix called out. */
 export function formatExplanations(exps: readonly ScoreExplanation[]): string {
   if (exps.length === 0) {
-    return "No deterministic cause found — the cause is likely behavioral (measure with `vigiles measure` / an eval).";
+    return "No deterministic cause found — the cause is likely behavioral (measure with `testbud measure` / an eval).";
   }
   const lines: string[] = [];
   for (const e of exps) {

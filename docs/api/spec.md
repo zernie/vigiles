@@ -1,16 +1,16 @@
-# `vigiles/spec`
+# `testbud/spec`
 
 What a spec **author** imports: the builders for an instruction file, a rule, a
 verified reference, a skill and a subagent, their types, and the assertion that
 reads a subagent's result.
 
 **For:** people who write `CLAUDE.md.spec.ts`, `SKILL.md.spec.ts` or an agent
-spec. Compiling is the CLI's job (`npx vigiles compile`, `npx vigiles lint`), not
-this entry's. Specs written against `vigiles/spec` accept any tool at any purity;
+spec. Compiling is the CLI's job (`npx testbud compile`, `npx testbud lint`), not
+this entry's. Specs written against `testbud/spec` accept any tool at any purity;
 for a compile-time check against the Claude Code tool catalog import the typed
-builders from [`vigiles/harness/claude-code`](harness-claude-code.md).
+builders from [`testbud/harness/claude-code`](harness-claude-code.md).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 Guides: [spec format](../spec-format.md), [skills](../skills.md) and
 [railway-oriented subagents](../railway-subagents.md).
 
@@ -22,7 +22,7 @@ A spec is the default export. References are checked when you compile: a missing
 file, script or linter rule fails the build.
 
 ```ts
-import { instructionFile, enforce, guidance, file, prose } from "vigiles/spec";
+import { instructionFile, enforce, guidance, file, prose } from "testbud/spec";
 
 export default instructionFile({
   sections: {
@@ -38,7 +38,7 @@ export default instructionFile({
 ### Describe a skill with gated steps
 
 ```ts
-import { experimental_skill, cmd, project, prose } from "vigiles/spec";
+import { experimental_skill, cmd, project, prose } from "testbud/spec";
 
 export default experimental_skill({
   name: "ship-pr",
@@ -62,7 +62,7 @@ export default experimental_skill({
 ### Give a subagent a typed result
 
 ```ts
-import { experimental_agent, file, prose } from "vigiles/spec";
+import { experimental_agent, file, prose } from "testbud/spec";
 const { result } = experimental_agent;
 
 export default experimental_agent({
@@ -74,16 +74,16 @@ export default experimental_agent({
     { files: "string[]", summary: "string" },
     { reason: "string", step: "string" },
   ),
-  body: prose`Finish with the vigiles:ok block. See ${file("docs/spec-format.md")}.`,
+  body: prose`Finish with the testbud:ok block. See ${file("docs/spec-format.md")}.`,
 });
 ```
 
 ### Assert a subagent's outcome without a model judge
 
 For the railway/result subagent contract, a subagent's outcome is read from its
-`vigiles:ok` / `vigiles:err` block — a **deterministic assert that replaces an
+`testbud:ok` / `testbud:err` block — a **deterministic assert that replaces an
 LLM judge**. A subagent with a `result()` contract ends its turn with that block;
-`experimental_assertAgentOk` (on `vigiles/spec`, beside the `experimental_agent`
+`experimental_assertAgentOk` (on `testbud/spec`, beside the `experimental_agent`
 contract it reads) returns the validated success `value` and throws otherwise,
 so TypeScript narrows after it. Every other question is a check,
 `check.experimental_agentResult("ok" | "err" | predicate, contract?)`, which
@@ -91,8 +91,8 @@ reads a run's `output` — so inside `check.subagent(name, [...])` it reads that
 subagent's return:
 
 ```ts
-import { experimental_agent, experimental_assertAgentOk } from "vigiles/spec";
-import { check, assertChecks } from "vigiles";
+import { experimental_agent, experimental_assertAgentOk } from "testbud/spec";
+import { check, assertChecks } from "testbud";
 const { result } = experimental_agent;
 
 const contract = result(
@@ -160,10 +160,10 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `RuleDetailsOptions`: the `details` and `anchor` options of `guidance` and `enforce`.
 - `RuleRender`: how a rule is rendered into the compiled file.
 - `LinterRule`: a linter rule such as `eslint/no-console`.
-- `BuiltinLinter`: the linter names vigiles knows.
+- `BuiltinLinter`: the linter names testbud knows.
 - `ScopedPlugin`: a rule under a scoped ESLint plugin, such as `@typescript-eslint/no-floating-promises`.
 - `StrictLinterRule`: `LinterRule` narrowed to the enabled rules when generated types exist.
-- `VigilesRef`: a rule vigiles checks itself, `vigiles/<id>`.
+- `TestbudRef`: a rule testbud checks itself, `testbud/<id>`.
 - `Gate`: a command, file or role a skill step or postcondition must satisfy.
 - `RoleGate`: the gate `project` returns.
 - `ProjectRole`: the roles `project` accepts.
@@ -174,13 +174,13 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 - `FileRef`, `CmdRef`, `SymbolRef`, `SkillRef`, `DirRef`, `GlobRef`: what `file`, `cmd`, `symbol`, `ref`, `dir` and `glob` return.
 - `VerifiedRef`, `VerifiedPath`, `VerifiedCmd`, `VerifiedDir`, `VerifiedGlob`: strings branded as checked.
 - `StrictCmd`: the `cmd` argument, narrowed to known scripts when generated types exist. `file` takes any string: `compile` checks the path on disk.
-- `KnownLinterRules`, `KnownNpmScripts`: the interfaces `npx vigiles generate types` fills in.
+- `KnownLinterRules`, `KnownNpmScripts`: the interfaces `npx testbud generate types` fills in.
 
 ### Types: skills
 
 - `SkillSpec`: what `experimental_skill` returns.
 - `SkillSpecInput`: what `experimental_skill` accepts.
-- `SkillBuilder`: the type of `experimental_skill`, generic over the tool vocabulary its `tools` are checked against. `vigiles/harness/claude-code` exports the same builder typed `SkillBuilder<ClaudeCodeToolVocabulary>`.
+- `SkillBuilder`: the type of `experimental_skill`, generic over the tool vocabulary its `tools` are checked against. `testbud/harness/claude-code` exports the same builder typed `SkillBuilder<ClaudeCodeToolVocabulary>`.
 - `SkillInput`: one declared argument.
 - `SkillStep`: one gated step.
 - `SkillTarget`: one entry of a skill's `harnesses`, built by a harness entry such as `claudeCodeAdapter.experimental_skillTarget`.
@@ -190,7 +190,7 @@ well-formed JSON block is accepted. Output that isn't a valid block is `malforme
 
 - `AgentSpec`: what `experimental_agent` returns.
 - `AgentSpecInput`: what `experimental_agent` accepts.
-- `AgentBuilder`: the type of `experimental_agent` and its members, generic over the tool vocabulary its `tools` are checked against. `vigiles/harness/claude-code` exports the same builder typed `AgentBuilder<ClaudeCodeToolVocabulary>`.
+- `AgentBuilder`: the type of `experimental_agent` and its members, generic over the tool vocabulary its `tools` are checked against. `testbud/harness/claude-code` exports the same builder typed `AgentBuilder<ClaudeCodeToolVocabulary>`.
 - `TypedAgentSpec`: an `AgentSpec` that remembers its `result()` shapes.
 - `AllowedAt`: the tools a purity level admits.
 - `AuthoredPurity`: the `purity` a skill or subagent declares: `"pure"`, `"bounded"` or `"dangerously-unrestricted"`.

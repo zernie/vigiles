@@ -10,7 +10,7 @@
  * shape, confirmed against the official Codex hooks docs
  * (developers.openai.com/codex/hooks): supported on SessionStart, UserPromptSubmit,
  * PreToolUse, PostToolUse, SubagentStart. (Earlier docs called this "deferred" —
- * it is not.) So vigiles's PostToolUse nudges + SessionStart summary deliver on
+ * it is not.) So testbud's PostToolUse nudges + SessionStart summary deliver on
  * Codex unchanged. Caveats: Stop/SubagentStop/PreCompact carry no context, and
  * Codex marks a hook run failed if it emits an unsupported field for the event.
  */
@@ -29,7 +29,7 @@ export const codexHookProtocol: HookProtocol = {
   // Code's exact tool name / `A|B` alternation.
   matcherStyle: "regex",
   // Events that honor `hookSpecificOutput.additionalContext` on Codex, per the
-  // official hooks docs. Includes the events vigiles's shipped hooks use
+  // official hooks docs. Includes the events testbud's shipped hooks use
   // (PostToolUse, SessionStart), so those nudges reach the Codex agent too.
   injectableEvents: [
     "SessionStart",

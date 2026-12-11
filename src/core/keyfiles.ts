@@ -28,7 +28,7 @@
 
 /** Where the migration is written up. Printed in every finding. */
 export const KEYFILES_DOCS_URL =
-  "https://github.com/zernie/vigiles/blob/main/docs/rules/deprecated-key-files.md";
+  "https://github.com/zernie/testbud/blob/main/docs/rules/deprecated-key-files.md";
 
 /**
  * The compiled "## Key Files" section — the ONE renderer, so the size a

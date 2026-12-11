@@ -1,5 +1,5 @@
 /**
- * The machine side of `vigiles test --changed=<ref>`: what git says changed,
+ * The machine side of `testbud test --changed=<ref>`: what git says changed,
  * and the file reads the import closure needs. The decision is pure and lives
  * in `src/core/test-selection.ts`.
  */

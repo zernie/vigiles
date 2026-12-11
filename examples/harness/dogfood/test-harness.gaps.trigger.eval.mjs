@@ -5,8 +5,8 @@
  * *imagined* while authoring the description, and scores recall 0.90 on Sonnet.
  * This one measures the prompts that ACTUALLY MISSED in live work.
  *
- * Provenance (2026-08-10, dogfooding vigiles from a sibling repo): an agent with
- * the vigiles plugin available reinvented four things the library already ships —
+ * Provenance (2026-08-10, dogfooding testbud from a sibling repo): an agent with
+ * the testbud plugin available reinvented four things the library already ships —
  * `parseToolCalls`, `snapshotTree`/`diffTrees`, `interceptTools`, and the whole
  * effect-boundary tier. The four prompts below are those four moments, restated
  * as the question the agent was actually holding at the time.
@@ -21,8 +21,8 @@
  * conceptual (a description fix); if RU scores much lower, it is cross-lingual
  * selection (a different fix entirely).
  *
- *   npx vigiles eval examples/harness/dogfood/test-harness.gaps.trigger.eval.mjs
- *   npx vigiles eval --trials=2 examples/harness/dogfood/test-harness.gaps.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/test-harness.gaps.trigger.eval.mjs
+ *   npx testbud eval --trials=2 examples/harness/dogfood/test-harness.gaps.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  *
@@ -30,13 +30,13 @@
  * separate a rate from noise — this set is not a rate, it is four NAMED CASES we
  * already know occurred. Read it as pass/fail per case, not as a recall estimate.
  */
-// vigiles:covers skills/test-harness
+// testbud:covers skills/test-harness
 import { defineEval } from "../../../dist/entries/index.js";
 import { check } from "../../../dist/check.js";
 import { fileURLToPath } from "node:url";
 
 const pluginDir = fileURLToPath(new URL("../../../", import.meta.url));
-const skill = "vigiles:test-harness";
+const skill = "testbud:test-harness";
 
 /** The four live misses, in the language they were asked in. */
 const RU = [

@@ -1,5 +1,5 @@
 /**
- * An ESLint check on vigiles' OWN source code. vigiles sorts its product rules
+ * An ESLint check on testbud' OWN source code. testbud sorts its product rules
  * into groups (`structural`, `workflow`, `nudge`, `experimental`) that decide
  * how far a rule's findings are trusted; this check stops generic code from
  * hardcoding a group's NAME (a type `ExperimentalFinding`, a list
@@ -40,7 +40,7 @@
  *
  * `setNames` — a group name that is ALSO an ordinary word here: `nudge` (the
  * hint concept — `skillTestNudge`, `NUDGE_AS_CONTEXT`, `"nudge"` in refs.ts)
- * and `workflow` (a GitHub Actions workflow — `vigilesWorkflow`). Fencing every
+ * and `workflow` (a GitHub Actions workflow — `testbudWorkflow`). Fencing every
  * form would have opened at 70+ findings against correct code. Only the GROUP
  * sense is fenced: the name joined to `rule`/`rules`/`group` in one identifier
  * (`NUDGE_RULES`, `workflowRules`, `nudgeGroup`).

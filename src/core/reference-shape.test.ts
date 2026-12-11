@@ -99,7 +99,7 @@ describe("referenceCandidate — silent", () => {
     ["coverage", "coverage/lcov.info.json"],
     ["node_modules", "node_modules/x/package.json"],
     [".next", ".next/server/app.js"],
-    [".vigiles", ".vigiles/runs.jsonl"],
+    [".testbud", ".testbud/runs.jsonl"],
     ["target", "target/debug/main.rs"],
     ["a local-only settings file", ".config/settings.local.json"],
     ["a local-only env file", "app/.env.local"],

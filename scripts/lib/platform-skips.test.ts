@@ -200,7 +200,7 @@ describe("SkipListSchema", () => {
   });
 });
 
-describe("reportOf: a vigiles test --json document", () => {
+describe("reportOf: a testbud test --json document", () => {
   const run = (...files: [string, string][]) => ({
     schemaVersion: 1,
     kind: "test",

@@ -1,20 +1,20 @@
 /**
  * Compiled hooks — a hook as a CONSTRAINED TYPED PROGRAM, not arbitrary shell.
  *
- * The pure core behind the public `vigiles/hook` surface (re-exported in
- * `src/entries/hook.ts`; compiled by `vigiles compile`, run by `vigiles hook-runtime
+ * The pure core behind the public `testbud/hook` surface (re-exported in
+ * `src/entries/hook.ts`; compiled by `testbud compile`, run by `testbud hook-runtime
  * run-program`). A hook today is opaque shell (`bash guard.sh`) —
  * un-analyzable (Rice), and the author hand-writes the fragile parts (exit code,
  * JSON field, a `grep` matcher) that the verified #1 pains come from. Invert it:
  * the author writes a PURE typed function `(event) => Decision` against a CLOSED
- * API; vigiles compiles it. The constraint ELIMINATES whole bug classes by
+ * API; testbud compiles it. The constraint ELIMINATES whole bug classes by
  * construction and buys testability / safety / matching / portability:
  *
  *  - TESTABILITY: `decide` is a pure fn — unit-test in-process, no subprocess, no
  *    exit-code/JSON plumbing. The false-confidence bug class (exit 1≠2, wrong field)
  *    is UNREPRESENTABLE — the author never writes the protocol; `compile` emits it.
  *  - SAFETY: capability = API surface. `checkHookImports` rejects any import outside
- *    `vigiles/hook` at compile (so the hook can't reach `child_process`/`net`), and
+ *    `testbud/hook` at compile (so the hook can't reach `child_process`/`net`), and
  *    `stampHook`/`verifyHookStamp` make the compiled artifact TAMPER-EVIDENT (the
  *    integrity.ts pattern) — a hand-edit that smuggles a capability breaks the stamp.
  *  - MATCHING: `command.runs("git push", { force })` is AST-backed (leafCommands),
@@ -49,7 +49,7 @@ import { sha256short, assertNever, type SHA256Hash } from "./hash.js";
  * TOML settings block — never at module load. MEASURED 2026-09-08 (Node 22.22.2,
  * `tools/measure-hook-startup.mjs`): the top-level import cost 56 ms of a
  * ~170 ms `require("dist/core/hook-program.js")`, and this module is on the hot
- * path of `vigiles hook-runtime run-program`, which runs on EVERY matching tool
+ * path of `testbud hook-runtime run-program`, which runs on EVERY matching tool
  * call. A hook DECIDES; it never serializes a settings block, so it paid 56 ms
  * per tool call for a compile-time dependency.
  *
@@ -102,12 +102,12 @@ type RawCtx = Record<string, string | boolean | StateFact>;
  * is a REGEX — `Edit|Write|MultiEdit` only works because it is one. The runtime
  * meanwhile compared with `Array.includes`, i.e. exact string equality. So a hook
  * declaring a tool FAMILY compiled fine, was wired up fine, was routed to by the
- * harness fine, and was then dropped by vigiles' own filter without a word.
+ * harness fine, and was then dropped by testbud' own filter without a word.
  *
  * MEASURED 2026-08-12 against the real runtime, before the fix:
  *
  *   $ echo '{"tool_name":"mcp__4f54037d-0499__list_events",…}' \
- *       | vigiles hook-runtime run-program mcp-family.hook.mjs
+ *       | testbud hook-runtime run-program mcp-family.hook.mjs
  *   exit=0                       # silence — react() never ran
  *   $ echo '{"tool_name":"mcp__.*",…}' | …
  *   FIRED on mcp__.*             # fires only for a tool LITERALLY named "mcp__.*"
@@ -317,7 +317,7 @@ export function noticeDelivery(
  * '<literal>'` and `eval '<literal>'` answer about the inner command as if it
  * were typed — and a Bash gate's `allow` becomes an `ask` when the command
  * hands a command to a program it cannot read into (`find -exec`, `bash -c
- * "$X"`, …). See {@link decideProgram} and vigiles#460.
+ * "$X"`, …). See {@link decideProgram} and testbud#460.
  *
  * @public
  */
@@ -804,9 +804,9 @@ interface ParsedCommand {
   readonly leaves: ReturnType<typeof leafCommands>;
   readonly normalized: ReturnType<typeof leafCommandsNormalized>;
   readonly allWriteTargets: readonly string[];
-  /** The nested command strings read (`bash -c '…'`, `eval '…'`), vigiles#460. */
+  /** The nested command strings read (`bash -c '…'`, `eval '…'`), testbud#460. */
   readonly inner: readonly string[];
-  /** Where a command was handed on and could not be read, vigiles#460. */
+  /** Where a command was handed on and could not be read, testbud#460. */
   readonly hidden: readonly HiddenCommand[];
   /** The leaves given words from an unquoted expansion (`git push $F`). */
   readonly unknownWordLeaves: ReturnType<typeof leafCommandsNormalized>;
@@ -815,7 +815,7 @@ interface ParsedCommand {
 }
 
 function parseCommand(raw: string): ParsedCommand {
-  // 🔴 THROUGH THE PLAIN NESTED FORMS (vigiles#460). `bash -c "git push -f"` is
+  // 🔴 THROUGH THE PLAIN NESTED FORMS (testbud#460). `bash -c "git push -f"` is
   // one leaf, `bash`, to the grammar; `readShell` parses the literal string
   // again, so every word below judges the inner command as if typed. What it
   // cannot read is in `hidden`, and `decideProgram` asks on it.
@@ -829,7 +829,7 @@ function parseCommand(raw: string): ParsedCommand {
   );
   // In source order. A redirection is its own effect, not a field of a leaf:
   // bash attaches it to a statement, which may be a group, a loop or nothing at
-  // all (`> f`) — see `shellEffects` (vigiles#470).
+  // all (`> f`) — see `shellEffects` (testbud#470).
   const allWriteTargets = effects.flatMap((e) => {
     // 🔴 A REDIRECTION IS NOT JOINED ONTO A LEAF'S CHDIR, AND THAT IS THE
     // SHELL'S RULE, NOT A SHORTCUT. `env -C dir cmd > out.txt` opens `out.txt`
@@ -930,7 +930,7 @@ export function parseShellCommand(raw: string, root?: string): ShellCommand {
 
 /**
  * A {@link ShellCommand} plus what the gate runtime needs to keep a `deny` from
- * being lost inside a command it cannot read (vigiles#460): whether the decision
+ * being lost inside a command it cannot read (testbud#460): whether the decision
  * asked the view anything, and where a command was handed on unread. Both read
  * the same lazy parse, so asking costs nothing a predicate did not already pay.
  */
@@ -1127,7 +1127,7 @@ function inspectShellCommand(raw: string, root?: string): InspectedCommand {
 
 /**
  * The gate's decision, unless it ALLOWED a command it could not fully read
- * (vigiles#460): then an `ask` that names the program the command was handed
+ * (testbud#460): then an `ask` that names the program the command was handed
  * to. Only when the gate asked about the command at all — a gate keyed on the
  * branch alone is not second-guessed — and never over the gate's own `deny` or
  * `ask`, which are final.
@@ -1156,7 +1156,7 @@ function askOnHidden(decision: Decision, cmd: InspectedCommand): Decision {
       `${argument} gets words from an unquoted variable, which may be flags`,
   ].filter(Boolean);
   return ask(
-    `vigiles: the hook cannot see what this command does: ${why.join("; ")}. ` +
+    `testbud: the hook cannot see what this command does: ${why.join("; ")}. ` +
       `Run it as a plain command, with the program and its flags spelled out (or as \`bash -c '<literal command>'\`), so the hook can check it.`,
   );
 }
@@ -1301,10 +1301,10 @@ export function decisionExitCode(d: Decision): number {
 // Compile-time safety: capability = the API surface
 // ---------------------------------------------------------------------------
 
-const ALLOWED_IMPORT = "vigiles/hook";
+const ALLOWED_IMPORT = "testbud/hook";
 
 /**
- * Reject any import/require outside `vigiles/hook` + textual escape hatches
+ * Reject any import/require outside `testbud/hook` + textual escape hatches
  * (eval / Function / dynamic import). The hook's capabilities are then EXACTLY the
  * sanctioned API — it cannot reach `child_process`, `fs`, or the network. Returns
  * the offending specifiers/constructs (empty = clean). (Probe: a regex scan; a
@@ -1396,7 +1396,7 @@ export interface CompileHookOptions {
    * independently of each other by accident.
    */
   readonly settings?: SettingsCodec;
-  /** Names of registered providers (`.vigiles/providers/`) a `provider()` ref may resolve to. */
+  /** Names of registered providers (`.testbud/providers/`) a `provider()` ref may resolve to. */
   readonly registeredProviders?: readonly string[];
 }
 
@@ -1475,7 +1475,7 @@ export function dispatchKind(hook: AnyHook): DispatchKind {
  * - A TOOL gate (`bash-gate`, `file-gate`) blocks. A gate that cannot run must
  *   not let calls through: a protection that silently stops working is worse
  *   than one that is known to be missing. A tool gate refuses only the tool it
- *   gates, so the repair (a file write, or `vigiles compile` in Bash) goes
+ *   gates, so the repair (a file write, or `testbud compile` in Bash) goes
  *   through the other tool.
  * - Every other role continues. An inject or a react only adds a reminder; a
  *   prompt-gate or a stop-gate fires where a refusal leaves nothing to repair
@@ -1660,7 +1660,7 @@ function renderSettingsBlock(
  * prompt as `""` and allows everything; a stop-gate on `SessionStart` exits 2
  * into an event that ignores it; a file-gate on `Stop` matches a tool on an
  * event that carries none. All six compiled clean, `lint` and `audit` found
- * zero, and `tsc` — which `vigiles compile` does not run — caught one.
+ * zero, and `tsc` — which `testbud compile` does not run — caught one.
  *
  * THREE VERDICTS, and the third is the point:
  * - `dead` — the harness's own table says this cannot work. A compile error.
@@ -1806,7 +1806,7 @@ export function compileHookProgram(
   //
   // `tsc` rejects the excess property, which is why this looked covered. It is
   // not: a compiled hook is often `.mjs` (this repo's own two are), and
-  // `vigiles compile` does not run `tsc` at all — so for a JS author the type
+  // `testbud compile` does not run `tsc` at all — so for a JS author the type
   // was never in the path. Same defect, different population; the rule the
   // repo already states as prevent-at-stage-1 AND detect-at-stage-3.
   if (!("role" in hook) && "match" in hook) {
@@ -1854,12 +1854,12 @@ export function compileHookProgram(
   }
   // A hook registered under an event the harness never fires is dead — reject
   // it. AUTHORING is a closed world (you are writing this hook now, against the
-  // vigiles you have), so an unrecognised event is still an error — the typo
+  // testbud you have), so an unrecognised event is still an error — the typo
   // guarantee this exists for. What changed on 2026-08-17 is the catalog it
   // asks: this used to throw on `Setup`, `PostCompact`, `ConfigChange` and 19
-  // other REAL events, because vigiles held 9 of the vendor's 31. The fix is the
+  // other REAL events, because testbud held 9 of the vendor's 31. The fix is the
   // right vocabulary, not a weaker check. A genuinely newer event still fails
-  // here, and now says so — the message names vigiles's capture as the thing
+  // here, and now says so — the message names testbud's capture as the thing
   // that may be stale, instead of asserting the event does not exist.
   if (opts.dialect) {
     const fatal = authoringIssues(verifyHookEvents([on], opts.dialect));
@@ -1888,7 +1888,7 @@ export function compileHookProgram(
         BUILTIN_PROVIDERS,
       ).join(
         ", ",
-      )}; a provider() ref must resolve to a .vigiles/providers/ file, or use provide()/dangerously() inline (see research/hook-context-providers.md).`,
+      )}; a provider() ref must resolve to a .testbud/providers/ file, or use provide()/dangerously() inline (see research/hook-context-providers.md).`,
     );
   }
   // An inline provide() whose command isn't provably read-only must be acknowledged.
@@ -1907,7 +1907,7 @@ export function compileHookProgram(
   // forget it (#312).
   const handler = compiledHandler(
     wireHookCommand(
-      opts.gateCommand ?? "npx vigiles hook-runtime run-program",
+      opts.gateCommand ?? "npx testbud hook-runtime run-program",
       dispatchKind(hook),
       opts.hookFailureWiring,
     ),
@@ -2184,7 +2184,7 @@ export function undecidablePathWarning(
   )
     return undefined;
   return (
-    `vigiles: no project root — neither $CLAUDE_PROJECT_DIR nor the event's ` +
+    `testbud: no project root — neither $CLAUDE_PROJECT_DIR nor the event's ` +
     `\`cwd\` was set, and the event carries an ABSOLUTE file_path (${filePath}). ` +
     `Repo-relative prefixes in this hook cannot match it, so the hook is ` +
     `deciding on less than it looks like it is. Set CLAUDE_PROJECT_DIR.`
@@ -2854,7 +2854,7 @@ export function runReact<
 // so this evaluates it with NO subprocess and NO model (vs `runHook`, which
 // spawns the real CLI runtime). Dispatches by role so a test never has to pick
 // `decideProgram` vs `decideFileGate` vs `runReact`/`runInject` by hand — the
-// in-process twin of the `vigiles hook-runtime run-program` CLI.
+// in-process twin of the `testbud hook-runtime run-program` CLI.
 // ---------------------------------------------------------------------------
 
 /**
@@ -3009,7 +3009,7 @@ export function hookSource(hook: AnyHook): string | undefined {
  * Evaluate a compiled hook against a raw event, in-process, dispatching by role:
  * a gate → its `Decision`, an inject → the injected context text, a react → its
  * (effect-classified) `Reaction`. Pure — no subprocess, no model. Tests reach it
- * through the counted runner of the same name on `vigiles/hook/testing`.
+ * through the counted runner of the same name on `testbud/hook/testing`.
  *
  * @public
  */
@@ -3061,7 +3061,7 @@ export function runHookProgram(
 // `verifyStampOrRefuse` makes a compiled hook refuse to run once its source no
 // longer matches its stamp. That is correct for tampering, but it wedges the
 // AUTHOR: if the hook is a PreToolUse Bash gate wired into the same repo, editing
-// its source makes it block EVERY Bash command — including `vigiles compile`,
+// its source makes it block EVERY Bash command — including `testbud compile`,
 // the only command that regenerates the stamp. Observed 2026-08-03; the only
 // escape was hand-editing `.claude/settings.json` to unwire the gate, compile,
 // and rewire.
@@ -3200,7 +3200,7 @@ export interface HookRepoPaths {
   /**
    * The actual files whose breakage can wedge THIS hook's module resolution,
    * already resolved by the caller: the `package.json` at every ancestor of the
-   * hook, plus the repo's `.vigilesrc.json`. Node walks that chain, so a
+   * hook, plus the repo's `.testbudrc.json`. Node walks that chain, so a
    * monorepo package's own `package.json` is on it and a sibling checkout's is
    * not.
    */
@@ -3278,13 +3278,13 @@ function repairTargetOf(event: RawHookEvent): string | null {
  * a file write.
  *
  * 🔴 THIS USED TO ADMIT A BASH COMMAND, AND THAT WAS THE WHOLE PROBLEM. The
- * escape accepted `vigiles compile …`, and recognising a trusted ACTION from an
+ * escape accepted `testbud compile …`, and recognising a trusted ACTION from an
  * untrusted STRING produced five findings in a row, each fix correct and each
  * followed by another: `.some()` over the leaves → the operand (`compile
  * /tmp/payload.spec.ts`, which `loadSpec` imports) → the executable path
- * (`/tmp/vigiles compile`) → the working directory (`cd /tmp/evil && vigiles
+ * (`/tmp/testbud compile`) → the working directory (`cd /tmp/evil && testbud
  * compile`). The degrees of freedom in a command string are unbounded — argv,
- * cwd, PATH, `node_modules` resolution, a hostile `.vigilesrc.json`, a shell
+ * cwd, PATH, `node_modules` resolution, a hostile `.testbudrc.json`, a shell
  * function — so no amount of parsing closes the class. Two more constraints
  * predict two more findings.
  *
@@ -3295,10 +3295,10 @@ function repairTargetOf(event: RawHookEvent): string | null {
  * `verifyStampOrRefuse` return early, so the hook LOADS AND ENFORCES again —
  * `ls` passed and `git push --force` was still denied with the hook's own reason.
  * The repo is unwedged by a file write, and the gate is back on duty; the author
- * then runs `vigiles compile` through the NORMAL gate, needing no escape at all.
+ * then runs `testbud compile` through the NORMAL gate, needing no escape at all.
  *
  * MEASURED the same day on the load-wedge fixture: with `package.json` holding
- * conflict markers, `vigiles compile <hook>` exits 1 —
+ * conflict markers, `testbud compile <hook>` exits 1 —
  * `Cannot load hook …: Invalid package config` — because compile has to load the
  * hook through the same broken resolver the runtime just failed on. The command
  * the escape existed to permit CANNOT repair that wedge. It was pure liability.
@@ -3311,7 +3311,7 @@ function repairTargetOf(event: RawHookEvent): string | null {
  * ## What is accepted here
  *
  * A write whose target is the hook's own source, or its stamp sidecar
- * (`.vigiles/hooks/<basename>.json`). Both are repo-owned paths derived from the
+ * (`.testbud/hooks/<basename>.json`). Both are repo-owned paths derived from the
  * file the runtime was invoked with, never from the event.
  *
  * 🔴 SCOPE IS NOT THE SAME QUESTION AS EXECUTION. A previous round defended a
@@ -3359,7 +3359,7 @@ export function isStampRepairEvent(
  * a ref. `.git/hooks/*` is writable by exactly the actor this door assumes —
  * whoever could wedge the repo in the first place — so the whitelist was an
  * arbitrary-execution path standing open precisely while the gate enforced
- * nothing. Same shape as the `vigiles compile` escape one layer down: a command
+ * nothing. Same shape as the `testbud compile` escape one layer down: a command
  * believed inert because of what it MEANS rather than what it DOES.
  *
  * ## Why the replacement is a write, not a safer command
@@ -3384,7 +3384,7 @@ export function isStampRepairEvent(
  * is `npm ci`, which is exactly what the gate refuses. Letting a lockfile
  * install through was proposed and rejected, for four reasons:
  *
- * - Like `git merge --abort` and `vigiles compile` above, it would be allowed for
+ * - Like `git merge --abort` and `testbud compile` above, it would be allowed for
  *   what it is meant to do, not for what it can do. An install runs the
  *   lifecycle scripts of every package in the lockfile, which is more than the
  *   `.git/hooks/*` scripts that got the git commands removed.
@@ -3405,7 +3405,7 @@ export function isStampRepairEvent(
  *
  * A write to the hook's own source, its stamp sidecar, or one of
  * {@link HARNESS_CONFIG_FILES}. That set is COMPLETE for a compiled hook rather
- * than a guess: `checkHookImports` rejects every import but `vigiles/hook`, so the
+ * than a guess: `checkHookImports` rejects every import but `testbud/hook`, so the
  * load path is the hook file plus the config that resolves that specifier —
  * nothing else can break it.
  *
@@ -3424,7 +3424,7 @@ export function isStampRepairEvent(
  * {@link HARNESS_CONFIG_FILES} so the floor case can never be argued away).
  *
  * ⚠️ THE HOOK'S OWN PATH DOES NOT GIVE THE ROOT, so the caller passes it. A hook
- * lives at `.claude/hooks/…`, `.vigiles/hooks/…`, a plugin subdirectory or the
+ * lives at `.claude/hooks/…`, `.testbud/hooks/…`, a plugin subdirectory or the
  * repo root itself; there is no fixed depth to walk up, and finding a `.git`
  * marker would mean reading disk, which core does not do. Nor would a
  * git-derived root be RIGHT: `verifyStampOrRefuse` reads the hook and its stamp

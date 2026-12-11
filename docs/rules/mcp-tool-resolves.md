@@ -9,13 +9,13 @@ provides that server.
 That config is outside the repository, so an undeclared server is **not
 provably dead**: a plugin may rely on the user configuring `context7` or
 `playwright` on purpose. The rule is therefore a **nudge**: a warning that
-never gates and is never raised to `error` by `vigiles:recommended`. `vigiles audit`
+never gates and is never raised to `error` by `testbud:recommended`. `testbud audit`
 shows it as an advisory line in the Structure ring that costs nothing.
 
 This is the **MCP half of the tool cross-reference**:
 [`subagent-tool-contract`](subagent-tool-contract.md) verifies a subagent's _built-in_
 tools but passes any `mcp__*` token through unchecked; this rule verifies the MCP
-half. Same detector `vigiles audit` uses (`verifyMcpToolServers` in
+half. Same detector `testbud audit` uses (`verifyMcpToolServers` in
 `src/core/mcp-tool.ts`) — one detector, two callers.
 
 ## What it flags
@@ -59,7 +59,7 @@ Three guards, each grounded in a real plugin from the mid-2026 sweep:
 
 | Value              | Behavior                                                      |
 | ------------------ | ------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on an undeclared MCP server |
+| `"error"`          | `testbud lint` exits non-zero (2) on an undeclared MCP server |
 | `"warn"` (default) | Prints a warning, exits 0                                     |
 | `false`            | Skip the check                                                |
 

@@ -36,7 +36,7 @@ const run = (args: string[]) =>
   spawnSync("node", [CLI, ...args], { cwd: dir, encoding: "utf8" });
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-spec-refs-surfaces-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-spec-refs-surfaces-"));
   writeFileSync(join(dir, "TARGET.md"), "# the file the skill points at\n");
   writeFileSync(
     join(dir, "SKILL.md.spec.ts"),

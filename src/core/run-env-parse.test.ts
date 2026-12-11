@@ -76,7 +76,7 @@ test("the deprecated inherit and ephemeral still parse, as their local forms, wi
 });
 
 test("a bare docker env parses to the docker kind, with no warning", () => {
-  // Guards: a container needs no options (vigiles builds the image).
+  // Guards: a container needs no options (testbud builds the image).
   assert.deepEqual(parse({ kind: "docker" }), {
     env: { kind: "docker" },
     written: "docker",

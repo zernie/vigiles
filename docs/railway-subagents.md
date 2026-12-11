@@ -2,7 +2,7 @@
 
 > The README has the pitch; this is the full guide. A **subagent** is the one
 > agent primitive with a real boundary — it runs in its own context and **returns**
-> a result to the orchestrator. vigiles lets you type that return as a
+> a result to the orchestrator. testbud lets you type that return as a
 > `Result<ok, err>`, so the orchestrator's control flow is **deterministic** and a
 > test **asserts** the outcome instead of paying an LLM to judge prose.
 >
@@ -35,8 +35,8 @@ A subagent does probabilistic work, but the orchestrator's question is binary:
 slow, metered, non-deterministic. A **typed Result contract** turns it into a
 deterministic assert:
 
-- The subagent finishes its turn with a typed block — `vigiles:ok` on the success
-  track, `vigiles:err` on the error track.
+- The subagent finishes its turn with a typed block — `testbud:ok` on the success
+  track, `testbud:err` on the error track.
 - The orchestrator (or a test) **parses** that block into a discriminated union and
   knows, deterministically, which track it's on.
 
@@ -52,7 +52,7 @@ typed value on one track.
 `output`. Field types are `"string" | "number" | "boolean" | "string[]"`.
 
 ```ts
-import { experimental_agent, file, prose } from "vigiles/spec";
+import { experimental_agent, file, prose } from "testbud/spec";
 const { result } = experimental_agent;
 
 export default experimental_agent({
@@ -66,15 +66,15 @@ export default experimental_agent({
   ),
   body: prose`
     Implement the change described in the task. When done, finish your turn with
-    the vigiles:ok block listing the files you changed; if you cannot, emit
-    vigiles:err with the reason. See ${file("docs/spec-format.md")}.
+    the testbud:ok block listing the files you changed; if you cannot, emit
+    testbud:err with the reason. See ${file("docs/spec-format.md")}.
   `,
 });
 ```
 
 ## What it compiles to
 
-`vigiles compile` renders the contract into the subagent's system prompt as an
+`testbud compile` renders the contract into the subagent's system prompt as an
 `## Output contract` section — the literal blocks the worker must end its turn with:
 
 ````md
@@ -84,13 +84,13 @@ Finish your turn with exactly one fenced block — success or error.
 
 On success:
 
-```vigiles:ok
+```testbud:ok
 { "files": string[], "summary": string }
 ```
 
 On error:
 
-```vigiles:err
+```testbud:err
 { "reason": string, "step": string }
 ```
 ````
@@ -105,7 +105,7 @@ track — no loop combinator, so it always terminates and every `delegate()` tar
 is resolved against the real agent specs at compile time.
 
 ```ts
-import { experimental_agent } from "vigiles/spec";
+import { experimental_agent } from "testbud/spec";
 const { railway, delegate } = experimental_agent;
 
 export default railway({
@@ -122,7 +122,7 @@ export default railway({
 });
 ```
 
-The success track flows worker → worker; the first `vigiles:err` short-circuits to
+The success track flows worker → worker; the first `testbud:err` short-circuits to
 `recover` (up to `max` times), and an exhausted failure routes to `onError`. The
 whole thing is a finite tree — termination is readable off the value, the thing an
 ultra-plan's generated script can't guarantee. See the runnable dogfood:
@@ -149,10 +149,10 @@ markdown or YAML railway can do this; it is a cross-reference only types can car
 Each consumer declares the fields it reads from its predecessor with `experimental_needs(...)`,
 paired to its agent via `experimental_pipeStep(agent, experimental_needs(...))`:
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { experimental_agent } from "vigiles/spec";
+import { experimental_agent } from "testbud/spec";
 const {
   result,
   pipe: experimental_pipe,
@@ -245,7 +245,7 @@ The type-level proof (a correct pipeline + the three `@ts-expect-error` failures
 `experimental_pipe(...)` checks handoffs **within one file** (the agent objects are in scope).
 When each agent lives in its **own** `*.spec.ts` and a `railway()` composes them by
 **name**, the same check is lifted to the **whole-harness registry** that
-[`vigiles generate harness`](cli.md#generate-harness-dir-out) emits — so a
+[`testbud generate harness`](cli.md#generate-harness-dir-out) emits — so a
 **cross-file** handoff mismatch is a `tsc` error too.
 
 Declare the handoff with the optional 3rd argument of `delegate()` — the same
@@ -253,7 +253,7 @@ Declare the handoff with the optional 3rd argument of `delegate()` — the same
 success-track step's agent `result().ok` SUPPLIES it:
 
 ```ts
-import { experimental_agent } from "vigiles/spec";
+import { experimental_agent } from "testbud/spec";
 const { railway, delegate, needs: experimental_needs } = experimental_agent;
 
 // agents/planner.md.spec.ts emits result({ steps: "string[]" }, …)
@@ -272,12 +272,12 @@ export default railway({
 });
 ```
 
-Run `vigiles generate harness` over the agents directory; the generated
+Run `testbud generate harness` over the agents directory; the generated
 `harness.gen.ts` carries one shallow per-pair assertion
 (`Handoff<OkOf<typeof registry["planner"]>, { steps: "string[]" }>`). If the
 producer's `ok` is missing the field or has the wrong type, `tsc` rejects the gen
 file naming it (`__handoff_error: { __missing: "steps" }` /
-`{ __mismatch: "steps", expected: …, got: … }`) — **no vigiles run, across files,
+`{ __mismatch: "steps", expected: …, got: … }`) — **no testbud run, across files,
 in your editor**. The check is **opt-in per edge**: a `delegate()` with no `experimental_needs`
 generates and behaves exactly as before. It's scoped to the **linear success
 track** for now — `recover`/`onError` edges consume an `err`, not the prior `ok`,
@@ -291,8 +291,8 @@ This is the payoff: a `result()` contract replaces
 no key.
 
 ```ts
-import { experimental_agent, experimental_assertAgentOk } from "vigiles/spec";
-import { check, assertChecks } from "vigiles";
+import { experimental_agent, experimental_assertAgentOk } from "testbud/spec";
+import { check, assertChecks } from "testbud";
 const { result } = experimental_agent;
 
 const implementer = result(
@@ -339,7 +339,7 @@ contract renders. The gate is enforced at compile — an `output` without
 `context: "fork"` is an error, because an inline skill has no return to type:
 
 ```ts
-import { experimental_agent, experimental_skill } from "vigiles/spec";
+import { experimental_agent, experimental_skill } from "testbud/spec";
 const { result } = experimental_agent;
 
 export default experimental_skill({

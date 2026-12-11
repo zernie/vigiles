@@ -1,10 +1,10 @@
 /**
- * Testing a COMPILED hook in-process — the runner and the check behind `vigiles/hook/testing`.
+ * Testing a COMPILED hook in-process — the runner and the check behind `testbud/hook/testing`.
  *
  * `experimental_loadHook(file)` loads the hook the way the runtime does,
  * `runHookProgram(hook, event)` runs it on a raw event, and the check
  * `experimental_decision(...)` asserts on the outcome through `assertChecks` /
- * `toPass`: no subprocess, no model. They are NOT on `vigiles/hook`:
+ * `toPass`: no subprocess, no model. They are NOT on `testbud/hook`:
  * that entry is the only import a compiled hook may have, so anything on it is
  * reachable from inside every hook (src/hook-entry-effects.test.ts). This module
  * still stays small, because the CLI runner loads it beside the hook under test:
@@ -32,17 +32,17 @@ function describeOutcome(o: HookProgramOutcome): string {
 }
 
 /**
- * Run a COMPILED hook (a `vigiles/hook` program) on one raw event, in-process —
+ * Run a COMPILED hook (a `testbud/hook` program) on one raw event, in-process —
  * no subprocess, no model — and return its outcome, dispatched by role
  * (`{ kind: "decision" | "injection" | "reaction", … }`). Assert on it with
  * `experimental_decision(...)`:
  *
  * ```ts
- * import { assertChecks } from "vigiles";
+ * import { assertChecks } from "testbud";
  * import { experimental_decision, experimental_loadHook, runHookProgram }
- *   from "vigiles/hook/testing";
+ *   from "testbud/hook/testing";
  *
- * const hook = await experimental_loadHook(".vigiles/hooks/guard.hook.mjs");
+ * const hook = await experimental_loadHook(".testbud/hooks/guard.hook.mjs");
  * assertChecks(runHookProgram(hook, event), [experimental_decision("deny")]);
  * ```
  *
@@ -59,7 +59,7 @@ function describeOutcome(o: HookProgramOutcome): string {
  * and recording there would fire outside any test. This runner is the only
  * place that has both facts — the hook is about to be evaluated, and (when it
  * came from `experimental_loadHook`) we know its file. A compiled hook cannot
- * import `vigiles/hook/testing`, so it never runs in production.
+ * import `testbud/hook/testing`, so it never runs in production.
  *
  * ⚠️ A hook built in-process rather than loaded from disk has no file to name,
  * so nothing is attributed and nothing is invented — a missed record, never a

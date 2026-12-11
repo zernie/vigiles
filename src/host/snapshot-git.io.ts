@@ -6,7 +6,7 @@
  *   inherited `GIT_*` dropped. Used only to LIST (`ls-files`, `check-attr`):
  *   these run no filter driver and no hook, and the user's ignores are the
  *   point.
- * - `vigiles(dir)`: config off (`./git-env.io.ts`). Used to read stored bytes
+ * - `testbud(dir)`: config off (`./git-env.io.ts`). Used to read stored bytes
  *   (`ls-tree`, `cat-file`) and for everything run in the copy.
  *
  * Commit mode writes a commit's STORED bytes: no attribute, no filter. A path
@@ -56,8 +56,8 @@ export const user = (cwd: string, input?: string): GitCall => ({
   ...(input === undefined ? {} : { input }),
 });
 
-/** vigiles's git: the user's global and system config off. */
-export const vigiles = (cwd: string, input?: string): GitCall => ({
+/** testbud's git: the user's global and system config off. */
+export const testbud = (cwd: string, input?: string): GitCall => ({
   cwd,
   env: gitEnv(),
   ...(input === undefined ? {} : { input }),
@@ -144,7 +144,7 @@ function nextBlob(
 /** The stored bytes of each blob, in order, from one `cat-file --batch`. */
 function readBlobs(dir: string, shas: readonly string[]): readonly Buffer[] {
   if (shas.length === 0) return [];
-  const out = git(vigiles(dir, `${shas.join("\n")}\n`), [
+  const out = git(testbud(dir, `${shas.join("\n")}\n`), [
     "cat-file",
     "--batch",
   ]);
@@ -185,7 +185,7 @@ function refuseFiltered(
 /** `ref`'s stored bytes of `dir`, written into `dest`; submodules at their own commit. */
 export function copyCommit(dir: string, ref: string, dest: string): void {
   const entries = parseEntries(
-    split0(git(vigiles(dir), ["ls-tree", "-r", "-z", ref])),
+    split0(git(testbud(dir), ["ls-tree", "-r", "-z", ref])),
   );
   const blobs = entries.filter((e) => e.mode !== GITLINK);
   refuseFiltered(dir, ref, blobs);

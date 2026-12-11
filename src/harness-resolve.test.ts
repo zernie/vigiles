@@ -1,10 +1,10 @@
 /**
- * A harness resolves its bare `vigiles` import from the CLI's own install (#184).
+ * A harness resolves its bare `testbud` import from the CLI's own install (#184).
  *
- * The report: a harness does `import { runHook } from "vigiles"`, so the package
+ * The report: a harness does `import { runHook } from "testbud"`, so the package
  * must sit in a `node_modules` Node can reach. In a repo that already has a
  * `package.json`, the obvious way to put it there installs the WHOLE dependency
- * tree — measured at 840 packages in 2 minutes where vigiles alone is 42, with
+ * tree — measured at 840 packages in 2 minutes where testbud alone is 42, with
  * one run sitting 11 minutes in that step before being cancelled. The reporter's
  * workaround was installing to a directory outside the workspace and symlinking
  * the tree back in.
@@ -53,11 +53,11 @@ function runTest(): { code: number; out: string } {
   }
 }
 
-test("a harness importing `vigiles` runs with NO project install (#184)", () => {
+test("a harness importing `testbud` runs with NO project install (#184)", () => {
   // The load-bearing case: no package.json, no node_modules, nothing installed.
   writeFileSync(
     join(dir, "probe.harness.mjs"),
-    `import { runHook } from "vigiles";\n` +
+    `import { runHook } from "testbud";\n` +
       `const r = runHook("exit 2", { hook_event_name: "PreToolUse", tool_name: "Bash" }, { sandbox: { dangerouslyUnsandboxed: "a deny-all probe" } });\n` +
       `if (!r.blocked) { console.error("guard did not block"); process.exit(1); }\n` +
       `console.log("resolved and ran");\n`,
@@ -75,12 +75,12 @@ test("a harness importing `vigiles` runs with NO project install (#184)", () => 
 });
 
 test("a subpath import resolves through the package's own exports map", () => {
-  // Not a guessed file path: `vigiles/spec` must obey the same `exports`
+  // Not a guessed file path: `testbud/spec` must obey the same `exports`
   // contract it would from a normal install, or the rescue would work for the
   // root specifier and quietly fail for every subpath.
   writeFileSync(
     join(dir, "sub.harness.mjs"),
-    `import { instructionFile } from "vigiles/spec";\n` +
+    `import { instructionFile } from "testbud/spec";\n` +
       `if (typeof instructionFile !== "function") process.exit(1);\n` +
       `console.log("subpath ok");\n`,
   );
@@ -90,7 +90,7 @@ test("a subpath import resolves through the package's own exports map", () => {
 });
 
 test("an unrelated missing package is NOT rescued and NOT passed", () => {
-  // The other half. The hook rescues ONLY the vigiles specifier; if it swallowed
+  // The other half. The hook rescues ONLY the testbud specifier; if it swallowed
   // or mis-resolved anything else, a harness with a real missing dependency would
   // fail somewhere confusing instead of at its own import.
   //

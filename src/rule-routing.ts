@@ -23,7 +23,7 @@
  *              but it is NOT guaranteed (the gate may abstain). This is the
  *              bucket audit must present clearly as "hard", never as done.
  *
- * NB "compile" is NOT used here — `vigiles compile` is the unrelated spec→markdown
+ * NB "compile" is NOT used here — `testbud compile` is the unrelated spec→markdown
  * verb. Synthesis is its own opt-in tier; the mechanism value is `synthesize`.
  *
  * HONESTY BY CONSTRUCTION: the deterministic tier NEVER claims a rule is
@@ -179,7 +179,7 @@ const HOOK_CUES: readonly RegExp[] = [
   /\b(never|do not|don'?t)\s+run\b[^.\n]{0,30}\b(directly|instead)\b/i,
   /\b(never|do not|don'?t)\s+run\b[^.\n]{0,20}`?(eslint|prettier|npm|npx|cargo|yarn|pnpm|pip|black|ruff)\b/i,
   /\buse\b\s+`?[\w:.-]+`?\s+(instead of|not|over|rather than)\s+`?(npm|npx|cargo|yarn|pnpm|eslint|prettier)\b/i,
-  // — regenerate-on-change guard (vigiles's own guard() path→cmd shape: "run X
+  // — regenerate-on-change guard (testbud's own guard() path→cmd shape: "run X
   //   after/when Y changes") — the single biggest missed-hook pattern in the OSS
   //   dogfood. Both clause orders; the trigger MUST be a change-verb so a benign
   //   "run it when ready" doesn't match.

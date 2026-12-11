@@ -2,11 +2,11 @@
 name: debug-my-harness
 allowed-tools: Read, Glob, Grep
 disallowed-tools: WebFetch, WebSearch, Bash
-description: Diagnose why an agent harness misbehaved by reading the local flight-recorder ledger (.vigiles/runs.jsonl) — which skills fired or got hijacked, which hooks blocked or wrongly allowed, which subagent tool-contract violations happened, and how a skill's trigger rate moved. Use when asked why a skill stopped firing, why a hook didn't block, why the wrong skill ran, or to debug/investigate what the harness actually did. NOT for writing new rules (use strengthen) or editing the spec (use edit-spec).
+description: Diagnose why an agent harness misbehaved by reading the local flight-recorder ledger (.testbud/runs.jsonl) — which skills fired or got hijacked, which hooks blocked or wrongly allowed, which subagent tool-contract violations happened, and how a skill's trigger rate moved. Use when asked why a skill stopped firing, why a hook didn't block, why the wrong skill ran, or to debug/investigate what the harness actually did. NOT for writing new rules (use strengthen) or editing the spec (use edit-spec).
 ---
 
 Diagnose harness misbehavior from the **flight recorder** — the local, append-only ledger
-at `.vigiles/runs.jsonl` that vigiles writes as your harness runs. It records what actually
+at `.testbud/runs.jsonl` that testbud writes as your harness runs. It records what actually
 happened, so you debug from evidence instead of guessing.
 
 ## What's in the ledger
@@ -23,9 +23,9 @@ One JSON record per line, each with a `kind`:
 
 ### Step 1: Read the ledger
 
-Read `.vigiles/runs.jsonl` (JSONL — one record per line; tolerate a torn last line). If it's
+Read `.testbud/runs.jsonl` (JSONL — one record per line; tolerate a torn last line). If it's
 absent or empty, say so — there's nothing recorded yet; suggest running the harness (or
-`vigiles audit`) first. Do NOT fabricate records.
+`testbud audit`) first. Do NOT fabricate records.
 
 ### Step 2: Answer the specific question, evidence-first
 

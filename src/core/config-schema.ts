@@ -1,5 +1,5 @@
 /**
- * `.vigilesrc.json`, AS A SCHEMA — the one place the config's shape, its
+ * `.testbudrc.json`, AS A SCHEMA — the one place the config's shape, its
  * defaults and its error messages live.
  *
  * 🔴 WHY A SCHEMA AND NOT THE HAND-WRITTEN CHECKS IT REPLACED. `loadConfig` used
@@ -8,7 +8,7 @@
  * it had never heard of. MEASURED on this repo's own CLI before the change:
  *
  * ```
- * $ echo '{"surfaceRootz":[".ai"]}' > .vigilesrc.json && vigiles audit .
+ * $ echo '{"surfaceRootz":[".ai"]}' > .testbudrc.json && testbud audit .
  * (no complaint about the unknown key — exit 0)
  * ```
  *
@@ -17,7 +17,7 @@
  * happening inside the tool, so the shape is now DECLARED and anything outside
  * it is named out loud.
  *
- * THE TYPE IS DERIVED FROM THIS, not written beside it: `VigilesConfigOf` is
+ * THE TYPE IS DERIVED FROM THIS, not written beside it: `TestbudConfigOf` is
  * the static keys' `z.output` plus the rule set's own entries (see `./types.ts`),
  * so a field cannot exist in the type and not in the validator, which is how
  * `surfaceRoots` ended up documented in `docs/cli.md` for a week after it
@@ -36,7 +36,7 @@
  * `require`. The deferral was tried and is recorded there rather than here,
  * because the reason it was dropped is a property of the two worlds this code
  * runs in, not of this file. What matters here: the genuinely hot rail — a
- * compiled hook's decision, `vigiles hook-runtime run-program`, one fresh
+ * compiled hook's decision, `testbud hook-runtime run-program`, one fresh
  * process per matching tool call — never loads the verb barrel and therefore
  * never loads this module (`src/cli.ts` branches first;
  * `src/hook-runtime-graph.test.ts` fails the day that stops being true). The
@@ -51,7 +51,7 @@ import { configDefault, type RuleGroups, type RuleSpec } from "./rule.js";
 import type { RuleSeverity, RuleWithOptions } from "./types.js";
 
 /** The config file; the directory holding it is a project root. */
-export const PROJECT_CONFIG_FILE = ".vigilesrc.json";
+export const PROJECT_CONFIG_FILE = ".testbudrc.json";
 
 // ---------------------------------------------------------------------------
 // Primitives
@@ -163,7 +163,7 @@ export type HarnessDeclarationShape = z.infer<typeof harnessDeclarationSchema>;
 export const DEFAULT_RULE_MARKERS = ["headings", "checkboxes"] as const;
 
 /**
- * The keys of `.vigilesrc.json` that do not depend on the rule set, in the
+ * The keys of `.testbudrc.json` that do not depend on the rule set, in the
  * order the "Known: …" list prints them (it is capped, so the keys people
  * misspell most come first). `rules`, `overrides` and `extends` are built from
  * the rule set by {@link configFor} and slotted in around these.
@@ -210,7 +210,7 @@ const configTailKeys = {
   audit: z.object({ measure: z.boolean().optional() }).strict().optional(),
   eval: z.object({ apiVersion: z.number().optional() }).strict().optional(),
   /**
-   * `vigiles test --changed=<ref>`: globs (relative to where vigiles runs) whose change
+   * `testbud test --changed=<ref>`: globs (relative to where testbud runs) whose change
    * runs EVERY harness, on top of the built-in triggers (package.json, the
    * lockfiles, this file, the CI workflows). For an input a harness spawns or
    * reads from outside its own folder.
@@ -223,7 +223,7 @@ const configTailKeys = {
  * The editor's pointer at the published JSON Schema. Accepted, never read.
  *
  * 🔴 IT IS DECLARED HERE RATHER THAN EXCUSED IN THE UNKNOWN-KEY WALKER, and
- * the reason is that the walker is only half the surface. `dist/vigilesrc.
+ * the reason is that the walker is only half the surface. `dist/testbudrc.
  * schema.json` is generated FROM this schema by
  * `scripts/build-config-schema.mjs`, with `additionalProperties: false`, so
  * a key missing here is refused TWICE: once by the CLI, and once by the
@@ -231,10 +231,10 @@ const configTailKeys = {
  * `{"$schema": <the schema's own $id>, "harnesses": {"claude-code": {}}}`:
  *
  * ```
- * $ vigiles audit . --no-interactive
- * ✗ .vigilesrc.json: unknown key "$schema" in (top level). Known: …
+ * $ testbud audit . --no-interactive
+ * ✗ .testbudrc.json: unknown key "$schema" in (top level). Known: …
  * (exit 2)
- * $ # and the same document against dist/vigilesrc.schema.json:
+ * $ # and the same document against dist/testbudrc.schema.json:
  * additionalProperties: should NOT have additional properties ($schema)
  * ```
  *
@@ -280,7 +280,7 @@ export type RulesConfigOf<R extends readonly RuleSpec[]> = {
  * (type-only) by `./types.ts`; a key cannot be in the type and absent from the
  * validator.
  */
-export type VigilesConfigOf<Rules> = StaticConfig & {
+export type TestbudConfigOf<Rules> = StaticConfig & {
   rules: Rules;
   overrides?: readonly {
     readonly files: readonly string[];
@@ -298,9 +298,9 @@ export type ConfigParse<C> =
     };
 
 /**
- * `.vigilesrc.json` for one rule set — the schema, its presets and its
+ * `.testbudrc.json` for one rule set — the schema, its presets and its
  * defaults, BUILT from the rules a composition root hands in. `C` is the parsed
- * config's type: precise (`VigilesConfigOf<RulesConfigOf<typeof RULES>>`) at
+ * config's type: precise (`TestbudConfigOf<RulesConfigOf<typeof RULES>>`) at
  * the root, string-keyed in generic code.
  */
 export interface ConfigSet<C> {
@@ -311,7 +311,7 @@ export interface ConfigSet<C> {
   /** The preset names `extends` and `--preset=` accept, from the groups. */
   readonly presetNames: readonly string[];
   /**
-   * Parse a raw `.vigilesrc.json` value — THE one entry point every reader uses.
+   * Parse a raw `.testbudrc.json` value — THE one entry point every reader uses.
    *
    * 🔴 THE PRESET IS MERGED INTO THE RAW INPUT, BEFORE THE SCHEMA: after
    * parsing, every rule carries a value (the schema fills each default), so
@@ -378,10 +378,10 @@ function configSchemaOf(
 }
 
 /** The core config type: every rule, by a string id. */
-type VigilesConfig = VigilesConfigOf<RulesConfig>;
+type TestbudConfig = TestbudConfigOf<RulesConfig>;
 
 /**
- * Build `.vigilesrc.json` for a rule set: each rule's key with its default and,
+ * Build `.testbudrc.json` for a rule set: each rule's key with its default and,
  * for a rule with `options`, the `[severity, options]` form; `overrides` over
  * the same ids; `extends` over the groups' preset names.
  *
@@ -393,15 +393,15 @@ type VigilesConfig = VigilesConfigOf<RulesConfig>;
 export function configFor<const R extends readonly RuleSpec[]>(
   rules: R,
   groups: RuleGroups,
-): ConfigSet<VigilesConfigOf<RulesConfigOf<R>>> {
+): ConfigSet<TestbudConfigOf<RulesConfigOf<R>>> {
   const ruleNames = rules.map((r) => r.id);
   const presets = Object.values(groups).flatMap((g) => g.preset?.name ?? []);
   const presetNames = [...new Set(presets)];
   const schema = configSchemaOf(rules, presetNames);
   const presetRules = presetRulesOf(rules, groups);
   const complete = (
-    c: Readonly<VigilesConfig>,
-  ): c is VigilesConfigOf<RulesConfigOf<R>> =>
+    c: Readonly<TestbudConfig>,
+  ): c is TestbudConfigOf<RulesConfigOf<R>> =>
     ruleNames.every((id) => id in c.rules);
   return {
     schema,
@@ -412,7 +412,7 @@ export function configFor<const R extends readonly RuleSpec[]>(
         withPresetRules(raw, presetNames, presetRules, extraPresets),
       );
       if (!parsed.success) return parsed;
-      const data: Readonly<VigilesConfig> = parsed.data;
+      const data: Readonly<TestbudConfig> = parsed.data;
       if (!complete(data))
         throw new Error("configFor: a parsed config lost a rule");
       return { success: true, data };
@@ -467,8 +467,8 @@ function commaList(value: string): readonly string[] {
  * Parse the values of `--preset=` (each may be a comma list) into preset
  * names, through the SAME enum `extends` validates with, so the config file
  * and the command line refuse an unknown name with the same message. The
- * `vigiles:` prefix is optional on the command line: `--preset=experimental`
- * and `--preset=vigiles:experimental` are the same preset.
+ * `testbud:` prefix is optional on the command line: `--preset=experimental`
+ * and `--preset=testbud:experimental` are the same preset.
  */
 export function parsePresetFlags(
   known: readonly string[],
@@ -495,7 +495,7 @@ export function parsePresetFlags(
 }
 
 /**
- * A `.vigilesrc.json` that cannot be honoured as written.
+ * A `.testbudrc.json` that cannot be honoured as written.
  *
  * 🔴 IT HAS ITS OWN CLASS BECAUSE THE READER CATCHES EVERYTHING ELSE. A missing
  * file, an unreadable one and malformed JSON all mean "use the defaults", which
@@ -504,8 +504,8 @@ export function parsePresetFlags(
  * looks clean. A distinct class is what lets the CLI print it as a config error
  * and a hook rail downgrade it to a warning, from one throw site.
  */
-export class VigilesConfigError extends Error {
-  override readonly name = "VigilesConfigError";
+export class TestbudConfigError extends Error {
+  override readonly name = "TestbudConfigError";
 }
 
 // ---------------------------------------------------------------------------
@@ -632,7 +632,7 @@ export function formatConfigIssues(
       return unknownKeyLines(schema, issue);
     if (issue.code === "invalid_union") return unionLines(issue);
     return [
-      `.vigilesrc.json: ${pathLabel(issue.path ?? [])} — ${issue.message ?? "invalid"}.`,
+      `.testbudrc.json: ${pathLabel(issue.path ?? [])} — ${issue.message ?? "invalid"}.`,
     ];
   });
 }
@@ -652,10 +652,10 @@ function unknownKeyLines(
     // 32 names is not a list a reader uses either).
     const near = nearest(key, known);
     if (near !== undefined)
-      return `.vigilesrc.json: unknown key "${key}" in ${where}. Did you mean "${near}"?`;
+      return `.testbudrc.json: unknown key "${key}" in ${where}. Did you mean "${near}"?`;
     if (known.length === 0)
-      return `.vigilesrc.json: unknown key "${key}" in ${where}.`;
-    return `.vigilesrc.json: unknown key "${key}" in ${where}. Known: ${listCandidates(known)}.`;
+      return `.testbudrc.json: unknown key "${key}" in ${where}.`;
+    return `.testbudrc.json: unknown key "${key}" in ${where}. Known: ${listCandidates(known)}.`;
   });
 }
 
@@ -680,7 +680,7 @@ function unionLines(issue: ConfigIssue): readonly string[] {
     .filter((e) => (e.path ?? []).length >= 2 && e.code !== "invalid_union")
     .map(
       (e) =>
-        `.vigilesrc.json: ${pathLabel([...here, ...(e.path ?? [])])} — ${e.message ?? "invalid"}.`,
+        `.testbudrc.json: ${pathLabel([...here, ...(e.path ?? [])])} — ${e.message ?? "invalid"}.`,
     );
   return inner.length === 0 ? [badValueLine(issue)] : [...new Set(inner)];
 }
@@ -689,7 +689,7 @@ function unionLines(issue: ConfigIssue): readonly string[] {
 function badValueLine(issue: ConfigIssue): string {
   const accepted = acceptedValues(issue);
   return (
-    `.vigilesrc.json: ${pathLabel(issue.path ?? [])} is not one of the accepted values` +
+    `.testbudrc.json: ${pathLabel(issue.path ?? [])} is not one of the accepted values` +
     (accepted.length > 0 ? ` (${accepted.join(", ")}).` : ".")
   );
 }

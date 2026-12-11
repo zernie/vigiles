@@ -1,6 +1,6 @@
 /**
- * vigiles#460 through the real runtime, on EVERY registered harness protocol —
- * the process a harness spawns (`vigiles hook-runtime run-program`), its exit
+ * testbud#460 through the real runtime, on EVERY registered harness protocol —
+ * the process a harness spawns (`testbud hook-runtime run-program`), its exit
  * code and its JSON, read back by `runHook` under each adapter's protocol. The
  * decision itself is harness-neutral (`decideProgram`, unit tier:
  * `src/core/hook-program-nested-shell.test.ts`); this pins that each protocol

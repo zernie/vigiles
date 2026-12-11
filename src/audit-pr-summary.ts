@@ -1,6 +1,6 @@
 /**
  * The audit section of the GitHub Action's sticky PR comment and job summary
- * (#474): `vigiles audit --md` on one directory.
+ * (#474): `testbud audit --md` on one directory.
  *
  * Rendered from the versioned {@link AuditReport} — the product boundary the
  * HTML report and `--json` also render from — and never from terminal text, so
@@ -15,7 +15,7 @@
  * did not run.
  *
  * It starts with {@link AUDIT_SUMMARY_MARKER}. The Action includes the output
- * only when the marker is there, so an older vigiles (whose single-directory
+ * only when the marker is there, so an older testbud (whose single-directory
  * `--md` printed the terminal report) degrades to a one-line note instead of
  * pasting a terminal dump into the comment.
  */
@@ -39,7 +39,7 @@ import { arrow, ringBadges } from "./audit-pr-badges.js";
 import { notScoredLine } from "./score-core.js";
 
 /** The first line of every rendered section. */
-export const AUDIT_SUMMARY_MARKER = "<!-- vigiles-audit-summary -->";
+export const AUDIT_SUMMARY_MARKER = "<!-- testbud-audit-summary -->";
 
 /** How many items the section names before the collapsed list. */
 const TOP = 3;
@@ -99,22 +99,22 @@ export function parseBaseAudit(text: string | undefined): BaseAudit {
     return unavailable("the PR base has no harness to audit");
   const { overall, grade, categories } = parsed.snapshot.score;
   if (overall === null || grade === null)
-    return unavailable("the PR base has nothing vigiles grades");
+    return unavailable("the PR base has nothing testbud grades");
   return { kind: "report", score: { overall, grade, categories } };
 }
 
 function headline(report: AuditReport, base: Readonly<BaseAudit>): string {
   const { score } = report;
   if (score.grade === null)
-    return `### vigiles audit: not scored (${notScoredLine(score.notScored)})`;
+    return `### testbud audit: not scored (${notScoredLine(score.notScored)})`;
   const { grade, overall } = score;
   const now = `**${grade}** · ${String(overall)}/100`;
-  if (base.kind !== "report") return `### vigiles audit: ${now}`;
+  if (base.kind !== "report") return `### testbud audit: ${now}`;
   const b = base.score;
   if (b.overall === overall && b.grade === grade)
-    return `### vigiles audit: ${now} (unchanged from the PR base)`;
+    return `### testbud audit: ${now} (unchanged from the PR base)`;
   const moved = `${String(b.overall)} → ${String(overall)}${arrow(b.overall, overall)}`;
-  return `### vigiles audit: ${now} (base ${b.grade} → ${grade}, ${moved})`;
+  return `### testbud audit: ${now} (base ${b.grade} → ${grade}, ${moved})`;
 }
 
 /** Inline code that survives a backtick inside the value. */
@@ -179,7 +179,7 @@ function keptCount(lengths: readonly number[], budget: number): number {
 
 /** The line that names what a budget cut left out. */
 const cutLine = (n: number): string =>
-  `… and ${String(n)} more — run \`npx vigiles audit\` locally for the full list`;
+  `… and ${String(n)} more — run \`npx testbud audit\` locally for the full list`;
 
 /** One group as a table row: problem, fix and units in their own cells. */
 const groupRow = (g: FindingGroup): string =>
@@ -329,7 +329,7 @@ function whatToFix(report: AuditReport): readonly string[] {
 
 const HEADLESS =
   "<sub>Headless read: live MCP servers, skill trigger rate and your ESLint " +
-  "config need your consent and did not run. `npx vigiles audit` locally " +
+  "config need your consent and did not run. `npx testbud audit` locally " +
   "shows more.</sub>";
 
 /** The markdown section; first line {@link AUDIT_SUMMARY_MARKER}. */

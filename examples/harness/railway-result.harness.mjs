@@ -3,10 +3,10 @@
  * railway / Result payoff.
  *
  * A subagent with a `result()` contract is told (in its compiled system prompt)
- * to end its turn with exactly one fenced block — `vigiles:ok` on the success
- * track, `vigiles:err` on the error track:
+ * to end its turn with exactly one fenced block — `testbud:ok` on the success
+ * track, `testbud:err` on the error track:
  *
- *   ```vigiles:ok
+ *   ```testbud:ok
  *   { "files": ["src/parser.ts"], "summary": "added the parser, tests green" }
  *   ```
  *
@@ -23,7 +23,7 @@
  * assert over a real harness turn driven by a scripted mock model (needs the
  * `claude` binary, but NO API key — the mock stands in for the model).
  *
- *   npx vigiles test examples/harness/railway-result.harness.mjs
+ *   npx testbud test examples/harness/railway-result.harness.mjs
  */
 import assert from "node:assert/strict";
 import {
@@ -50,7 +50,7 @@ const implementer = result(
 
 const okOutput = [
   "Implemented the parser and ran the suite.",
-  "```vigiles:ok",
+  "```testbud:ok",
   '{ "files": ["src/parser.ts", "src/parser.test.ts"], "summary": "added the parser, tests green" }',
   "```",
 ].join("\n");
@@ -63,7 +63,7 @@ console.log(
 
 const errOutput = [
   "Could not finish — the build broke.",
-  "```vigiles:err",
+  "```testbud:err",
   '{ "reason": "tsc failed: 3 errors", "step": "implementer" }',
   "```",
 ].join("\n");
@@ -108,7 +108,7 @@ if (!claudeAvailable()) {
       {
         text: [
           "Done — shipped the change.",
-          "```vigiles:ok",
+          "```testbud:ok",
           '{ "files": ["a.ts"], "summary": "shipped" }',
           "```",
         ].join("\n"),

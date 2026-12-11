@@ -1,5 +1,5 @@
 /**
- * `vigiles audit` model trigger tier — the BEHAVIORAL column of the audit report.
+ * `testbud audit` model trigger tier — the BEHAVIORAL column of the audit report.
  *
  * Structural `scan`/`scanPlugin` is deterministic, no-model, CI-free — and stays
  * that way. This is the model-gated column that stacks on top: for each
@@ -125,7 +125,7 @@ export interface ProbeOptions {
  *
  * 🔴 THE ONE SANCTIONED STRING→ADAPTER CONVERSION. `opts.adapter` is the way in;
  * the deprecated `harness` NAME is accepted for one release because
- * `SelectionOptions` is public API (`vigiles/harness/claude-code`), and it is resolved
+ * `SelectionOptions` is public API (`testbud/harness/claude-code`), and it is resolved
  * HERE, through the registry, rather than compared to a literal anywhere.
  */
 function adapterFor(opts: {
@@ -489,7 +489,7 @@ export interface SelectionOptions {
   readonly adapter?: HarnessAdapter;
   /**
    * @deprecated Pass {@link SelectionOptions.adapter} instead. Kept for one
-   * release because this options type is public API (`vigiles/harness/claude-code`);
+   * release because this options type is public API (`testbud/harness/claude-code`);
    * a name is resolved through the registry, never compared to a literal.
    */
   readonly harness?: string;
@@ -545,7 +545,7 @@ async function placeOrRefuse(
 
 /** Why a runner the sandbox cannot start is refused where only the sandbox may run it. */
 const SANDBOX_CANNOT_START =
-  "this harness's agent cannot run in vigiles's sandbox yet (vigiles#1172), and this step runs only there";
+  "this harness's agent cannot run in testbud's sandbox yet (testbud#1172), and this step runs only there";
 
 /**
  * `runner` placed in the sandbox, or the refusal. Unlike {@link placedOrRefused}
@@ -578,9 +578,9 @@ function notConfined(
 ): string {
   /* v8 ignore start -- probePlan refuses every docker env, so a measurement is never placed in a container */
   if (execution.kind === "container")
-    return "this step runs only in vigiles's sandbox, not a container";
+    return "this step runs only in testbud's sandbox, not a container";
   /* v8 ignore stop */
-  return `this step runs only in vigiles's sandbox, and this run would have none (${evalSandboxLine({ kind: "unconfined", why: execution.why })})`;
+  return `this step runs only in testbud's sandbox, and this run would have none (${evalSandboxLine({ kind: "unconfined", why: execution.why })})`;
 }
 
 /**

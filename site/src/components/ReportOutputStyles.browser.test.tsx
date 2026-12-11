@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { Report, SAMPLE, type AuditReport } from "@vigiles/report-view";
+import { Report, SAMPLE, type AuditReport } from "@testbud/report-view";
 
 const withStyles = (
   outputStyles: AuditReport["inventory"]["outputStyles"],

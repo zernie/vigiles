@@ -197,9 +197,9 @@ test("malformed YAML → malformed:true AND still salvages a column-0 field", ()
   assert.equal(frontmatterScalar(fm, "description"), "Use the foo: bar tool");
 });
 
-test("a leading vigiles integrity comment before --- is tolerated", () => {
+test("a leading testbud integrity comment before --- is tolerated", () => {
   const fm = readFrontmatter(
-    "<!-- vigiles:sha256:abc compiled from x.spec.ts -->\n\n---\nname: a\n---\nbody\n",
+    "<!-- testbud:sha256:abc compiled from x.spec.ts -->\n\n---\nname: a\n---\nbody\n",
   );
   assert.equal(frontmatterScalar(fm, "name"), "a");
 });

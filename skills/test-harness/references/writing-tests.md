@@ -8,7 +8,7 @@ mistake that silently swallows failures.
 **Unit (`runHook`)** — hand a hook a synthesized event, assert the decision:
 
 ```ts
-import { runHook, check, assertChecks } from "vigiles";
+import { runHook, check, assertChecks } from "testbud";
 
 const r = runHook(hookCommand, {
   hook_event_name: "PreToolUse",
@@ -35,10 +35,10 @@ egress, but does NOT isolate reads of host files, and only under bwrap).
 mock model, assert the hook fired (or the context landed):
 
 ```ts
-import { runHarnessTest, check, assertChecks } from "vigiles";
+import { runHarnessTest, check, assertChecks } from "testbud";
 // `scriptModel` is the Claude-Code TRANSPORT, deliberately not re-exported from
 // the harness-agnostic root surface — import it from the harness package:
-import { scriptModel, claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { scriptModel, claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const r = await runHarnessTest(claudeCodeAdapter, {
   project: { files: {} },
@@ -60,9 +60,9 @@ An eval file **describes** its eval — it must never run one at the top level,
 because importing such a file spends real money. Write `<name>.eval.mjs`:
 
 ```ts
-import { defineEval, check } from "vigiles";
+import { defineEval, check } from "testbud";
 // paid_judged is a Check whose default judge bills; assertRates reads the report (free)
-import { paid_judged, assertRates } from "vigiles/eval";
+import { paid_judged, assertRates } from "testbud/eval";
 
 export default defineEval({
   runEval: {
@@ -80,15 +80,15 @@ export default defineEval({
 });
 ```
 
-Run it with `npx vigiles eval <file>` — never `node <file>`, which refuses.
+Run it with `npx testbud eval <file>` — never `node <file>`, which refuses.
 
 **Eval — relative (`runEval` + `assertImproves({ significant: true })`)** — when the question is
 _lift over no-skill_ (regression, or proving a change isn't noise): A/B the
 change on vs off and gate on significance, not eyeballing:
 
 ```ts
-import { defineEval } from "vigiles";
-import { assertImproves } from "vigiles/eval";
+import { defineEval } from "testbud";
+import { assertImproves } from "testbud/eval";
 
 export default defineEval({
   runEval: {
@@ -113,12 +113,12 @@ export default defineEval({
 
 Do **not** reach for `execFileSync` / `spawnSync` to drive the thing under test.
 The failure is quiet and repeats: `execFileSync` returns **stdout only** on
-success, while advisory output — including vigiles's own compiled-hook
+success, while advisory output — including testbud's own compiled-hook
 `notice()` — is written to **stderr**. A hand-rolled runner therefore reports a
 perfectly healthy react hook as **dead**, and an assertion about a warning can
 never pass. (Observed three times in one repo, twice after the first fix.)
 
-Every vigiles result already carries **both streams**, so the bug is
+Every testbud result already carries **both streams**, so the bug is
 unrepresentable:
 
 | Runner           | Result              | Carries                                             |
@@ -131,7 +131,7 @@ unrepresentable:
 Use **`runScript`** — it runs any command and reports what it did:
 
 ```ts
-import { runScript } from "vigiles";
+import { runScript } from "testbud";
 
 const r = runScript("bash scripts/check-links.sh", { cwd: repoDir });
 assert.equal(r.exitCode, 0);

@@ -1,14 +1,14 @@
 /**
- * vigiles — parse a subagent's railway result.
+ * testbud — parse a subagent's railway result.
  *
  * A subagent with a `result()` contract is told (in its compiled system prompt)
  * to end its turn with exactly one fenced block:
  *
- *   ```vigiles:ok
+ *   ```testbud:ok
  *   { "files": ["a.ts"], "summary": "done" }
  *   ```
  *
- * or `vigiles:err` for the error track. This module extracts and validates that
+ * or `testbud:err` for the error track. This module extracts and validates that
  * block — the single primitive the railway orchestrator and the harness-test
  * assertions (`experimental_assertAgentOk`, `check.experimental_agentResult`) both build on. Pure and
  * model-free: hand it the worker's text, get back a discriminated outcome.
@@ -33,14 +33,14 @@ export type ParsedAgentResult<
   | { readonly kind: "err"; readonly error: E }
   | { readonly kind: "malformed"; readonly reason: string };
 
-// Capture every vigiles:ok / vigiles:err fenced block; the LAST one is the
+// Capture every testbud:ok / testbud:err fenced block; the LAST one is the
 // worker's final answer (earlier ones may be illustrative in its reasoning).
 // The CLOSING fence must own its line: a ``` inside a JSON string value sits
 // mid-line, so it no longer terminates the block (measured 2026-08-13 — a
 // contract field carrying a code snippet made every such answer `malformed`
 // even though the model's JSON was valid).
 const BLOCK_RE =
-  /^[ \t]*```vigiles:(ok|err)[ \t]*\r?\n([\s\S]*?)\r?\n^[ \t]*```[ \t]*$/gm;
+  /^[ \t]*```testbud:(ok|err)[ \t]*\r?\n([\s\S]*?)\r?\n^[ \t]*```[ \t]*$/gm;
 
 /** Does a runtime value match a declared field type? */
 function fieldMatches(value: unknown, type: OutputFieldType): boolean {
@@ -90,7 +90,7 @@ export function shapeError(
 }
 
 /**
- * Parse the last `vigiles:ok` / `vigiles:err` block from a worker's output.
+ * Parse the last `testbud:ok` / `testbud:err` block from a worker's output.
  *
  * With a `contract`, the parsed object is validated against the matching track's
  * shape — a worker that emits the wrong shape is `malformed`, not a silent pass.
@@ -108,7 +108,7 @@ export function parseAgentResult(
   if (!last) {
     return {
       kind: "malformed",
-      reason: "no vigiles:ok/vigiles:err block found",
+      reason: "no testbud:ok/testbud:err block found",
     };
   }
 
@@ -118,13 +118,13 @@ export function parseAgentResult(
   } catch {
     return {
       kind: "malformed",
-      reason: `invalid JSON in vigiles:${last.track} block`,
+      reason: `invalid JSON in testbud:${last.track} block`,
     };
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     return {
       kind: "malformed",
-      reason: `vigiles:${last.track} block must be a JSON object`,
+      reason: `testbud:${last.track} block must be a JSON object`,
     };
   }
   const obj = parsed as Record<string, unknown>;
