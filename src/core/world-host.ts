@@ -6,6 +6,7 @@
  */
 import type * as Result from "effect/Result";
 
+import type { ChildRequest, ChildRun } from "./child-run.js";
 import type { Confiner } from "./confine.js";
 import type { HookReads } from "./file-view.js";
 import type { FileRead } from "./harness-driver.js";
@@ -23,6 +24,8 @@ export interface WorldHost {
   readonly cwd: () => string;
   /** The raw `--version` output of `binary`, "" when it printed nothing. */
   readonly agentVersion: (binary: string) => string;
+  /** Run a child process to its end: how it ended, or that it never started. */
+  readonly runChild: (req: ChildRequest) => Promise<ChildRun>;
   /** A fresh, empty run directory. */
   readonly runDir: () => string;
   /** Remove a directory and everything under it. */

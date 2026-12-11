@@ -29,6 +29,7 @@ import { spawnSync } from "node:child_process";
 import { type EgressAttempt } from "./sandbox.js";
 import { recordCheck } from "./check-count.js";
 import { probeCommand } from "./coverage-probe.js";
+import { terminationOfReport } from "./core/child-run.js";
 import type { Confiner } from "./core/confine.js";
 import type {
   Confinement,
@@ -212,6 +213,8 @@ export interface ScriptSpawnResult {
   readonly timedOut?: boolean;
   /** Dangerous paths a confined run created in a caller dir. */
   readonly createdDangerous?: readonly string[];
+  /** The spawn's own error (`ENOENT: ...`), when it reported one. */
+  readonly error?: string;
 }
 
 /** Spawn a program (command + stdin) — the injectable seam over the real spawn. */
@@ -479,11 +482,13 @@ function assemble(
   confinement: Confinement,
   timeoutMs: number,
 ): SpawnedRunResult {
-  const termination = terminationOf(res, timeoutMs);
+  // A spawn with no status and no signal never ran: `terminationOfReport`
+  // refuses it, naming its error, rather than read it as exit 0.
+  const termination = terminationOfReport(res, timeoutMs);
   return {
     // A timed-out run reports 1 whatever the backend returned: srt exits 0
     // on the SIGTERM that stops it.
-    exitCode: exitCodeOf(res, termination),
+    exitCode: exitCodeOf(termination),
     stdout: res.stdout ?? "",
     stderr: res.stderr ?? "",
     egress: res.egress ?? [],
@@ -497,19 +502,9 @@ function assemble(
   };
 }
 
-/** The exit code a run reports. */
-function exitCodeOf(res: ScriptSpawnResult, termination: Termination): number {
-  if (termination.kind === "timed-out") return 1;
-  if (res.status !== null) return res.status;
-  return res.signal ? 1 : 0;
-}
-
-/** How a spawn ended, from the spawn's own facts. Pure. */
-function terminationOf(res: ScriptSpawnResult, timeoutMs: number): Termination {
-  if (res.timedOut === true) return { kind: "timed-out", afterMs: timeoutMs };
-  if (res.status === null && res.signal !== null)
-    return { kind: "signalled", signal: res.signal };
-  return { kind: "exited", code: res.status ?? 0 };
+/** The exit code a run reports: its own, or 1 when it did not exit. Pure. */
+function exitCodeOf(termination: Termination): number {
+  return termination.kind === "exited" ? termination.code : 1;
 }
 
 /** Lines already printed by this process: each notice and deprecation once. */
@@ -551,6 +546,7 @@ export function runOwnCommand(
     stdout: res.stdout ?? "",
     stderr: res.stderr ?? "",
     timedOut: isTimeout(res.error),
+    ...(res.error === undefined ? {} : { error: res.error.message }),
   };
 }
 

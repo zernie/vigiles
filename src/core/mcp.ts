@@ -247,7 +247,7 @@ async function verifyOneServer(
   try {
     available = (await listMcpTools(cfg, timeoutMs)).map((t) => t.name);
   } catch {
-    // TODO(#743): timeout, spawn failure and protocol error all become "failed to start".
+    // TODO(#1189): timeout, spawn failure and protocol error all become "failed to start".
     return group.map((r) => ({
       ...r,
       reason: "server-unreachable" as const,
@@ -367,7 +367,7 @@ async function checkServerGroup(
   try {
     available = (await listMcpTools(cfg, timeoutMs)).map((t) => t.name);
   } catch {
-    // TODO(#743): timeout, spawn failure and protocol error all become "failed to start".
+    // TODO(#1189): timeout, spawn failure and protocol error all become "failed to start".
     return group.map((g) => ({
       tool: g.full,
       server,

@@ -625,7 +625,6 @@ export interface HarnessTestResult extends Trace {
     [Symbol.asyncDispose](): Promise<void>;
     cleanup(): void;
     readonly cwd: string;
-    // (undocumented)
     readonly exitCode: number;
     readonly home: string;
     readonly hooks: HookFacts;
@@ -634,6 +633,7 @@ export interface HarnessTestResult extends Trace {
     // (undocumented)
     readonly stdout: string;
     readonly subject: HarnessTestSubject;
+    readonly termination?: Termination;
     readonly turns: number;
 }
 

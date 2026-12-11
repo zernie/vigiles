@@ -281,7 +281,7 @@ import {
   shapeEvalSpec,
   type EvalShape,
 } from "./eval-spec-shape.js";
-import { runEffect } from "./effect-run.js";
+import { runEffect } from "./core/effect-run.js";
 import type { EvalHost } from "./core/eval-host.js";
 import type { RegressionCaseEntry } from "./core/regression-case-entries.js";
 import {
