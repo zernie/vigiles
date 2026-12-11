@@ -17,7 +17,7 @@ import { readFrontmatter, frontmatterScalar } from "./frontmatter-read.js";
 import { REPO_ROOT } from "./test-utils.js";
 
 const SRC = `
-import { skill, act, checkpoint, finish, cmd } from "vigiles";
+import { skill, act, checkpoint, finish, cmd } from "testbud";
 export default skill(function* () {
   yield act("Detect the project language");
   const lang = yield act("Classify the task");
@@ -42,15 +42,15 @@ test("compileGenerator renders steps, gates, branches and loops to markdown", ()
   assert.ok(markdown.includes('### If lang === "python"'));
   assert.ok(markdown.includes("### Otherwise"));
   assert.ok(markdown.includes("### Repeat (for each item in failures)"));
-  assert.match(markdown, /<!-- vigiles:gate "pytest" -->/);
-  assert.match(markdown, /<!-- vigiles:gate "npm test" -->/);
+  assert.match(markdown, /<!-- testbud:gate "pytest" -->/);
+  assert.match(markdown, /<!-- testbud:gate "npm test" -->/);
   assert.match(markdown, /## Result/);
-  assert.match(markdown, /<!-- vigiles:result "npm run build" -->/);
+  assert.match(markdown, /<!-- testbud:result "npm run build" -->/);
 });
 
 test("compileGenerator verifies gate references (catches a missing script)", () => {
   const bad = `
-    import { skill, checkpoint, cmd } from "vigiles";
+    import { skill, checkpoint, cmd } from "testbud";
     export default skill(function* () {
       yield checkpoint(cmd("npm run does-not-exist"));
     });
@@ -61,7 +61,7 @@ test("compileGenerator verifies gate references (catches a missing script)", () 
 
 test("compileGenerator catches a missing file gate", () => {
   const bad = `
-    import { skill, finish, file } from "vigiles";
+    import { skill, finish, file } from "testbud";
     export default skill(function* () {
       yield finish(file("does/not/exist.txt"));
     });
@@ -72,7 +72,7 @@ test("compileGenerator catches a missing file gate", () => {
 
 test("compileGenerator prepends frontmatter when provided", () => {
   const src = `
-    import { skill, finish, cmd } from "vigiles";
+    import { skill, finish, cmd } from "testbud";
     export default skill(function* () { yield finish(cmd("npm test")); });
   `;
   const { markdown } = compileGenerator(src, {
@@ -91,8 +91,8 @@ test("compileGenerator reports when there is no generator", () => {
 });
 
 const GEN_SKILL = `
-import { genSkill, act, finish } from "vigiles/skill";
-import { cmd } from "vigiles/spec";
+import { genSkill, act, finish } from "testbud/skill";
+import { cmd } from "testbud/spec";
 export default genSkill(
   { name: "ship-pr", description: "Open a PR once tests pass", disableModelInvocation: true },
   function* () {
@@ -119,12 +119,12 @@ test("compileGeneratorSkill renders frontmatter + body + integrity hash", () => 
     "a frontmatter reader must find a block here",
   );
   assert.equal(frontmatterScalar(fm, "name"), "ship-pr");
-  assert.match(markdown, /\n<!-- vigiles:sha256:[a-f0-9]+ compiled from/);
+  assert.match(markdown, /\n<!-- testbud:sha256:[a-f0-9]+ compiled from/);
   assert.match(markdown, /name: ship-pr/);
   assert.match(markdown, /description: Open a PR once tests pass/);
   assert.match(markdown, /disable-model-invocation: true/);
   assert.match(markdown, /Make the change/);
-  assert.match(markdown, /<!-- vigiles:result "npm test" -->/);
+  assert.match(markdown, /<!-- testbud:result "npm test" -->/);
 });
 
 test("compileGeneratorSkill verifies gate refs and errors clearly without genSkill", () => {
@@ -194,7 +194,7 @@ test("a disallowed-tools entry that is a typo of a real tool is an ERROR, not a 
 // keeps emitting frontmatter that `frontmatter-valid` then reports — the blessed
 // path producing the defect the product hunts for. If quoting fires when it is not
 // needed, every already-compiled file changes bytes and every integrity hash moves,
-// which reads to users as "vigiles rewrote my whole repo".
+// which reads to users as "testbud rewrote my whole repo".
 test("compile quotes a description YAML would otherwise mis-read", async () => {
   // The real shape that broke two shipped skills: a colon-space inside prose.
   const withColon =
@@ -303,7 +303,7 @@ for (const [label, description] of ADVERSARIAL_SCALARS) {
 
 // The other direction, as a property too: a scalar YAML reads back correctly must be
 // left bare. Quoting that fires when it need not moves every integrity hash in every
-// consumer repo, which reads as "vigiles rewrote my files".
+// consumer repo, which reads as "testbud rewrote my files".
 const SAFE_SCALARS: readonly string[] = [
   "Search products on a marketplace and return live listings.",
   "Разобрать заметки за неделю и составить план.",

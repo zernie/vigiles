@@ -1,6 +1,6 @@
 /**
  * Prevention gate for the dogfood A/I3 bug class — a command that resolves the
- * harness by RAW auto-detection alone silently ignores the `.vigilesrc.json`
+ * harness by RAW auto-detection alone silently ignores the `.testbudrc.json`
  * `harness` key (it honours only `--harness=`). The fix routes every command
  * through `resolveCommandHarness` / `resolveHarnessSelection`, which reads the
  * config. This test makes the OLD path irrepresentable in `cli.ts`: the CLI must
@@ -41,7 +41,7 @@ test("cli-main.ts resolves the harness through resolveHarnessSelection, never ra
  * grepping for the shape of the first two:
  *   - `skillTestNudge` (PostToolUse) — a Codex repo's edited skill matched
  *     nothing, so the hook stayed silent while `lint` reported it untested.
- *   - `resolveRecords` (`vigiles test`/`eval`) — discovery returned no surfaces,
+ *   - `resolveRecords` (`testbud test`/`eval`) — discovery returned no surfaces,
  *     so `recordsFrom` dropped every probe an execution had earned.
  *   - `rankPlugins` (multi-target `audit`) — a Codex plugin scanned as Claude Code
  *     shows no surfaces, nothing to deduct, and ranks at the TOP of the board.

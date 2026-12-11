@@ -129,11 +129,11 @@ function specifier(file: string, target: string): string {
 
 /** The imports a rewritten file needs, by where it lives and how it imported. */
 function importsFor(file: string, oldFrom: string | undefined): Imports {
-  if (file.endsWith(".md") || oldFrom === "vigiles")
+  if (file.endsWith(".md") || oldFrom === "testbud")
     return {
-      entry: "vigiles",
+      entry: "testbud",
       adapterName: "claudeCodeAdapter",
-      adapterFrom: "vigiles/harness/claude-code",
+      adapterFrom: "testbud/harness/claude-code",
     };
   const inSrc = file.startsWith(join(ROOT, "src") + sep);
   if (!inSrc)
@@ -483,7 +483,7 @@ function program(): ts.Program {
 const has = (t: ts.Type, name: string): boolean =>
   t.getProperty(name) !== undefined;
 
-/** The vigiles `CheckResult` union: verdict and message on every arm, no pass. */
+/** The testbud `CheckResult` union: verdict and message on every arm, no pass. */
 const isCheckResult = (t: ts.Type | undefined): boolean =>
   t !== undefined && has(t, "verdict") && has(t, "message") && !has(t, "pass");
 /** `HookFacts`: observable and declared on every arm. */

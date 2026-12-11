@@ -1,7 +1,7 @@
 /**
- * Dogfood — does vigiles's OWN `test-harness` skill trigger (and only then)?
+ * Dogfood — does testbud's OWN `test-harness` skill trigger (and only then)?
  *
- * We eat our own dog food: point `measureTriggerRate` at the vigiles plugin
+ * We eat our own dog food: point `measureTriggerRate` at the testbud plugin
  * itself and check the `test-harness` skill's description on the precision-aware
  * axis the AWS skill-eval taught us — it should FIRE on harness-testing requests
  * (recall) and stay QUIET on unrelated coding work (precision). The
@@ -11,7 +11,7 @@
  * `src/adapters/claude-code/skills-dogfood.test.ts` for the (free) load gate
  * that covers every shipped skill.
  *
- *   npx vigiles eval examples/harness/dogfood/test-harness.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/test-harness.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.
@@ -21,10 +21,10 @@ import { check } from "../../../dist/check.js";
 import { assertRates } from "../../../dist/entries/eval.js";
 import { fileURLToPath } from "node:url";
 
-// The vigiles plugin root (the dir that holds .claude-plugin/), installed
+// The testbud plugin root (the dir that holds .claude-plugin/), installed
 // natively so its skills activate by description the real way.
 const pluginDir = fileURLToPath(new URL("../../../", import.meta.url));
-const skill = "vigiles:test-harness";
+const skill = "testbud:test-harness";
 
 export default defineEval({
   measureTriggerRate: {

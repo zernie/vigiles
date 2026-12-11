@@ -150,7 +150,7 @@ function claudeModelEgress(
   if (t.kind === "cloud")
     return {
       kind: "cannot-name",
-      why: `model backend ${t.backend}: vigiles cannot name its hosts`,
+      why: `model backend ${t.backend}: testbud cannot name its hosts`,
     };
   try {
     // `host` keeps a port the URL spells, so a gateway on :8443 is allowed there only.
@@ -201,7 +201,7 @@ export const claudeCodeRuntime: HarnessRuntime = {
   settingsFlag: "--settings",
   modelBaseUrlEnv: "ANTHROPIC_BASE_URL",
   modelApiKeyEnv: "ANTHROPIC_API_KEY",
-  mockApiKey: "sk-vigiles-mock",
+  mockApiKey: "sk-testbud-mock",
   /**
    * Claude Code reaches the mock purely through env (no argv flags): the
    * base-URL var + a dummy key. The returned `env` is the overlay the runner

@@ -1,9 +1,9 @@
 ---
 name: hexagonal-architecture
-description: Decide WHERE new code goes and WHO may know about whom, before writing it — vigiles is hexagonal (domain, app, adapters, root), and the recurring failure is generic code that names a specific implementation (a rule id, a harness, a group) or an inner layer that imports an outer one. Use before adding a module, a registry or list of things, a type or field named after one thing, a config key derived from a set, or a function that needs "all the rules / all the harnesses"; and whenever a reviewer says "wrong dependency direction", "core knows about X", or "hexagonal". NOT a general architecture essay — it is this repo's map plus the questions that catch the mistake.
+description: Decide WHERE new code goes and WHO may know about whom, before writing it — testbud is hexagonal (domain, app, adapters, root), and the recurring failure is generic code that names a specific implementation (a rule id, a harness, a group) or an inner layer that imports an outer one. Use before adding a module, a registry or list of things, a type or field named after one thing, a config key derived from a set, or a function that needs "all the rules / all the harnesses"; and whenever a reviewer says "wrong dependency direction", "core knows about X", or "hexagonal". NOT a general architecture essay — it is this repo's map plus the questions that catch the mistake.
 ---
 
-# Hexagonal architecture in vigiles
+# Hexagonal architecture in testbud
 
 One rule decides everything below: **dependencies point inward.** The inner layer defines
 what it needs (a port: an interface or a type); outer code implements it; one composition
@@ -32,7 +32,7 @@ no linter kit).
 
 `src/host/` is the adapter for the MACHINE — files and processes no harness owns (rule-proof
 runs another repository's linter). It is not a harness: `HARNESS_NAMES` and the adapter
-contract read `src/adapters` only. A package entry that needs an adapter (`vigiles/rule-proof`)
+contract read `src/adapters` only. A package entry that needs an adapter (`testbud/rule-proof`)
 is served from `src/entries/<name>.ts`, a composition root — an app barrel may not import an
 adapter, and the old barrels that do (`claude-code.ts`, `eval.ts`) are grandfathered, not a model.
 

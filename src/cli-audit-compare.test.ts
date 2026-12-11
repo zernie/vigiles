@@ -30,7 +30,7 @@ import { sharedSuite } from "./testing/harnesses.test-support.js";
 import {
   AUDIT_REPORT_DIR,
   LAST_AUDIT_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
 } from "./local-files.js";
 
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
@@ -88,10 +88,10 @@ const skill = (name: string, description?: string): string =>
     : `---\nname: ${name}\ndescription: ${description}\n---\n\nDo the thing.\n`;
 
 /**
- * The PR base: a harness whose `.vigilesrc.json` excludes a vendored skill that
+ * The PR base: a harness whose `.testbudrc.json` excludes a vendored skill that
  * has no description (it would cost points if counted), and a hook whose
  * script is generated and git-ignored, so it exists only in the checkout (the
- * shape of vigiles' own `dist/cli.js`). Returns the base commit.
+ * shape of testbud' own `dist/cli.js`). Returns the base commit.
  */
 function commitBase(adapter: ShellAdapter): string {
   const { layout } = adapter;
@@ -99,8 +99,8 @@ function commitBase(adapter: ShellAdapter): string {
   write(layout.instructionFile, "# Project\n\nBe careful.\n");
   write(`${SKILLS}/greet/SKILL.md`, skill("greet", "Greet on hello."));
   write(`${SKILLS}/odd/SKILL.md`, skill("odd"));
-  write(".vigilesrc.json", JSON.stringify({ exclude: [`${SKILLS}/odd`] }));
-  // A hook line vigiles writes, whose script is checked for existence
+  write(".testbudrc.json", JSON.stringify({ exclude: [`${SKILLS}/odd`] }));
+  // A hook line testbud writes, whose script is checked for existence
   // (`hook-script-exists`). The script itself is generated and git-ignored.
   write(
     layout.settingsPath,
@@ -123,7 +123,7 @@ function commitBase(adapter: ShellAdapter): string {
       ),
     ),
   );
-  write(".gitignore", ".vigiles/hook-check.sh\n");
+  write(".gitignore", ".testbud/hook-check.sh\n");
   git("init", "-q", "-b", "main");
   git("add", "-A");
   git("-c", "commit.gpgsign=false", "commit", "-qm", "base");
@@ -135,7 +135,7 @@ function commitHead(): void {
   write("README.md", "# readme\n");
   git("add", "-A");
   git("-c", "commit.gpgsign=false", "commit", "-qm", "head");
-  write(".vigiles/hook-check.sh", "exit 0\n");
+  write(".testbud/hook-check.sh", "exit 0\n");
 }
 
 /** GitHub Actions on a pull request whose base is `sha`. */
@@ -263,13 +263,13 @@ const leavesAndRefuses = (adapter: ShellAdapter): void => {
     const sha = commitBase(adapter);
     commitHead();
     const before = readdirSync(tmpdir()).filter((n) =>
-      n.startsWith("vigiles-base-"),
+      n.startsWith("testbud-base-"),
     ).length;
     run(["audit", "--format=md", "--compare"], repo, prEnv(sha));
-    expect(existsSync(join(repo, VIGILES_DIR, LAST_AUDIT_FILE))).toBe(false);
-    expect(existsSync(join(repo, VIGILES_DIR, AUDIT_REPORT_DIR))).toBe(false);
+    expect(existsSync(join(repo, TESTBUD_DIR, LAST_AUDIT_FILE))).toBe(false);
+    expect(existsSync(join(repo, TESTBUD_DIR, AUDIT_REPORT_DIR))).toBe(false);
     const after = readdirSync(tmpdir()).filter((n) =>
-      n.startsWith("vigiles-base-"),
+      n.startsWith("testbud-base-"),
     ).length;
     expect(after).toBe(before);
   });

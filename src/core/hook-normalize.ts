@@ -1,5 +1,5 @@
 /**
- * vigiles — hook settings normalization (the typed boundary for shipped hooks).
+ * testbud — hook settings normalization (the typed boundary for shipped hooks).
  *
  * A repo's hooks ship as raw, untrusted, parsed JSON/TOML — `unknown` at the
  * loader edge (`LoadedPlugin.settings.hooks`). Rather than have every detector

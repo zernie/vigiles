@@ -1,5 +1,5 @@
 /**
- * Named rule PRESETS a `.vigilesrc.json` can `extends` — the ESLint
+ * Named rule PRESETS a `.testbudrc.json` can `extends` — the ESLint
  * `recommended` model, stored as data on the rule GROUPS.
  *
  * 🔴 WHY A PRESET READ AT LOAD TIME, NOT RULE LINES WRITTEN AT SETUP TIME. Every
@@ -9,7 +9,7 @@
  * repo adopted before a rule joined the group never got it from an upgrade, and
  * re-running `init` to fetch it rewrote far more than the rule (#338). An
  * `extends` preset is resolved by the loader on every run, so the repo follows
- * the group as the installed vigiles ships it, and an explicit `rules` entry
+ * the group as the installed testbud ships it, and an explicit `rules` entry
  * still overrides it.
  *
  * WHERE THE PRESETS COME FROM — not from here. A preset is a field of a group
@@ -27,7 +27,7 @@ import { bucketCeiling } from "./rule.js";
 import type { RuleGroups, RuleSpec } from "./rule.js";
 
 /** The namespace every preset name carries; the CLI flag may omit it. */
-export const PRESET_PREFIX = "vigiles:";
+export const PRESET_PREFIX = "testbud:";
 
 /**
  * The preset names a raw `extends` value lists, in order: a string is one, an

@@ -11,9 +11,9 @@
  * - The checkout's git-IGNORED entries (installed dependencies, build output)
  *   are linked into the copy. They are the environment, not the change; without
  *   them a hook that runs `dist/cli.js` was "missing" in the base only, and the
- *   comment on vigiles' own PR read "D → B" for a PR that touched no hook.
+ *   comment on testbud' own PR read "D → B" for a PR that touched no hook.
  * - The copy is audited FROM INSIDE, by this same CLI, so the base's own
- *   `.vigilesrc.json` applies and its `exclude` is rooted at the copy. Audited
+ *   `.testbudrc.json` applies and its `exclude` is rooted at the copy. Audited
  *   from the checkout, the checkout's excludes never matched the copy's paths
  *   and an excluded skill counted in the base only.
  */

@@ -1,5 +1,5 @@
 /**
- * What `vigiles test` does about the sandbox before it runs any harness file:
+ * What `testbud test` does about the sandbox before it runs any harness file:
  * install it, print a notice, or nothing. Pure; the machine's facts come in.
  *
  * 🔴 IT NEVER REFUSES. A refusal happens only inside a run whose route needs a

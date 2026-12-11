@@ -25,7 +25,7 @@
   },
   {
     "file": "src/host/container.io.test.ts",
-    "name": "container preflight: the daemon and the image returns image-failed when the image lacks the binary or vigiles",
+    "name": "container preflight: the daemon and the image returns image-failed when the image lacks the binary or testbud",
     "kind": "impossible",
     "reason": "needs a Docker daemon, which macOS hosted runners do not have; see #801"
   },

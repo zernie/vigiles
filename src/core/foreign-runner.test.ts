@@ -25,8 +25,8 @@ test("recognises jest and its worker", () => {
 });
 
 test("a direct `node <file>` run is NOT a foreign runner", () => {
-  // The quiet half: `vigiles eval` itself runs `node <program> <file>`, so this
-  // guard must stay silent there. A spawn outside any vigiles runner is refused
+  // The quiet half: `testbud eval` itself runs `node <program> <file>`, so this
+  // guard must stay silent there. A spawn outside any testbud runner is refused
   // by a different guard, `refuseOutsideRunner` (core/eval-load-phase.ts).
   assert.equal(foreignRunner("/repo/.claude/skills/foo/foo.eval.mjs"), null);
   assert.equal(foreignRunner("/repo/dist/cli.js"), null);
@@ -111,6 +111,6 @@ test("the refusal names the runner, the cost and the way out", () => {
   const m = foreignRunnerRefusal("vitest", "measureTriggerRate");
   assert.match(m, /vitest/);
   assert.match(m, /spends real model calls/);
-  assert.match(m, /vigiles eval/); // what to run instead
+  assert.match(m, /testbud eval/); // what to run instead
   assert.match(m, /\.eval\.mjs/); // and what to call the file
 });

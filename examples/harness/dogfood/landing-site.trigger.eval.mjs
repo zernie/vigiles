@@ -16,7 +16,7 @@
  * `site/`). Rendering prompts appear in NEITHER bank below; that overlap is a
  * `measureSelectionMatrix` question over the whole `.claude/skills/`.
  *
- *   npx vigiles eval examples/harness/dogfood/landing-site.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/landing-site.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; runs where a key is. The thresholds are the
@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 const skillsDir = fileURLToPath(
   new URL("../../../.claude/skills/", import.meta.url),
 );
-const skill = "vigiles-loose-skills:landing-site";
+const skill = "testbud-loose-skills:landing-site";
 
 export default defineEval({
   measureTriggerRate: {
@@ -61,7 +61,7 @@ export default defineEval({
       "Add a docs/ page explaining the read-vs-run consent in audit.",
       "Fix the off-by-one in the frontmatter reader when the file starts with a BOM.",
       "Review the README from a newcomer's point of view and score it.",
-      "Regenerate the vigiles logo with a darker palette.",
+      "Regenerate the testbud logo with a darker palette.",
       "Add the OpenCode adapter's model-mock port.",
       "Write the changelog entry for the next release.",
       "Fix the mobile layout of the audit HTML report's leaderboard table.",

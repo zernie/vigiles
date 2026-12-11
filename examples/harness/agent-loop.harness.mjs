@@ -5,11 +5,11 @@
  *   1. The tool loop closes — a scripted tool call runs, its result goes back to
  *      the model, and the next scripted turn is the final answer.
  *   2. A Stop-hook result gate holds completion — a skill marked active has its
- *      `vigiles:result` gate run by `vigiles hook-runtime skill` when the agent tries
+ *      `testbud:result` gate run by `testbud hook-runtime skill` when the agent tries
  *      to stop; exit 2 sends the reason back and the agent keeps working until
  *      the gate passes.
  *
- *   npx vigiles test examples/harness/agent-loop.harness.mjs
+ *   npx testbud test examples/harness/agent-loop.harness.mjs
  *
  * Needs the `claude` CLI and a built dist/ (`npm run build`).
  */
@@ -48,8 +48,8 @@ function assert(cond, message) {
 const gatedProject = (gate) => ({
   project: {
     files: {
-      "skills/demo/SKILL.md": `## Result\n<!-- vigiles:result "${gate}" -->\n`,
-      ".vigiles/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
+      "skills/demo/SKILL.md": `## Result\n<!-- testbud:result "${gate}" -->\n`,
+      ".testbud/active-skill.json": '{"skill":"skills/demo/SKILL.md"}\n',
     },
   },
   userSettings: {

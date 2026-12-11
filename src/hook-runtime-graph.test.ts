@@ -1,7 +1,7 @@
 /**
  * The MODULE-GRAPH invariant behind the hook runtime's startup cost (#216).
  *
- * A compiled hook runs on every matching tool call, so what `vigiles hook-runtime
+ * A compiled hook runs on every matching tool call, so what `testbud hook-runtime
  * run-program` LOADS is a user-visible cost, not an implementation detail. The
  * whole fix was a set of lazy boundaries: the CLI verb barrel behind the
  * dispatcher shim (`src/cli.ts`), `@iarna/toml` behind its two serialize sites
@@ -49,7 +49,7 @@ import { ADAPTERS } from "./adapter-registry.js";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
-/** The built `vigiles/hook` entry, as a file URL a tmpdir fixture can import. */
+/** The built `testbud/hook` entry, as a file URL a tmpdir fixture can import. */
 const HOOK_DIST = pathToFileURL(
   resolve(REPO_ROOT, "dist", "entries/hook.js"),
 ).href;
@@ -64,7 +64,7 @@ const BASH_GATE = resolve(
 const HOOKS = `import { appendFileSync } from "node:fs";
 export async function resolve(specifier, context, next) {
   const resolved = await next(specifier, context);
-  appendFileSync(process.env.VIGILES_GRAPH_OUT, resolved.url + "\\n");
+  appendFileSync(process.env.TESTBUD_GRAPH_OUT, resolved.url + "\\n");
   return resolved;
 }
 `;
@@ -79,7 +79,7 @@ register(${JSON.stringify(hooks)});
 const cache = createRequire(import.meta.url).cache;
 process.on("exit", () => {
   try {
-    appendFileSync(process.env.VIGILES_GRAPH_OUT, Object.keys(cache).join("\\n") + "\\n");
+    appendFileSync(process.env.TESTBUD_GRAPH_OUT, Object.keys(cache).join("\\n") + "\\n");
   } catch {}
 });
 `;
@@ -109,7 +109,7 @@ function graphOf(args: string[], stdin = "", cwd = REPO_ROOT): string[] {
       cwd,
       input: stdin,
       encoding: "utf-8",
-      env: { ...process.env, VIGILES_GRAPH_OUT: out },
+      env: { ...process.env, TESTBUD_GRAPH_OUT: out },
     },
   );
   // A hook that failed to LOAD exits 2 in milliseconds and loads almost nothing
@@ -428,7 +428,7 @@ export default experimental_defineReact({
 // A TOOL STUB's invocation (`hook-runtime stub`) — the eval tier's `gh`/`git`
 // shim execs it once per call, and a status script may make several per reply.
 // Its graph is the pure decision and `node:fs`: no verb barrel, no eval module,
-// and no zod — the rules file is vigiles' own output, parsed at the spec
+// and no zod — the rules file is testbud' own output, parsed at the spec
 // boundary, so the stub process trusts it instead of re-validating per call.
 // ---------------------------------------------------------------------------
 
@@ -593,7 +593,7 @@ function entryGraph(args: string[], file: string): string[] {
       cwd: dir,
       input: JSON.stringify({ cwd: dir, tool_input: { file_path: file } }),
       encoding: "utf-8",
-      env: { PATH: process.env.PATH ?? "", VIGILES_GRAPH_OUT: out },
+      env: { PATH: process.env.PATH ?? "", TESTBUD_GRAPH_OUT: out },
     },
   );
   // Guards: a graph is read only from a run that really decided.

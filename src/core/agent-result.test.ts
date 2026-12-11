@@ -1,6 +1,6 @@
 /**
  * Tests for parseAgentResult (src/core/agent-result.ts) — the railway result parser.
- * A subagent with a result() contract ends its turn with a vigiles:ok/err block;
+ * A subagent with a result() contract ends its turn with a testbud:ok/err block;
  * this turns that text into a discriminated outcome (ok | err | malformed). Pure,
  * model-free — the primitive both the orchestrator and the assert helpers reuse.
  */
@@ -11,9 +11,9 @@ import { parseAgentResult } from "./agent-result.js";
 import { experimental_agent } from "./spec.js";
 const { result } = experimental_agent;
 
-const okBlock = (json: string) => "Done.\n\n```vigiles:ok\n" + json + "\n```\n";
+const okBlock = (json: string) => "Done.\n\n```testbud:ok\n" + json + "\n```\n";
 const errBlock = (json: string) =>
-  "Failed.\n\n```vigiles:err\n" + json + "\n```\n";
+  "Failed.\n\n```testbud:err\n" + json + "\n```\n";
 
 test("parses a success block (no contract)", () => {
   const r = parseAgentResult(
@@ -42,7 +42,7 @@ test("malformed when no result block is present", () => {
   assert.equal(r.kind, "malformed");
   assert.match(
     r.kind === "malformed" ? r.reason : "",
-    /no vigiles:ok\/vigiles:err/,
+    /no testbud:ok\/testbud:err/,
   );
 });
 
@@ -65,8 +65,8 @@ test("malformed when the block is JSON but not an object", () => {
 
 test("the LAST block wins (earlier illustrative blocks ignored)", () => {
   const text =
-    'First I might do:\n```vigiles:ok\n{ "draft": true }\n```\n' +
-    'but actually:\n```vigiles:err\n{ "reason": "nope" }\n```\n';
+    'First I might do:\n```testbud:ok\n{ "draft": true }\n```\n' +
+    'but actually:\n```testbud:err\n{ "reason": "nope" }\n```\n';
   const r = parseAgentResult(text);
   assert.equal(r.kind, "err");
 });
@@ -142,10 +142,10 @@ test("contract validation runs against the err track too", () => {
 // The old closing-fence pattern simply matched the first ``` it saw, which sat
 // INSIDE the JSON string. A fence in the PROSE before the block was always fine.
 // The block below is a verbatim capture of one failing run.
-// Raw records: mine `vigiles/repro/output-contract-2026-08-13/`.
+// Raw records: mine `testbud/repro/output-contract-2026-08-13/`.
 
 const REAL_MEASURED_ANSWER =
-  "```vigiles:ok\n" +
+  "```testbud:ok\n" +
   '{ "finding": "makeToken() uses Math.random(), not a CSPRNG.", ' +
   '"snippet": "```javascript\\nfunction makeToken(userId) {\\n  return String(userId);\\n}\\n```", ' +
   '"line": 4, "severity": "high" }\n' +
@@ -169,6 +169,6 @@ test("a fence in the PROSE before the block was never the problem", () => {
 });
 
 test("an indented closing fence still closes the block", () => {
-  const r = parseAgentResult('```vigiles:ok\n{ "summary": "done" }\n  ```');
+  const r = parseAgentResult('```testbud:ok\n{ "summary": "done" }\n  ```');
   assert.equal(r.kind, "ok");
 });

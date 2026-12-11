@@ -1,8 +1,8 @@
-# Harnesses — which one vigiles targets, and how to pick
+# Harnesses — which one testbud targets, and how to pick
 
-An agent is **Model + Harness**. The _harness_ is the machine around the model: the CLI, the hook protocol, the plugin layout, the instruction-file dialect. vigiles keeps its **core harness-agnostic** — harness-specific pieces live behind a swappable **adapter**.
+An agent is **Model + Harness**. The _harness_ is the machine around the model: the CLI, the hook protocol, the plugin layout, the instruction-file dialect. testbud keeps its **core harness-agnostic** — harness-specific pieces live behind a swappable **adapter**.
 
-> **Claude Code and Codex each have a built-in adapter.** Claude Code covers every surface. Codex support is **WIP (work in progress)**. Reference verification, compile, `runHook` and the deterministic harness tier (text turns and scripted shell calls) work. Of the known gaps, some are refused by name, some do not apply, and **some are silent or wrong**: vigiles hooks do not run on Codex yet: the TOML shape vigiles writes is ignored ([#1040](https://github.com/zernie/vigiles/issues/1040)), and edit hooks get no file path ([#936](https://github.com/zernie/vigiles/issues/936)). Also, a skill's `disallowedTools` and `allowedTools` are ignored, `model` and `tools` are dropped in Codex evals, the safety ring and the mirrored instruction budget give wrong answers, and more. [Every gap, and how each one fails](#what-works-on-codex). Adding a harness never touches the core. **WIP** means vigiles is built and tested on Claude Code, Codex works for what the gap table marks as working, and everything else is listed in that table.
+> **Claude Code and Codex each have a built-in adapter.** Claude Code covers every surface. Codex support is **WIP (work in progress)**. Reference verification, compile, `runHook` and the deterministic harness tier (text turns and scripted shell calls) work. Of the known gaps, some are refused by name, some do not apply, and **some are silent or wrong**: testbud hooks do not run on Codex yet: the TOML shape testbud writes is ignored ([#1040](https://github.com/zernie/vigiles/issues/1040)), and edit hooks get no file path ([#936](https://github.com/zernie/vigiles/issues/936)). Also, a skill's `disallowedTools` and `allowedTools` are ignored, `model` and `tools` are dropped in Codex evals, the safety ring and the mirrored instruction budget give wrong answers, and more. [Every gap, and how each one fails](#what-works-on-codex). Adding a harness never touches the core. **WIP** means testbud is built and tested on Claude Code, Codex works for what the gap table marks as working, and everything else is listed in that table.
 
 ## You pick the harness by which subpath you import
 
@@ -10,30 +10,30 @@ An agent is **Model + Harness**. The _harness_ is the machine around the model: 
 
 ```ts
 // Core — harness-agnostic. The stable API you write tests/evals against.
-import { runHarnessTest, check, assertChecks } from "vigiles";
+import { runHarnessTest, check, assertChecks } from "testbud";
 
 // Adapter — the Claude Code-specific pieces, named explicitly.
-import { loadPlugin, scriptModel } from "vigiles/harness/claude-code";
+import { loadPlugin, scriptModel } from "testbud/harness/claude-code";
 ```
 
-The `vigiles` root (plus `vigiles/eval` for the model-calling half) is the part that never changes when the harness changes. It includes `runHarnessTest`, `runHook`, the `check` vocabulary over a `Trace`, and its assertions.
+The `testbud` root (plus `testbud/eval` for the model-calling half) is the part that never changes when the harness changes. It includes `runHarnessTest`, `runHook`, the `check` vocabulary over a `Trace`, and its assertions.
 
-`vigiles/harness/claude-code` is the adapter. It reads real Claude Code layouts (`.claude-plugin/plugin.json`, `.claude/settings.json`, `${CLAUDE_PLUGIN_ROOT}`, `skills/`, `agents/`) and provides the scriptable Anthropic Messages mock you point `claude` at.
+`testbud/harness/claude-code` is the adapter. It reads real Claude Code layouts (`.claude-plugin/plugin.json`, `.claude/settings.json`, `${CLAUDE_PLUGIN_ROOT}`, `skills/`, `agents/`) and provides the scriptable Anthropic Messages mock you point `claude` at.
 
 A second harness sits **beside** the first — same core, a different import. Codex already ships this way:
 
 ```ts
-import { startCodexMock, codexAdapter } from "vigiles/harness/codex";
+import { startCodexMock, codexAdapter } from "testbud/harness/codex";
 ```
 
-Nothing in `vigiles` or `vigiles/eval` changes, and unused adapters tree-shake out. Importing the adapter (rather than a `harness:` config key) means the bundle carries only what you use, and the choice is type-checked where you write it.
+Nothing in `testbud` or `testbud/eval` changes, and unused adapters tree-shake out. Importing the adapter (rather than a `harness:` config key) means the bundle carries only what you use, and the choice is type-checked where you write it.
 
 ## How the CLI picks a harness
 
 The CLI reads the harness from three places, first match wins:
 
 1. **`--harness=<name>`** on the command line.
-2. **The `harnesses` key in `.vigilesrc.json`**: `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` for a multi-harness repo. Each value may declare that harness's own extra surface `roots` (see `docs/cli.md`). `vigiles init` writes it.
+2. **The `harnesses` key in `.testbudrc.json`**: `{ "codex": {} }`, or `{ "claude-code": {}, "codex": {} }` for a multi-harness repo. Each value may declare that harness's own extra surface `roots` (see `docs/cli.md`). `testbud init` writes it.
 3. **The repo's own files.**
 
 Every run says which one decided: `Harness: codex (from .codex/config.toml)`. `audit --json` carries the same answer as `meta.harnessBasis`.
@@ -45,7 +45,7 @@ An **own file** is one only that harness reads, at the repo root or under its ow
 A **shared file** never decides:
 
 - `AGENTS.md`: a cross-tool standard that many agents read.
-- `.mcp.json`: read by more than one harness vigiles supports.
+- `.mcp.json`: read by more than one harness testbud supports.
 - generic plugin directories (`skills/`, `hooks/`, `commands/`), which any harness's plugin can have.
 
 **Why:** a repo holding only shared files does not say which harness it targets. Guessing graded such a repo as one harness, and `init` then wrote that guess into its config for good.
@@ -56,14 +56,14 @@ A repo with only shared files, or none, needs you to name the harness. What each
 
 | Verb                        | At a terminal                                                                                            | Headless (`--json`, `--md`, CI, `--no-interactive`)                                |
 | --------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `audit`                     | asks once and writes your answer to `.vigilesrc.json`, only when you audit the directory you run it from | exits `2` with one line naming the fix                                             |
+| `audit`                     | asks once and writes your answer to `.testbudrc.json`, only when you audit the directory you run it from | exits `2` with one line naming the fix                                             |
 | `lint`                      | exits `2` with the fix (`lint --summary` prints it and exits `0`)                                        | same                                                                               |
 | `init`                      | asks, pre-selected from the own files it found                                                           | uses the own files, or exits `2` and writes nothing; `--yes` never picks a harness |
 | `compile`, `generate types` | never refuse                                                                                             | never refuse                                                                       |
 
 `compile` stops only where it would write harness-specific files: a hook's wiring, or an opted-in `harness.gen.ts`. The compiled hook runtime never asks and never refuses, so it cannot lock a session.
 
-Auditing another directory (`vigiles audit ../other`) never asks: an answer written to your current directory's config would not be read when you run vigiles there. The fix line says to run vigiles from that directory, or to pass `--harness=`.
+Auditing another directory (`testbud audit ../other`) never asks: an answer written to your current directory's config would not be read when you run testbud there. The fix line says to run testbud from that directory, or to pass `--harness=`.
 
 A repo declaring several harnesses gets a byte-identical `CLAUDE.md`⇄`AGENTS.md` mirror on compile when no sync tool already fans it out.
 
@@ -86,8 +86,8 @@ A gap fails in one of four ways, and the table uses exactly these words:
 
 - **loud**: the run or command refuses by name, or prints a caveat on every run.
 - **n/a**: the surface does not exist on Codex, so there is nothing to check.
-- **silent**: vigiles does nothing and says nothing.
-- **wrong**: vigiles gives a wrong answer, such as a pass that should fail.
+- **silent**: testbud does nothing and says nothing.
+- **wrong**: testbud gives a wrong answer, such as a pass that should fail.
 
 You can read "supported" and still have a hole. The **silent** and **wrong** rows are the dangerous ones: 12 silent and 13 wrong, against 9 loud and 2 n/a.
 
@@ -124,7 +124,7 @@ You can read "supported" and still have a hole. The **silent** and **wrong** row
 | Same instruction file on both harnesses                                  | **silent**   | No eval mode runs one task set on Claude Code and Codex and diffs the result.                                                                                     | [#883](https://github.com/zernie/vigiles/issues/883)                                                           |
 | Authoring skills installed by `init --harness=codex`                     | **silent**   | All six are written for Claude Code and carry no Codex steps.                                                                                                     | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
 | Hook role and event compatibility check                                  | **silent**   | `codexDialect` has no `eventCapabilities`, so a prompt gate on `PreToolUse` compiles and is wired.                                                                | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
-| Hooks vigiles writes (`init` rows, compiled hooks)                       | **silent**   | Written in the flat `[[hooks.X]] command=` TOML shape, which real Codex ignores (measured on codex-cli 0.153.0 and 0.174.0), so no hook vigiles writes ever runs. | [#1040](https://github.com/zernie/vigiles/issues/1040)                                                         |
+| Hooks testbud writes (`init` rows, compiled hooks)                       | **silent**   | Written in the flat `[[hooks.X]] command=` TOML shape, which real Codex ignores (measured on codex-cli 0.153.0 and 0.174.0), so no hook testbud writes ever runs. | [#1040](https://github.com/zernie/vigiles/issues/1040)                                                         |
 | Edit hooks (`refs`, `eval-lock-nudge`) and `apply_patch`                 | **silent**   | The payload has no `tool_input.file_path`, so the nudges `init` wires into `.codex/config.toml` see no path and check nothing.                                    | [#936](https://github.com/zernie/vigiles/issues/936)                                                           |
 | Skill fence (`access: "read-only"`)                                      | **loud**     | A skill file that Codex also reads is refused, because Codex has no fence port.                                                                                   | [#665](https://github.com/zernie/vigiles/issues/665)                                                           |
 | Per-run `tools` list                                                     | **loud**     | Refused before spawn with `tools-not-supported`. Real per-run tool limits are deferred until after the release.                                                   | [#1019](https://github.com/zernie/vigiles/issues/1019)                                                         |
@@ -134,15 +134,15 @@ You can read "supported" and still have a hole. The **silent** and **wrong** row
 | Skill firing in `runHarnessTest`                                         | **loud**     | Not observable on this tier (`codex exec` runs without `--json`). The run says so instead of reporting a miss.                                                    | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
 | Per-reply checks (`check.output(m, { eachReply: true })`, `check.turns`) | **loud**     | The verdict is `unknown`, with "replies are not observable on codex".                                                                                             | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
 | Trigger-rate (`measureTriggerRate` + `paid_codexEvalDriver`)             | **loud**     | Experimental. Firing is inferred from a `SKILL.md` read, so the number can be wrong in both directions. A caveat is printed on every run.                         | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
-| `tools("Bash")` in a hook react                                          | **loud**     | Refused with "not in vigiles's codex subagent tool catalog", although a Bash gate compiles. The wording says subagent, not hook.                                  | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
-| Subagent rules, output styles, `if:` prefilter, `continue:false` halt    | **n/a**      | Codex has no such concept in the docs vigiles reads. A Codex `[agents]` table is a concurrency table.                                                             | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
-| Browser demo on the site                                                 | **n/a**      | Grades Claude Code only and says so. Run `npx vigiles audit` for a Codex repo.                                                                                    | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
+| `tools("Bash")` in a hook react                                          | **loud**     | Refused with "not in testbud's codex subagent tool catalog", although a Bash gate compiles. The wording says subagent, not hook.                                  | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
+| Subagent rules, output styles, `if:` prefilter, `continue:false` halt    | **n/a**      | Codex has no such concept in the docs testbud reads. A Codex `[agents]` table is a concurrency table.                                                             | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
+| Browser demo on the site                                                 | **n/a**      | Grades Claude Code only and says so. Run `npx testbud audit` for a Codex repo.                                                                                    | [#781](https://github.com/zernie/vigiles/issues/781)                                                           |
 
 Tracked in [#781](https://github.com/zernie/vigiles/issues/781).
 
 ### What the Codex probes cover
 
-`vigiles/harness/codex` is **WIP**. Its surfaces marked "works" above and the text and scripted-call tiers of `runHarnessTest` are what it is built and tested for. Each capability the adapter declares absent is proven absent by a capability probe (`experimental_runCapabilityProbe` in `vigiles/harness/kit`), which runs in vigiles's own suite on every registered adapter (where the probe needs a binary, it runs only where that binary is installed). A probe passes only when the runner refuses the feature by name. That covers the three rows below and nothing else. The **silent** rows in [every known gap](#every-known-gap-on-codex) are not covered by a probe:
+`testbud/harness/codex` is **WIP**. Its surfaces marked "works" above and the text and scripted-call tiers of `runHarnessTest` are what it is built and tested for. Each capability the adapter declares absent is proven absent by a capability probe (`experimental_runCapabilityProbe` in `testbud/harness/kit`), which runs in testbud's own suite on every registered adapter (where the probe needs a binary, it runs only where that binary is installed). A probe passes only when the runner refuses the feature by name. That covers the three rows below and nothing else. The **silent** rows in [every known gap](#every-known-gap-on-codex) are not covered by a probe:
 
 | You ask a Codex run for                                                        | What you get                                                           |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
@@ -150,7 +150,7 @@ Tracked in [#781](https://github.com/zernie/vigiles/issues/781).
 | an `extensions` entry (a plugin for this run)                                  | refused before spawn: `extension-not-supported`                        |
 | a per-reply check (`check.output(m, { eachReply: true })`, `check.turns(...)`) | verdict `unknown`: "cannot tell … replies are not observable on codex" |
 
-**There is no Codex parity for confined runs or for `runEval`.** A confined run (`sandbox: "auto"` with an extension, or `"strict"`) is refused on Codex, whose adapter declares no `confinedRun`, and an inline run there goes unconfined with one line (refused under `VIGILES_EXPECT_SANDBOX=1`). `paid_runEval` drives Claude Code only. Neither is covered for Codex.
+**There is no Codex parity for confined runs or for `runEval`.** A confined run (`sandbox: "auto"` with an extension, or `"strict"`) is refused on Codex, whose adapter declares no `confinedRun`, and an inline run there goes unconfined with one line (refused under `TESTBUD_EXPECT_SANDBOX=1`). `paid_runEval` drives Claude Code only. Neither is covered for Codex.
 
 ## Adapter capability matrix
 
@@ -168,16 +168,16 @@ Where the harnesses land (✅ shipped · 🧪 internal prototype · ⛔ **blocke
 | Harness                    | Lint | Test (mockable)        | Shell hooks              | Status                                                                      |
 | -------------------------- | ---- | ---------------------- | ------------------------ | --------------------------------------------------------------------------- |
 | **Claude Code**            | ✅   | ✅ Anthropic SSE       | ✅ exit 2 / decision     | ✅ **shipped** — the reference adapter                                      |
-| **Codex**                  | ✅¹  | ✅ Responses SSE       | ✅ veto (exit 2)         | **WIP** (`vigiles/harness/codex`) — see [what works](#what-works-on-codex)² |
+| **Codex**                  | ✅¹  | ✅ Responses SSE       | ✅ veto (exit 2)         | **WIP** (`testbud/harness/codex`) — see [what works](#what-works-on-codex)² |
 | **OpenCode**               | ✅   | 🚧 openai-compat³      | ⛔ **code-module hooks** | 🧪 prototype (`src/adapters/opencode/`) — `shellHooks:false`                |
 | **Cursor**                 | ✅   | ⛔ **closed, no BYOM** | ⛔                       | not built — Lint-only at best                                               |
 | **Devin / Amp / Amazon Q** | ✅   | ⛔ **un-mockable**     | varies                   | not built — Lint-only (closed backend)                                      |
 
 ¹ **Codex Lint is format-correct for the surfaces that map.** References are verified against the Codex dialect, and `compile` emits Codex-shaped output — `AGENTS.md` (plain markdown) and minimal `SKILL.md` (`name`/`description` only, driven by `dialect.skillFrontmatterKeys`), with Claude Code output byte-identical (the dogfood integrity hash is the guardrail).
 
-**Subagents are a deliberate boundary, not a gap.** A Codex subagent is an `[agents.<name>]` TOML concurrency table (`max_threads`/`max_depth`), not a tool-contract file. vigiles's `agent()` doesn't map onto it, so it isn't compiled to Codex (it is still _verified_). The loader reads Codex's TOML manifest format-aware, so its `[mcp_servers]` table is detected like CC's JSON `mcpServers`.
+**Subagents are a deliberate boundary, not a gap.** A Codex subagent is an `[agents.<name>]` TOML concurrency table (`max_threads`/`max_depth`), not a tool-contract file. testbud's `agent()` doesn't map onto it, so it isn't compiled to Codex (it is still _verified_). The loader reads Codex's TOML manifest format-aware, so its `[mcp_servers]` table is detected like CC's JSON `mcpServers`.
 
-² **Codex is registered and WIP** ([what the probes cover](#what-the-codex-probes-cover)): registered in the CLI's adapter registry (the CLI picks it for a repo with a `.codex/config.toml`; an `AGENTS.md` alone is shared and does not decide; see [How the CLI picks a harness](#how-the-cli-picks-a-harness)) and exported as `vigiles/harness/codex`. **The deterministic Test tier runs text turns and scripted shell calls through the public API** (see the table above) — `runHarnessTest(codexAdapter, spec)` drives real `codex exec` against the OpenAI Responses mock (`src/adapters/codex/mock-model.ts`), keylessly. The request shape and SSE were captured from live traffic, not guessed. **Trigger-rate IS usable** through the public API — `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`, with `paid_codexEvalDriver` exported from `vigiles/harness/codex` — but the number is **experimental** (`CODEX_TRIGGER_RATE_EXPERIMENTAL`, printed as a loud caveat on every run): Codex has no skill-selection event, so firing is inferred from a `SKILL.md` read, which is wrong in both directions (a cached skill is not re-read → false negative; an exploratory read is not a fire → false positive). Treat it as directional, not a measurement. **`paid_runEval` still has no public dispatch**: `paid_runEval(spec)` always drives Claude Code, and neither the Codex runner nor the `runEvalWith(spec, runner)` seam that would take it is exported.
+² **Codex is registered and WIP** ([what the probes cover](#what-the-codex-probes-cover)): registered in the CLI's adapter registry (the CLI picks it for a repo with a `.codex/config.toml`; an `AGENTS.md` alone is shared and does not decide; see [How the CLI picks a harness](#how-the-cli-picks-a-harness)) and exported as `testbud/harness/codex`. **The deterministic Test tier runs text turns and scripted shell calls through the public API** (see the table above) — `runHarnessTest(codexAdapter, spec)` drives real `codex exec` against the OpenAI Responses mock (`src/adapters/codex/mock-model.ts`), keylessly. The request shape and SSE were captured from live traffic, not guessed. **Trigger-rate IS usable** through the public API — `defineEval({ measureTriggerRate: spec, evalDriver: paid_codexEvalDriver })`, with `paid_codexEvalDriver` exported from `testbud/harness/codex` — but the number is **experimental** (`CODEX_TRIGGER_RATE_EXPERIMENTAL`, printed as a loud caveat on every run): Codex has no skill-selection event, so firing is inferred from a `SKILL.md` read, which is wrong in both directions (a cached skill is not re-read → false negative; an exploratory read is not a fire → false positive). Treat it as directional, not a measurement. **`paid_runEval` still has no public dispatch**: `paid_runEval(spec)` always drives Claude Code, and neither the Codex runner nor the `runEvalWith(spec, runner)` seam that would take it is exported.
 
 ³ OpenCode's mockable tier is **declared but not yet built**: it needs the openai-compat (Chat Completions) SSE renderer, and the `opencode` binary isn't wired here yet. The Codex path proves the same work generalizes.
 
@@ -199,11 +199,11 @@ src/core/                     domain              → nothing outside itself
 
 Code written before these rules is listed in `eslint-suppressions.json` as a count per file and rule. A count may only go down, so a file cannot gain a violation without losing one of the same rule. (ESLint counts; it does not track lines, so a swap inside one file passes.)
 
-vigiles also **dogfoods** that rule: `CLAUDE.md.spec.ts` carries `enforce("boundaries/dependencies")`, so `vigiles compile` checks the boundary rule is present and enabled. The architecture invariant is a verified reference, not a comment.
+testbud also **dogfoods** that rule: `CLAUDE.md.spec.ts` carries `enforce("boundaries/dependencies")`, so `testbud compile` checks the boundary rule is present and enabled. The architecture invariant is a verified reference, not a comment.
 
 What an adapter **declares** it can run is held the same way. Each key of its `harnessTest` record (`scriptedToolCalls`, `toolSelection`, `extensionKinds`, `replies`) has a capability probe, and the contract suite runs every probe on every registered adapter: a capability declared present must show up in a real run, and one declared absent must be refused by name. A declaration that drifts from the binary fails the suite. A probe that needs a binary is skipped, by name, where that binary is not installed.
 
 ## See also
 
-- [`docs/harness-testing.md`](harness-testing.md) — the harness-agnostic test tiers that ride on `vigiles` / `vigiles/eval`. Per-harness specifics: [`harness-testing-claude-code.md`](harness-testing-claude-code.md) · [`harness-testing-codex.md`](harness-testing-codex.md).
-- [`docs/install.md`](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — using vigiles on a Kotlin/Go/Java repo with no `package.json` or Node toolchain (which checks work with zero setup, JVM/Go linter cross-referencing).
+- [`docs/harness-testing.md`](harness-testing.md) — the harness-agnostic test tiers that ride on `testbud` / `testbud/eval`. Per-harness specifics: [`harness-testing-claude-code.md`](harness-testing-claude-code.md) · [`harness-testing-codex.md`](harness-testing-codex.md).
+- [`docs/install.md`](install.md#on-a-repo-that-is-not-javascript-kotlin-go-java-rust-python) — using testbud on a Kotlin/Go/Java repo with no `package.json` or Node toolchain (which checks work with zero setup, JVM/Go linter cross-referencing).

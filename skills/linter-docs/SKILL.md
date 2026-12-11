@@ -1,10 +1,10 @@
 ---
 name: linter-docs
-description: Deep linter reference for authoring or debugging a vigiles enforce() rule — plugin tables, AST selectors, type-aware rules, auto-fix, and edge cases for ESLint, Ruff, Pylint, RuboCop, Stylelint, and Clippy. Use when you need the exact rule name or config for a specific linter, not for running a linter. (JVM/Go linters — detekt, ktlint, Checkstyle, golangci-lint — and Cedar have no deep-dive file yet; their reference lives in docs/linter-support.md.)
+description: Deep linter reference for authoring or debugging a testbud enforce() rule — plugin tables, AST selectors, type-aware rules, auto-fix, and edge cases for ESLint, Ruff, Pylint, RuboCop, Stylelint, and Clippy. Use when you need the exact rule name or config for a specific linter, not for running a linter. (JVM/Go linters — detekt, ktlint, Checkstyle, golangci-lint — and Cedar have no deep-dive file yet; their reference lives in docs/linter-support.md.)
 disable-model-invocation: true
 ---
 
-Reference material for the linters vigiles cross-references. Open the file for
+Reference material for the linters testbud cross-references. Open the file for
 the linter you're working with when you need exact rule names, AST selectors,
 or config details to author an `enforce()` rule (or diagnose why one is reported
 missing or disabled).

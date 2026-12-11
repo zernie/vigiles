@@ -191,7 +191,7 @@ function died(
 }
 
 /**
- * Run `vigiles <argv>` in this process, in `cwd` when given, with `env` laid over
+ * Run `testbud <argv>` in this process, in `cwd` when given, with `env` laid over
  * the current environment.
  */
 export async function runCliInProcess(

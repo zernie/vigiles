@@ -79,19 +79,19 @@ export function checkHookStamp(
  */
 export function stampFix(ref: string, spelled = ref): string {
   return hookDirEntry(ref) !== undefined
-    ? `run \`vigiles compile ${spelled}\``
-    : `move it into \`${HOOKS_DIR}/\` and compile it there (docs/compiled-hooks.md#move-a-hook-into-vigileshooks)`;
+    ? `run \`testbud compile ${spelled}\``
+    : `move it into \`${HOOKS_DIR}/\` and compile it there (docs/compiled-hooks.md#move-a-hook-into-testbudhooks)`;
 }
 
 /** A hook source whose stamp no longer matches it — the scan's finding. */
 export interface StaleHookStamp {
-  /** The sidecar, repo-relative (`.vigiles/hooks/<name>.json`). */
+  /** The sidecar, repo-relative (`.testbud/hooks/<name>.json`). */
   readonly sidecar: string;
   /** The hook source the sidecar stamps, as `compile` recorded it. */
   readonly source: string;
 }
 
-/** The source a sidecar names: its `file`, else the hook beside it in `.vigiles/hooks/`. */
+/** The source a sidecar names: its `file`, else the hook beside it in `.testbud/hooks/`. */
 function sourceOf(sidecarRef: string, sidecarText: string): string {
   try {
     const parsed: unknown = JSON.parse(sidecarText);
@@ -106,7 +106,7 @@ function sourceOf(sidecarRef: string, sidecarText: string): string {
 }
 
 /**
- * Every stamp sidecar under `.vigiles/hooks/` whose hook source no longer
+ * Every stamp sidecar under `.testbud/hooks/` whose hook source no longer
  * matches it. `sidecarRefs` are repo-relative; `readText` is the engine's file
  * port (`undefined` = absent). A source that cannot be read is NOT reported
  * here — a missing file a compiled hook needs is `hook-script-exists`' finding.

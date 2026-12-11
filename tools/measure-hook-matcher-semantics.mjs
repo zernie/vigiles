@@ -144,7 +144,7 @@ if (!claudeAvailable()) {
   process.exit(77);
 }
 
-const dir = mkdtempSync(join(tmpdir(), "vigiles-matcher-"));
+const dir = mkdtempSync(join(tmpdir(), "testbud-matcher-"));
 const serverPath = join(dir, "mcp-server.mjs");
 writeFileSync(serverPath, MCP_SERVER_SOURCE);
 

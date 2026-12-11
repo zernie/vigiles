@@ -1,9 +1,9 @@
 /**
  * Self-command-refs — unit tests for the detector PLUS the repo DOGFOOD: scan
- * vigiles's own docs + comments and assert every `vigiles <cmd>` reference
+ * testbud's own docs + comments and assert every `testbud <cmd>` reference
  * resolves to a real command. This is the deterministic gate that would have
  * caught the stale `compile-hook`/`run-skill` refs a manual rename sweep missed
- * (the cross-reference moat applied to vigiles itself).
+ * (the cross-reference moat applied to testbud itself).
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
@@ -23,13 +23,13 @@ describe("findStaleCommandRefs", () => {
       [
         {
           path: "d.md",
-          content: "Run `vigiles compile-hook x.mjs` to wire it.",
+          content: "Run `testbud compile-hook x.mjs` to wire it.",
         },
       ],
       KNOWN,
     );
     expect(issues).toHaveLength(1);
-    expect(issues[0].ref).toBe("vigiles compile-hook");
+    expect(issues[0].ref).toBe("testbud compile-hook");
     expect(issues[0].reason).toMatch(/unknown\/removed/);
   });
 
@@ -38,7 +38,7 @@ describe("findStaleCommandRefs", () => {
       [
         {
           path: "a.ts",
-          content: '  console.error("Usage: vigiles run-skill x");',
+          content: '  console.error("Usage: testbud run-skill x");',
         },
         { path: "b.ts", content: "  `node ${CLI} hook-runtime bogus`" },
       ],
@@ -53,7 +53,7 @@ describe("findStaleCommandRefs", () => {
   it("flags a stale runtime ref behind the ${CLI} harness convention", () => {
     // The class that slipped past until now: a `.harness.mjs` calling the
     // pre-rename `refs-hook` via `node ${CLI} <cmd>` (the literal isn't
-    // `vigiles`/`cli.js`). A correct `node ${CLI} hook-runtime <known-kind>` is clean.
+    // `testbud`/`cli.js`). A correct `node ${CLI} hook-runtime <known-kind>` is clean.
     const issues = findStaleCommandRefs(
       [
         {
@@ -77,7 +77,7 @@ describe("findStaleCommandRefs", () => {
       [
         {
           path: "d.md",
-          content: "vigiles compiles the spec and verifies refs.",
+          content: "testbud compiles the spec and verifies refs.",
         },
       ],
       KNOWN,
@@ -91,8 +91,8 @@ describe("findStaleCommandRefs", () => {
         {
           path: "d.md",
           content:
-            "Run `vigiles compile`. The `vigiles hook-runtime run-program x` " +
-            "entrypoint and the bare `vigiles hook-runtime` are fine.",
+            "Run `testbud compile`. The `testbud hook-runtime run-program x` " +
+            "entrypoint and the bare `testbud hook-runtime` are fine.",
         },
       ],
       KNOWN,
@@ -100,13 +100,13 @@ describe("findStaleCommandRefs", () => {
     expect(issues).toEqual([]);
   });
 
-  it("honors a vigiles:ignore-cmd opt-out", () => {
+  it("honors a testbud:ignore-cmd opt-out", () => {
     const issues = findStaleCommandRefs(
       [
         {
           path: "d.md",
           content:
-            "The old `vigiles compile-hook` is gone <!-- vigiles:ignore-cmd -->",
+            "The old `testbud compile-hook` is gone <!-- testbud:ignore-cmd -->",
         },
       ],
       KNOWN,
@@ -115,7 +115,7 @@ describe("findStaleCommandRefs", () => {
   });
 
   it("respects fenced code blocks", () => {
-    const content = ["```bash", "vigiles run-hook-program x", "```"].join("\n");
+    const content = ["```bash", "testbud run-hook-program x", "```"].join("\n");
     const issues = findStaleCommandRefs([{ path: "d.md", content }], KNOWN);
     expect(issues).toHaveLength(1);
     expect(issues[0].reason).toMatch(
@@ -131,7 +131,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 // wired scripts, and the shipped skills (whose SKILL.md bodies tell the model
 // which commands to run — stale ones there misdirect the agent). research/ is
 // the internal historical record (superseded proposals like the never-shipped
-// `vigiles setup`) per the public-vs-internal rule, so it is deliberately not
+// `testbud setup`) per the public-vs-internal rule, so it is deliberately not
 // held to "every command currently exists".
 const SCAN_DIRS = ["docs", "src", "examples", "hooks", "skills", ".github"];
 const SCAN_EXT = /\.(md|ts|mjs|cjs|js|sh|yml|yaml)$/;
@@ -168,8 +168,8 @@ function gatherFiles(): { path: string; content: string }[] {
   return out;
 }
 
-describe("repo dogfood: vigiles's own docs cite only real commands", () => {
-  it("has no stale/unknown vigiles command references", () => {
+describe("repo dogfood: testbud's own docs cite only real commands", () => {
+  it("has no stale/unknown testbud command references", () => {
     const issues = findStaleCommandRefs(gatherFiles());
     const report = issues
       .map((i) => `  ${i.file}:${i.line} — ${i.ref} (${i.reason})`)

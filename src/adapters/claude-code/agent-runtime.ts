@@ -1,5 +1,5 @@
 /**
- * vigiles — Agent runtime: the PreToolUse tool-contract rail.
+ * testbud — Agent runtime: the PreToolUse tool-contract rail.
  *
  * A subagent declares an allowed-tools contract in its frontmatter (`tools:`).
  * But that field is documentation, not a hard runtime boundary (Claude Code
@@ -17,9 +17,9 @@
  * single source of truth — the same list that documents intent IS the list the
  * hook enforces, so the two agree by construction (see `enforcedTools`).
  *
- * Which agent is active is recorded in `.vigiles/active-agent.json` — Claude
- * Code hooks don't surface the dispatched subagent, so vigiles records it
- * (mirrors `.vigiles/active-skill.json`). The decision logic below is
+ * Which agent is active is recorded in `.testbud/active-agent.json` — Claude
+ * Code hooks don't surface the dispatched subagent, so testbud records it
+ * (mirrors `.testbud/active-skill.json`). The decision logic below is
  * harness-agnostic and fully testable.
  */
 
@@ -37,7 +37,7 @@ import type { PurityLevel } from "../../core/effects.js";
 import { claudeCodeDialect } from "./dialect.js";
 import {
   ACTIVE_AGENT_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "../../local-files.js";
 import { hasEffectBoundary, readEffectActive } from "./effect-region.js";
@@ -52,11 +52,11 @@ import { parseAgentTools, parseAgentToolList } from "./agent-tools.js";
 // rail; re-exported here so every existing consumer of agent-runtime is unchanged.
 export { parseAgentTools, parseAgentToolList };
 
-const PURITY_RE = /<!--\s*vigiles:purity:(pure|bounded|unrestricted)\s*-->/;
+const PURITY_RE = /<!--\s*testbud:purity:(pure|bounded|unrestricted)\s*-->/;
 
 /**
  * Parse the declared purity floor from a compiled agent's `.md` — the
- * `<!-- vigiles:purity:LEVEL -->` marker `compile` emits (see `purityMarker`).
+ * `<!-- testbud:purity:LEVEL -->` marker `compile` emits (see `purityMarker`).
  * Returns null when no marker is present (the unit declared no floor, so the
  * purity gate imposes no constraint). The single source of truth the runtime
  * gate reads, exactly like `tools:` for the tool-contract rail.
@@ -102,7 +102,7 @@ export function decidePreToolUse(
 }
 
 // ---------------------------------------------------------------------------
-// Active-agent tracking — a depth-aware STACK (mirrors .vigiles/active-skill.json)
+// Active-agent tracking — a depth-aware STACK (mirrors .testbud/active-skill.json)
 // ---------------------------------------------------------------------------
 //
 // Claude Code v2.1.172 added nested subagents (a subagent with the spawn tool can
@@ -115,7 +115,7 @@ export function decidePreToolUse(
 // stack TOP. Counterexample the flat model fails and the stack model passes:
 // Open(writer); Open(writer); Stop; Call(Bash).
 
-const ACTIVE_PATH = `${VIGILES_DIR}/${ACTIVE_AGENT_FILE}`;
+const ACTIVE_PATH = `${TESTBUD_DIR}/${ACTIVE_AGENT_FILE}`;
 
 /**
  * Read the active-agent stack (oldest → newest; the dispatched subagent chain).
@@ -263,7 +263,7 @@ export function decideTaskDispatch(
  * rails its compiled `.md` declares, in order:
  *
  *  1. the tool-contract rail (`tools:`) — allow only listed tools;
- *  2. the purity gate (`vigiles:purity:`) — allow only calls within the declared
+ *  2. the purity gate (`testbud:purity:`) — allow only calls within the declared
  *     effect floor, refining `Bash` by the live `command` (`decidePurityGate`).
  *
  * The first to deny wins, feeding its reason back to the model. With no active

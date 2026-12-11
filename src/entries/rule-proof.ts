@@ -1,5 +1,5 @@
 /**
- * `vigiles/rule-proof` — a package entry, and so a COMPOSITION ROOT: the one
+ * `testbud/rule-proof` — a package entry, and so a COMPOSITION ROOT: the one
  * file that puts the steps (core), the kit set (core) and the machine (host
  * adapter) together. Nothing else in rule-proof imports both sides.
  *

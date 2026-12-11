@@ -1,10 +1,10 @@
 /**
  * The paths srt write-protects in its own working directory, mirrored so that
- * vigiles can protect the same paths in the caller's directory.
+ * testbud can protect the same paths in the caller's directory.
  *
- * vigiles starts srt in a scratch directory, never in the caller's: srt makes
+ * testbud starts srt in a scratch directory, never in the caller's: srt makes
  * stub files for its protections wherever it starts, and a SIGKILLed run would
- * leave those stubs in the user's tree. So for a `caller-dir` run vigiles walks
+ * leave those stubs in the user's tree. So for a `caller-dir` run testbud walks
  * that directory itself and denies writes to each EXISTING dangerous path. An
  * absent one cannot be denied without a stub, so the run's snapshot reports
  * it if the command creates one.
@@ -30,7 +30,7 @@ export const SRT_DANGEROUS_FILES: readonly string[] = [
 /**
  * srt's `getDangerousDirectories()`, plus the two paths it denies inside every
  * `.git` directory. Directory names are srt's list verbatim, not a harness fact
- * of vigiles's.
+ * of testbud's.
  */
 export const SRT_DANGEROUS_DIRS: readonly string[] = [
   ".vscode",
@@ -51,14 +51,14 @@ export const SRT_GIT_PATHS: readonly string[] = [".git/hooks", ".git/config"];
 export const SRT_DENY_DEPTH = 3;
 
 /**
- * How many folders below the scanned directory vigiles looks for a folder
+ * How many folders below the scanned directory testbud looks for a folder
  * that HOLDS a dangerous name: 0 is the directory itself, so `a/b/c/.bashrc`
  * and the repository at `a/b/c` (its `.git/hooks`, `.git/config`) are both at
  * depth 3 and both covered. One count for every name, so an rc file and a
  * repository at the same folder depth are treated alike.
  *
- * vigiles's own choice, and deeper than srt: srt stops at a repository one
- * folder down and an rc file two folders down. vigiles denies through its own
+ * testbud's own choice, and deeper than srt: srt stops at a repository one
+ * folder down and an rc file two folders down. testbud denies through its own
  * `denyWrite` list, so it is not bound by srt's walk.
  */
 export const DANGEROUS_HOLDER_DEPTH = 3;

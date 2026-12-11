@@ -16,7 +16,7 @@
  *
  * ## Why the machinery derives it instead of the author declaring it
  *
- * A `surface:` field on a spec would be the retired `vigiles:covers` marker with
+ * A `surface:` field on a spec would be the retired `testbud:covers` marker with
  * extra steps: a claim about a test, written by whoever wrote the test, checked
  * by nobody. Every tier already knows what it was pointed at, so the attribution
  * is read back out of the run itself:
@@ -42,7 +42,7 @@
  * could just report the path instead. Measured, not assumed:
  *
  *  - **The subprocess tier structurally cannot.** `runHook`/`runScript` take a
- *    COMMAND STRING and hand it to `spawnSync(cmd, { shell: true })`. vigiles
+ *    COMMAND STRING and hand it to `spawnSync(cmd, { shell: true })`. testbud
  *    never resolves a path — `sh -c` does — so there is nothing to report back.
  *    And the corpus confirms there is often no path to report at all: this repo's
  *    own examples pass inline program TEXT
@@ -447,19 +447,19 @@ function classifyCluster(
 }
 
 /**
- * Our own runtime's invocation (`<vigiles> hook-runtime run-program <hook>`): the
- * word after it is a program vigiles is about to execute. Listed because it is
+ * Our own runtime's invocation (`<testbud> hook-runtime run-program <hook>`): the
+ * word after it is a program testbud is about to execute. Listed because it is
  * OUR contract, not a guess about someone's CLI — `hook-install` emits exactly
  * this line, and it is how every compiled hook in this repo is exercised.
  */
 const RUNTIME_VERB = "hook-runtime";
 const RUN_PROGRAM_VERB = "run-program";
 
-/** `vigiles`, `./node_modules/.bin/vigiles`, `vigiles@15.0.2` — however spelled. */
-function isVigilesProgram(token: string): boolean {
+/** `testbud`, `./node_modules/.bin/testbud`, `testbud@15.0.2` — however spelled. */
+function isTestbudProgram(token: string): boolean {
   const base = headName(token);
   const at = base.indexOf("@", 1);
-  return (at === -1 ? base : base.slice(0, at)) === "vigiles";
+  return (at === -1 ? base : base.slice(0, at)) === "testbud";
 }
 
 /**
@@ -473,8 +473,8 @@ function isVigilesProgram(token: string): boolean {
  *
  * So the shape is required, positively: `hook-runtime` immediately followed by
  * `run-program`, and the token BEFORE `hook-runtime` must be the program that is
- * actually running — either `vigiles` itself (`npx vigiles hook-runtime …`,
- * `vigiles hook-runtime …`) or the entry script this command line already
+ * actually running — either `testbud` itself (`npx testbud hook-runtime …`,
+ * `testbud hook-runtime …`) or the entry script this command line already
  * resolved (`node dist/cli.js hook-runtime …`). Anything else is a command that
  * merely contains our words.
  */
@@ -489,7 +489,7 @@ function runProgramRef(
   // program this leaf runs (the head when it is a script, else the one the
   // interpreter's grammar names), so `owner === entry` IS the position.
   const ours =
-    (isVigilesProgram(owner) && isExecutablePosition(argv, i - 1)) ||
+    (isTestbudProgram(owner) && isExecutablePosition(argv, i - 1)) ||
     (owner === entry && entry !== undefined);
   if (!ours) return undefined;
   const file = argv[i + 2] ?? "";
@@ -501,8 +501,8 @@ function runProgramRef(
  * without being the head itself.
  *
  * 🔴 THE OWNER USED TO BE ACCEPTED ANYWHERE, one token over from the verb this
- * function already fixed: `echo vigiles hook-runtime run-program hooks/pre.sh`
- * has `vigiles` as `argv[i - 1]`, so the hook `echo` merely PRINTED got an
+ * function already fixed: `echo testbud hook-runtime run-program hooks/pre.sh`
+ * has `testbud` as `argv[i - 1]`, so the hook `echo` merely PRINTED got an
  * execution record. A word in the argv is not the program being run — the same
  * substitution, reached through the owner instead of the verb.
  *
@@ -519,17 +519,17 @@ function runProgramRef(
  * spelling of this invocation across the docs, examples, README, src and two
  * repos' `.claude/` dirs:
  *
- *   13×  npx vigiles hook-runtime …                          → launcher, index 1
- *   11×  vigiles hook-runtime …                              → head, index 0
- *   10×  "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" hook-runtime …
+ *   13×  npx testbud hook-runtime …                          → launcher, index 1
+ *   11×  testbud hook-runtime …                              → head, index 0
+ *   10×  "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" hook-runtime …
  *    9×  node /abs/dist/cli.js hook-runtime …                → the `entry` arm
- *    1×  ./node_modules/.bin/vigiles hook-runtime …          → head, index 0
+ *    1×  ./node_modules/.bin/testbud hook-runtime …          → head, index 0
  *
  * DELIBERATELY MISSED, run rather than asserted — no corpus contains them, and
  * each costs one coverage line:
  *
- *   commandRefs("pnpm dlx vigiles hook-runtime run-program hooks/a.sh") → []
- *   commandRefs("bunx vigiles hook-runtime run-program hooks/a.sh")     → []
+ *   commandRefs("pnpm dlx testbud hook-runtime run-program hooks/a.sh") → []
+ *   commandRefs("bunx testbud hook-runtime run-program hooks/a.sh")     → []
  */
 const LAUNCHERS = new Set(["npx"]);
 
@@ -628,7 +628,7 @@ export function commandRefs(
 /**
  * The files that a `hook-runtime run-program` command needs to exist: the hook
  * file it names, and the runtime script when the command starts it by path
- * (`node "$DIR/node_modules/vigiles/dist/cli.js" hook-runtime run-program …`).
+ * (`node "$DIR/node_modules/testbud/dist/cli.js" hook-runtime run-program …`).
  *
  * Narrower than {@link commandRefs}, which lists every program a command runs.
  * This lists only what a compiled hook depends on, because the start-of-session
@@ -636,8 +636,8 @@ export function commandRefs(
  * is not one of them; reporting it missing in a fresh clone would be a false
  * alarm that `npm install` does not fix.
  *
- * Like `commandRefs`, it only counts a command that really starts vigiles, so
- * `echo vigiles hook-runtime run-program x.mjs` names nothing.
+ * Like `commandRefs`, it only counts a command that really starts testbud, so
+ * `echo testbud hook-runtime run-program x.mjs` names nothing.
  */
 export function runProgramFiles(command: string): string[] {
   const out = new Set<string>();
@@ -736,7 +736,7 @@ export function traceRefs(trace: ProbeableTrace): SurfaceProbe[] {
   // is false. `resolveProbe` stripped the prefix and searched EVERY surface kind,
   // so the label credited a same-named skill or agent.
   //
-  // MEASURED 2026-08-12 — every `fired` probe produced by `vigiles test` on this
+  // MEASURED 2026-08-12 — every `fired` probe produced by `testbud test` on this
   // repo AND on a 43-harness consumer repo, with no model spent. All fourteen are
   // hook labels; not one is a skill activation:
   //
@@ -751,7 +751,7 @@ export function traceRefs(trace: ProbeableTrace): SurfaceProbe[] {
   //
   //   SessionStart:startup → ["skill skills/startup/SKILL.md"]
   //
-  // eight times per `vigiles test`.
+  // eight times per `testbud test`.
   //
   // A label cannot identify a hook FILE either, so this is not fixed by resolving
   // within the kind. `hook_name` is `Event:Matcher` — an event and a tool-name

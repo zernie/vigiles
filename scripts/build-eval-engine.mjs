@@ -1,11 +1,11 @@
 // @ts-check
 /**
  * Write `dist/eval-engine.json`: the fingerprint of every emitted module a run
- * of `vigiles eval` reaches, which keys a regression case's lock (vigiles#416).
+ * of `testbud eval` reaches, which keys a regression case's lock (vigiles#416).
  *
  * DERIVED, NOT LISTED: the walk (`src/core/eval-engine.ts`) parses each module of
  * `dist/` from the two roots that run an eval — the eval program and the
- * `vigiles/eval` door — and follows every literal import. The hash is over the
+ * `testbud/eval` door — and follows every literal import. The hash is over the
  * EMITTED bytes, so it changes exactly when what runs changes. Bare
  * dependencies are not hashed (stated in the walk's header).
  *

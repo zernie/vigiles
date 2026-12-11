@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We want vigiles to be a project where people can report a bug, disagree with a design decision, or
+We want testbud to be a project where people can report a bug, disagree with a design decision, or
 show up knowing nothing, without it costing them anything. Everyone participating — issues, pull
 requests, discussions, reviews — is expected to help keep it that way.
 
@@ -39,7 +39,7 @@ Reports about a **security vulnerability** go somewhere else — see [SECURITY.m
 
 ## Enforcement
 
-vigiles is maintained by one person, so this is a statement of intent, not a committee process.
+testbud is maintained by one person, so this is a statement of intent, not a committee process.
 Depending on severity, a response may be a private word, an edited or removed comment, or a block
 from the repository. Maintainers who don't follow this themselves should be called on it.
 

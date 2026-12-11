@@ -32,11 +32,11 @@ const BEFORE_CA_DOCKERFILE = [
   "FROM node:24-slim",
   'RUN if command -v git >/dev/null 2>&1; then :; elif command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*; elif command -v apk >/dev/null 2>&1; then apk add --no-cache git; else echo "no apt-get or apk to install git" >&2; exit 1; fi',
   'RUN ["npm","install","-g","--no-audit","--no-fund","acme-harness@1.2.3"]',
-  "COPY vigiles.tgz /tmp/vigiles.tgz",
-  'RUN ["npm","install","-g","--no-audit","--no-fund","--prefix","/opt/vigiles","/tmp/vigiles.tgz"]',
+  "COPY testbud.tgz /tmp/testbud.tgz",
+  'RUN ["npm","install","-g","--no-audit","--no-fund","--prefix","/opt/testbud","/tmp/testbud.tgz"]',
   "",
 ].join("\n");
-const BEFORE_CA_TAG = "vigiles-harness:8855e8ee93e85d71";
+const BEFORE_CA_TAG = "testbud-harness:8855e8ee93e85d71";
 
 describe("dockerfileFor / imageTagFor without a host CA", () => {
   it("are byte-identical to the image built before the CA step", () => {

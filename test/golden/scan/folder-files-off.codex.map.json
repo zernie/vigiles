@@ -1,6 +1,6 @@
 {
   "scan": {
-    "dir": "/__vigiles_repo__",
+    "dir": "/__testbud_repo__",
     "instructions": {
       "file": "AGENTS.md",
       "state": "hand-written"
@@ -127,11 +127,11 @@
   "audit": {
     "meta": {
       "schemaVersion": 6,
-      "tool": "vigiles",
+      "tool": "testbud",
       "kind": "audit",
-      "vigilesVersion": "0.0.0-scan-golden",
+      "testbudVersion": "0.0.0-scan-golden",
       "harness": "codex",
-      "dir": "/__vigiles_repo__"
+      "dir": "/__testbud_repo__"
     },
     "score": {
       "overall": 100,
@@ -167,7 +167,7 @@
           "weight": 1,
           "advisory": true,
           "findings": [
-            "1 surface with no vigiles harness (deterministic, free)"
+            "1 surface with no testbud harness (deterministic, free)"
           ]
         },
         {
@@ -178,7 +178,7 @@
           "notMeasured": true,
           "findings": [
             "1 surface never measured with a real model",
-            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+            "not measured — run `npx testbud audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, testbud)"
           ]
         }
       ],

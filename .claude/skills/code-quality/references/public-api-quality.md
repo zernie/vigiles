@@ -17,11 +17,11 @@ In this repo the surface is tracked by **API Extractor** (`api-surface/*.api.md`
 - **Branded types** for semantic strings (a `Port`, a `Sha256`, a `VerifiedPath`) so a raw string can't be passed where a validated one is required.
 - **Options object** over positional args; mark the truly-optional ones `?:`.
 - **Narrow return types** — a union or a named interface, never `any`.
-- **Quarantine unstable surface**: an experimental/draft export goes behind a dedicated subpath + a loud name (this repo: `vigiles/experimental` + the `experimental_` prefix + `@experimental` JSDoc), so the import itself signals "may change."
+- **Quarantine unstable surface**: an experimental/draft export goes behind a dedicated subpath + a loud name (this repo: `testbud/experimental` + the `experimental_` prefix + `@experimental` JSDoc), so the import itself signals "may change."
 
 ## Real example (from the R3 work)
 
-The disposable-service tier is genuinely useful but unstable, so it is **not** on the `vigiles` root surface. It ships on `vigiles/fixtures` (test infrastructure) as `experimental_startServices` / `experimental_dockerRuntime`, the prefix marking every call site, while the internal `dockerRunArgs` / `parseDockerPort` helpers stay **unexported** (tests import the module directly). The public surface is four symbols + the port interface, not the whole module.
+The disposable-service tier is genuinely useful but unstable, so it is **not** on the `testbud` root surface. It ships on `testbud/fixtures` (test infrastructure) as `experimental_startServices` / `experimental_dockerRuntime`, the prefix marking every call site, while the internal `dockerRunArgs` / `parseDockerPort` helpers stay **unexported** (tests import the module directly). The public surface is four symbols + the port interface, not the whole module.
 
 ## Rule of thumb
 

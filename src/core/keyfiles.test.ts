@@ -89,7 +89,7 @@ describe("measureKeyFiles", () => {
 
 describe("findKeyFilesInSpecSource (audit reads the spec, never runs it)", () => {
   it("measures a literal keyFiles map exactly as compile would render it", () => {
-    const src = `import { instructionFile } from "vigiles/spec";
+    const src = `import { instructionFile } from "testbud/spec";
 export default instructionFile({
   keyFiles: {
     "src/a.ts": "First.",

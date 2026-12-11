@@ -257,7 +257,7 @@ jobs:
           # Both binaries must run here: a missing or broken one FAILS the
           # tests gated on it instead of skipping them (vigiles#984,
           # src/testing/binaries.test-support.ts).
-          echo "VIGILES_REQUIRE_BINARIES=claude,codex" >> "$GITHUB_ENV"
+          echo "TESTBUD_REQUIRE_BINARIES=claude,codex" >> "$GITHUB_ENV"
 
       - name: Allow unprivileged user namespaces (Ubuntu 24.04 AppArmor restriction)
         # ubuntu-latest (24.04) ships `kernel.apparmor_restrict_unprivileged_userns=1`,
@@ -275,7 +275,7 @@ jobs:
           sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict 2>/dev/null || true
           # The sandbox must work here: srt.io.test.ts fails instead of
           # letting every confined test skip.
-          echo "VIGILES_EXPECT_SANDBOX=1" >> "$GITHUB_ENV"
+          echo "TESTBUD_EXPECT_SANDBOX=1" >> "$GITHUB_ENV"
 
       # No separate Build step: `npm run coverage` is `npm run build && vitest run
       # --coverage`, so a Build step here compiled everything twice (~20 s, #603).
@@ -425,8 +425,8 @@ jobs:
       # (comment + annotations), not a bare CLI step before it. `capability-diff`
       # folds the blast-radius diff vs the PR base into the SAME sticky comment
       # (informational — no fail-on-widen — so a legit widening doesn't red CI).
-      - name: Dogfood the vigiles GitHub Action (primary lint gate)
-        id: vigiles-action
+      - name: Dogfood the testbud GitHub Action (primary lint gate)
+        id: testbud-action
         uses: ./
         with:
           command: lint
@@ -435,12 +435,12 @@ jobs:
 
       - name: Assert the action reported success
         run: |
-          got="${{ steps.vigiles-action.outputs.valid }}"
+          got="${{ steps.testbud-action.outputs.valid }}"
           if [ "$got" != "true" ]; then
-            echo "expected the vigiles action output valid=true, got '$got'"
+            echo "expected the testbud action output valid=true, got '$got'"
             exit 1
           fi
-          echo "vigiles action output: valid=$got"
+          echo "testbud action output: valid=$got"
 
       # Dogfood the eval staleness gate via the composite Action. It now VERIFIES
       # a real committed lock instead of no-opping: `paths` names the one eval
@@ -532,12 +532,12 @@ jobs:
       # install is skipped. comment: false — the lint step owns the sticky comment.
       - name: Run deterministic harness tests (dogfood the Action's command test)
         uses: ./
-        # No sandbox install step on purpose: `vigiles test` (the Action's command) installs
+        # No sandbox install step on purpose: `testbud test` (the Action's command) installs
         # it on a GitHub-hosted runner before any harness file runs (#1062). This env makes
         # that a check: were the install to fail, the preflight would only print a notice
         # and every run would go unconfined and green; with it, those runs refuse instead.
         env:
-          VIGILES_EXPECT_SANDBOX: "1"
+          TESTBUD_EXPECT_SANDBOX: "1"
         with:
           command: test
           version: local
@@ -623,7 +623,7 @@ jobs:
 
   # Dogfood the per-level CI action for the e2e tier (allowlisted REAL egress
   # through the sandbox's proxy), on the host runner. src/run-hook.e2e.test.ts probes egress
-  # first; with VIGILES_EGRESS_E2E_STRICT=1 (set on this job only) a probe that
+  # first; with TESTBUD_EGRESS_E2E_STRICT=1 (set on this job only) a probe that
   # does not route FAILS red, naming the step that stopped it (sandbox, proxy or
   # host), instead of skipping: a skipped allowlist test must never read as a pass.
   e2e:
@@ -636,8 +636,8 @@ jobs:
     # TODO(#1137): 5 once every job runs under 3.5 min.
     timeout-minutes: 8
     env:
-      VIGILES_INSTALL_E2E_STRICT: "1"
-      VIGILES_EGRESS_E2E_STRICT: "1"
+      TESTBUD_INSTALL_E2E_STRICT: "1"
+      TESTBUD_EGRESS_E2E_STRICT: "1"
     # No `container:`. A container shares the runner's kernel, so Ubuntu 24.04's AppArmor
     # userns restriction reaches inside even a --privileged one, and nothing in the container
     # can lift it: srt's nested namespace failed with `apply-seccomp: write
@@ -646,7 +646,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # src/package-install-scripts.e2e.test.ts installs the packed tarball with npm, pnpm and
-      # yarn 4 (corepack, default Plug'n'Play) and, with VIGILES_INSTALL_E2E_STRICT=1 (set on this
+      # yarn 4 (corepack, default Plug'n'Play) and, with TESTBUD_INSTALL_E2E_STRICT=1 (set on this
       # job only), FAILS when a manager does not launch — a skipped pnpm must never read as a
       # passed one (#257 is a pnpm-only failure). Not keyed on CI=true, so a local run without
       # pnpm still skips loudly. This job is the e2e tier's only CI home: `npm run coverage`

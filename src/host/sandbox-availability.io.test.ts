@@ -19,7 +19,7 @@ import {
 
 describe("the probe cache directory", () => {
   test("a 0700 directory of this user is trusted", () => {
-    const dir = join(makeTmpDir("cache"), "vigiles");
+    const dir = join(makeTmpDir("cache"), "testbud");
     mkdirSync(dir, { mode: 0o700 });
     expect(trustedCacheDir(dir)).toBe(true);
   });
@@ -81,8 +81,8 @@ describe("the user-namespace check after a failed probe", () => {
 const facts = readHostFacts();
 
 describe("the tool facts, read the same way on every OS", () => {
-  test("ripgrep is found as vigiles's own pinned copy", () => {
-    // Guards: srt is pointed at vigiles's ripgrep, so a PATH without rg is not a miss.
+  test("ripgrep is found as testbud's own pinned copy", () => {
+    // Guards: srt is pointed at testbud's ripgrep, so a PATH without rg is not a miss.
     expect(facts.tools.ripgrep).toBe(true);
   });
 
@@ -104,7 +104,7 @@ const usableHere =
 
 describe.skipIf(!usableHere)("a usable answer is cached", () => {
   test("in a trusted dir, under the key of what it depends on", () => {
-    const dir = join(makeTmpDir("cache"), "vigiles");
+    const dir = join(makeTmpDir("cache"), "testbud");
     expect(decideHostSandbox(facts, dir).kind).toBe("usable");
     expect(
       JSON.parse(readFileSync(join(dir, "sandbox-probe.json"), "utf-8")),

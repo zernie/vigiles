@@ -193,7 +193,7 @@ function recordIgnored(
 }
 
 /** Where the base record keeps its ignored entries (inside the parent's git dir). */
-const IGNORED_AT_BASE = "vigiles-ignored-at-base";
+const IGNORED_AT_BASE = "testbud-ignored-at-base";
 
 /** Ignored untracked entries, a wholly ignored directory as one `dir/` entry. */
 function ignoredEntries(
@@ -281,7 +281,7 @@ function initShadow(gitDir: string, template: RepoTemplate): void {
 
 /**
  * What changed in `cwd` against its base. Rejects only when the shadow git
- * dir itself is broken (a fault of vigiles or the machine, not the agent).
+ * dir itself is broken (a fault of testbud or the machine, not the agent).
  */
 export function touchedPaths(base: TrialBase, cwd: string): TouchedSet {
   const shadow = [`--git-dir=${base.gitDir}`, `--work-tree=${cwd}`];

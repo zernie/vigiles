@@ -1,6 +1,6 @@
 {
   "scan": {
-    "dir": "/__vigiles_repo__",
+    "dir": "/__testbud_repo__",
     "instructions": {
       "file": "AGENTS.md",
       "state": "hand-written"
@@ -46,7 +46,7 @@
         "root": ".ai",
         "kind": "skill",
         "count": 1,
-        "message": ".ai/skills/ holds 1 skill that no harness vigiles knows about reads, so none of it is in this grade. Three ways out: keep it where it is and say so in .vigilesrc.json (`{\"harnesses\":{\"claude-code\":{\"roots\":[\".ai\"]}}}` — see docs/configuration.md), audit it on its own (`vigiles audit .ai`), or move it somewhere a harness loads from (`.agents/skills/`, `.claude/skills/`, `skills/`)."
+        "message": ".ai/skills/ holds 1 skill that no harness testbud knows about reads, so none of it is in this grade. Three ways out: keep it where it is and say so in .testbudrc.json (`{\"harnesses\":{\"claude-code\":{\"roots\":[\".ai\"]}}}` — see docs/configuration.md), audit it on its own (`testbud audit .ai`), or move it somewhere a harness loads from (`.agents/skills/`, `.claude/skills/`, `skills/`)."
       }
     ],
     "pluginLayoutIssues": [],
@@ -126,11 +126,11 @@
   "audit": {
     "meta": {
       "schemaVersion": 6,
-      "tool": "vigiles",
+      "tool": "testbud",
       "kind": "audit",
-      "vigilesVersion": "0.0.0-scan-golden",
+      "testbudVersion": "0.0.0-scan-golden",
       "harness": "codex",
-      "dir": "/__vigiles_repo__"
+      "dir": "/__testbud_repo__"
     },
     "score": {
       "overall": 100,
@@ -153,10 +153,10 @@
           "score": 100,
           "weight": 1,
           "findings": [
-            "1 surface dir no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)"
+            "1 surface dir no harness testbud knows about reads — another tool's folder loads in that tool; not graded (advisory)"
           ],
           "advisoryFindings": [
-            "1 surface dir no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)"
+            "1 surface dir no harness testbud knows about reads — another tool's folder loads in that tool; not graded (advisory)"
           ]
         },
         {
@@ -171,7 +171,7 @@
           "weight": 1,
           "advisory": true,
           "findings": [
-            "1 surface with no vigiles harness (deterministic, free)"
+            "1 surface with no testbud harness (deterministic, free)"
           ]
         },
         {
@@ -182,7 +182,7 @@
           "notMeasured": true,
           "findings": [
             "1 surface never measured with a real model",
-            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+            "not measured — run `npx testbud audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, testbud)"
           ]
         }
       ],

@@ -57,7 +57,7 @@ describe("hook-entry on Codex", () => {
   test("a refs block is a decision Codex's protocol reads, at exit 0", () => {
     const dir = project({
       "AGENTS.md": "Enforce `eslint/no-console` here.\n",
-      ".vigilesrc.json": JSON.stringify({ rules: { [REFS_RULE]: "error" } }),
+      ".testbudrc.json": JSON.stringify({ rules: { [REFS_RULE]: "error" } }),
     });
     const r = codex("post-edit", dir, "AGENTS.md");
     // Guards: the block is JSON at exit 0, read as a block by Codex's protocol.

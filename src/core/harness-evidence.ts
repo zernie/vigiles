@@ -1,6 +1,6 @@
 /**
  * Which harness a repository's OWN files point at — the evidence the CLI picks
- * a harness by when neither `--harness=` nor `.vigilesrc.json#harnesses` says.
+ * a harness by when neither `--harness=` nor `.testbudrc.json#harnesses` says.
  *
  * 🔴 A SHARED FILE NEVER DECIDES. `AGENTS.md` is a cross-tool standard and
  * `.mcp.json` is read by more than one registered harness, so a repository

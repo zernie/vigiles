@@ -7,7 +7,7 @@ import {
 import { proseWords, type ProseContext } from "./prose-cues.js";
 
 /**
- * vigiles — the references a markdown file's PROSE makes: a link's or an
+ * testbud — the references a markdown file's PROSE makes: a link's or an
  * image's destination, and a code span that is not inside a link's text, each
  * with its 1-based line. The sibling of `markdownRefs` (`./markdown.ts`),
  * which reads every line outside a fence; this one also leaves out indented
@@ -24,8 +24,8 @@ import { proseWords, type ProseContext } from "./prose-cues.js";
  * author wrote.
  *
  * Two opt-outs, both HTML comments the parser recognises: a block
- * `<!-- vigiles:ignore-file -->` silences the whole file, and an inline
- * `<!-- vigiles:ignore -->` silences the line it is on — the markers
+ * `<!-- testbud:ignore-file -->` silences the whole file, and an inline
+ * `<!-- testbud:ignore -->` silences the line it is on — the markers
  * `refs.ts` and `doc-refs.ts` already read. A marker quoted inside a code span
  * is code, so it silences nothing.
  *
@@ -68,9 +68,9 @@ const DESTINATION_ATTR: Readonly<Record<string, string | undefined>> = {
 };
 
 /** A whole-file opt-out, written as its own HTML block. */
-const IGNORE_FILE_MARK = /^<!--\s*vigiles:ignore-file\s*-->$/;
+const IGNORE_FILE_MARK = /^<!--\s*testbud:ignore-file\s*-->$/;
 /** A one-line opt-out, written as an inline comment on the line it silences. */
-const IGNORE_LINE_MARK = /^<!--\s*vigiles:ignore\s*-->$/;
+const IGNORE_LINE_MARK = /^<!--\s*testbud:ignore\s*-->$/;
 
 /** The 0-based source lines the non-prose blocks cover. */
 function nonProseLines(tokens: readonly MdToken[]): ReadonlySet<number> {
@@ -163,7 +163,7 @@ function stepInline(
   };
 }
 
-/** The references one prose line makes, or none when an inline `<!-- vigiles:ignore -->` sits on it. */
+/** The references one prose line makes, or none when an inline `<!-- testbud:ignore -->` sits on it. */
 function refsOnLine(text: string, line: number): readonly LineRef[] {
   const children = htmlInlineChildren(text);
   const silenced = children.some(

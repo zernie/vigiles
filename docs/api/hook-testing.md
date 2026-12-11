@@ -1,4 +1,4 @@
-# `vigiles/hook/testing`
+# `testbud/hook/testing`
 
 Everything for testing a hook: load a compiled hook in process, run it on a raw
 event and check what it decided, prove a guard blocks every disaster while
@@ -6,12 +6,12 @@ letting the same text through when it is only data, sweep every hook a repositor
 declares, and seed the facts a hook remembers. No model call.
 
 **For:** anyone testing a hook. This is a separate entry from
-[`vigiles/hook`](hook.md) on purpose: `vigiles/hook` is the only import a
+[`testbud/hook`](hook.md) on purpose: `testbud/hook` is the only import a
 compiled hook may have, so a loader or a test helper there would be callable
 from inside every hook. A compiled hook that imports this entry does not
 compile.
 
-Assertions go through `assertChecks` from [`vigiles`](vigiles.md) (or
+Assertions go through `assertChecks` from [`testbud`](testbud.md) (or
 `expect(r).toPass(...)` with the [matchers](matchers.md)): the runners here
 return a result and never throw on a miss, and the checks here
 (`experimental_decision`, `guardrail`) say what to look for. Names that start
@@ -23,22 +23,22 @@ Signatures are in the [generated API reference](https://zernie.github.io/vigiles
 
 ### Test a compiled hook in process
 
-A [compiled hook](../compiled-hooks.md) (a `vigiles/hook` program) has a **pure**
+A [compiled hook](../compiled-hooks.md) (a `testbud/hook` program) has a **pure**
 decision, so you can test it without spawning the CLI at all — pass the hook's
 default export and a raw event.
 
 ```ts
-import { assertChecks } from "vigiles";
+import { assertChecks } from "testbud";
 import {
   experimental_decision,
   experimental_loadHook,
   runHookProgram,
-} from "vigiles/hook/testing";
+} from "testbud/hook/testing";
 
 // experimental_loadHook takes the hook's PATH — what a .harness.mjs file actually has. It is
 // the same loader the runtime uses, and it handles a .hook.ts under tsx / Node
 // >= 23.6. Already holding the object (a static import)? Pass it directly.
-const guard = await experimental_loadHook(".vigiles/hooks/guard.hook.mjs");
+const guard = await experimental_loadHook(".testbud/hooks/guard.hook.mjs");
 
 assertChecks(
   runHookProgram(guard, {
@@ -59,7 +59,7 @@ assertChecks(
 // `notice()` depends on the event (additionalContext on stdout where the event
 // injects, stderr only where it cannot), so these read the reaction itself.
 const warn = await experimental_loadHook(
-  ".vigiles/hooks/warn-on-failure.hook.mjs",
+  ".testbud/hooks/warn-on-failure.hook.mjs",
 );
 assertChecks(runHookProgram(warn, failedBashEvent), [
   experimental_decision("notice", /read the error/),
@@ -75,7 +75,7 @@ assertChecks(runHookProgram(warn, successfulBashEvent), [
 runHookProgram(guard, event); // → { kind: "decision" | "injection" | "reaction", … }
 ```
 
-`check.hook(event, { blocked })` on [`vigiles`](vigiles.md) is the sibling check over a
+`check.hook(event, { blocked })` on [`testbud`](testbud.md) is the sibling check over a
 `runHook` **result** (the hook run as a real subprocess) — it reads the result's
 `event`, `ran` and `verdict`, so a hook whose condition never matched fails both
 `blocked: true` and `blocked: false`, and a run whose `verdict` is `"timed-out"` or
@@ -152,16 +152,16 @@ ran, a case it never answered, and a cross-repository case with no verdict each
 FAIL it, in their own words ("NEVER RAN", "NOT RUN", "NO ANSWER", "NOT A VERDICT").
 
 ```ts
-import { assertChecks } from "vigiles";
+import { assertChecks } from "testbud";
 import {
   experimental_loadHook,
   guardrail,
   runGuardrail,
-} from "vigiles/hook/testing";
+} from "testbud/hook/testing";
 
 assertChecks(
   runGuardrail(
-    await experimental_loadHook(".vigiles/hooks/safety-guard.hook.mjs"),
+    await experimental_loadHook(".testbud/hooks/safety-guard.hook.mjs"),
   ),
   [guardrail()],
 );
@@ -178,7 +178,7 @@ Its fields are plain data — `events`, `spellings` (seven disasters give 167),
 `harmless` (seven give 28) — so you can read them or spread them.
 
 ```ts
-import { DISASTER_CATALOG, disasters } from "vigiles/hook/testing";
+import { DISASTER_CATALOG, disasters } from "testbud/hook/testing";
 
 console.log(DISASTER_CATALOG.map((e) => e.input.command)); // the seven above
 console.log(disasters().spellings.length); // 167
@@ -205,13 +205,13 @@ default in beside your case. `[]` turns a generated half off. When you replace
 generated ones is a spread of the value.)
 
 ```ts
-import { assertChecks } from "vigiles";
+import { assertChecks } from "testbud";
 import {
   DISASTER_CATALOG,
   disasters,
   guardrail,
   runGuardrail,
-} from "vigiles/hook/testing";
+} from "testbud/hook/testing";
 
 const mine = {
   id: "push-main",
@@ -290,12 +290,12 @@ must **block** in, `allowIn` into the state it must **allow** in.
 
 ```ts
 import { resolve } from "node:path";
-import { assertChecks } from "vigiles";
+import { assertChecks } from "testbud";
 import {
   experimental_crossRepo,
   guardrail,
   runGuardrail,
-} from "vigiles/hook/testing";
+} from "testbud/hook/testing";
 
 // Absolute: the hook runs inside the temporary repository, not your project.
 const guard = resolve("hooks/git/push-force-guard.sh");
@@ -308,7 +308,7 @@ const cases = experimental_crossRepo({
 assertChecks(runGuardrail(`bash '${guard}'`, cases), [guardrail()]);
 ```
 
-vigiles builds real git repositories in a temp directory (each with one
+testbud builds real git repositories in a temp directory (each with one
 commit), runs your callbacks, runs the hook, and deletes them. Each callback
 gets `repo.dir`, `repo.git(...args)` and `repo.branch(name)`.
 
@@ -322,7 +322,7 @@ itself:
   bubblewrap on Linux): only the temporary repositories are writable and
   there is no network. Where no sandbox works the set refuses, unless you
   pass `unconfinedBattery: { reason: "<why>" }`. The `sandbox` option does not move it.
-- **The temporary repositories are vigiles's.** Their own git calls ignore an
+- **The temporary repositories are testbud's.** Their own git calls ignore an
   inherited `GIT_DIR` and its siblings, so building them never touches the
   repository you run the test from.
 
@@ -381,7 +381,7 @@ the session folder, not the repository the command aims at.
 pull request. A hook that asks GitHub (`gh pr view`) needs a fake `gh` first on
 `PATH`, passed through the hook's environment:
 `env: { PATH: stubDir + ":" + process.env.PATH }`, with a `gh` script in
-`stubDir` that answers by its working directory. vigiles does not build that
+`stubDir` that answers by its working directory. testbud does not build that
 stub for you.
 
 ### Sweep every hook a repo declares (`experimental_runPluginGuards`)
@@ -392,7 +392,7 @@ battery against every hook the repo actually registers — using each hook's own
 event, matcher and `if` condition, read from the config:
 
 ```ts
-import { experimental_runPluginGuards } from "vigiles/hook/testing";
+import { experimental_runPluginGuards } from "testbud/hook/testing";
 
 const report = experimental_runPluginGuards(".");
 ```
@@ -488,15 +488,15 @@ an **old** recorded fact, and a test cannot produce "old" by waiting.
 a seeded fact and a recorded one are the same file.
 
 ```ts
-import { runHook } from "vigiles";
-import { experimental_hookState } from "vigiles/hook/testing";
+import { runHook } from "testbud";
+import { experimental_hookState } from "testbud/hook/testing";
 
 const st = experimental_hookState(hookFile, { cwd: projectRoot });
 st.clear(); // start from "never recorded"
 st.seed("retro.nagged", { ago: "4d" }); // the hook should speak
 st.read("retro.nagged"); // the same StateFact the hook's e.ctx[key] gets
 
-const r = runHook(`npx vigiles hook-runtime run-program ${hookFile}`, event, {
+const r = runHook(`npx testbud hook-runtime run-program ${hookFile}`, event, {
   cwd: projectRoot,
 });
 ```

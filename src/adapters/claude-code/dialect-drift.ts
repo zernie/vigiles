@@ -13,7 +13,7 @@
  * Why not `import type` from the SDK? `@anthropic-ai/claude-code` and
  * `@anthropic-ai/claude-agent-sdk` DO ship a clean `ToolInputSchemas` union (on a
  * types-only `./sdk-tools` subpath), but both are "© Anthropic PBC. All rights
- * reserved." — proprietary. vigiles is MIT and multi-harness, so taking a hard dep
+ * reserved." — proprietary. testbud is MIT and multi-harness, so taking a hard dep
  * and re-exporting their types into our published `.d.ts` would (a) bake a
  * proprietary package into an MIT dep tree, (b) couple the harness-agnostic core to
  * a Claude-Code-only package, and (c) not even give us `builtinAgentTools` (the SDK
@@ -37,7 +37,7 @@
  *
  * Pure parsers (testable with fixtures) + a local-install locator. TWO consumers:
  * the gated CI test in `dialect-drift.test.ts` (fails loud on tool/event drift), and
- * `vigiles audit` at runtime via `checkDialectDrift`/`formatDialectDrift` (a best-effort,
+ * `testbud audit` at runtime via `checkDialectDrift`/`formatDialectDrift` (a best-effort,
  * read-local freshness WARN when the installed CC's tool surface drifts from ours).
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -272,8 +272,8 @@ export function formatDialectDrift(
   if (r.removedToolTypes.length > 0)
     parts.push(`removed: ${r.removedToolTypes.join(", ")}`);
   return (
-    `⚠ dialect freshness: vigiles's tool catalog was validated against ` +
+    `⚠ dialect freshness: testbud's tool catalog was validated against ` +
     `claude-code ${r.validatedVersion}, you have ${r.installedVersion} — ` +
-    `${parts.join("; ")}. Tool/contract checks may be stale; a vigiles update may be needed.`
+    `${parts.join("; ")}. Tool/contract checks may be stale; a testbud update may be needed.`
   );
 }

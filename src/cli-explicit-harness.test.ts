@@ -107,7 +107,7 @@ describe("audit and lint refuse a repo that names no harness", () => {
   it("a config WITHOUT a harnesses key decides nothing (v1 R#7)", async () => {
     const dir = repo({
       "AGENTS.md": "# Agents\n",
-      ".vigilesrc.json": JSON.stringify({ rules: {} }),
+      ".testbudrc.json": JSON.stringify({ rules: {} }),
     });
     expect((await cli(dir, "lint")).exitCode).toBe(2);
   });
@@ -124,7 +124,7 @@ describe("audit and lint refuse a repo that names no harness", () => {
     const before = [tree(here), tree(there)];
     const r = await cli(here, "audit", there, "--json");
     expect(r.exitCode).toBe(2);
-    expect(r.stderr).toContain(`run vigiles from ${there}`);
+    expect(r.stderr).toContain(`run testbud from ${there}`);
     expect([tree(here), tree(there)]).toEqual(before);
   });
 });
@@ -148,7 +148,7 @@ describe("a named harness runs, and says what named it", () => {
       const declared = repo({
         "AGENTS.md": "# Agents\n",
         [adapter.layout.instructionFile]: "# Instructions\n",
-        ".vigilesrc.json": JSON.stringify({
+        ".testbudrc.json": JSON.stringify({
           harnesses: { [adapter.name]: {} },
         }),
       });
@@ -156,7 +156,7 @@ describe("a named harness runs, and says what named it", () => {
       expect(byConfig.exitCode, byConfig.stderr).toBe(0);
       expect(AuditMeta.parse(JSON.parse(byConfig.stdout)).meta).toEqual({
         harness: adapter.name,
-        harnessBasis: ".vigilesrc.json",
+        harnessBasis: ".testbudrc.json",
       });
     },
   );
@@ -240,12 +240,12 @@ describe("writers refuse rather than guess", () => {
     const dir = repo({
       "AGENTS.md": "# A\n",
       "package.json": '{ "name": "t", "private": true }\n',
-      ".vigiles/hooks/allow.hook.mjs":
-        'import { experimental_defineHook, allow } from "vigiles/hook";\n' +
+      ".testbud/hooks/allow.hook.mjs":
+        'import { experimental_defineHook, allow } from "testbud/hook";\n' +
         'export default experimental_defineHook({ on: "PreToolUse", decide: () => allow() });\n',
     });
     mkdirSync(join(dir, "node_modules"));
-    symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+    symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
     const r = await cli(dir, "compile");
     // compile's error exit: the hook step failed, the run reports it.
     expect(r.exitCode, r.stdout + r.stderr).toBe(1);
@@ -262,7 +262,7 @@ describe("init picks from own files, and refuses without them", () => {
     Object.keys(
       z
         .object({ harnesses: z.record(z.string(), z.unknown()) })
-        .parse(JSON.parse(readFileSync(join(dir, ".vigilesrc.json"), "utf-8")))
+        .parse(JSON.parse(readFileSync(join(dir, ".testbudrc.json"), "utf-8")))
         .harnesses,
     );
 

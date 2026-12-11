@@ -58,18 +58,18 @@ test("scrubbedRunEnv: the parent's session identity never passes, even when the 
   const env = scrubbedRunEnv(parent, {
     home: "/tmp/h",
     policy: acme,
-    allow: ["ACME_SESSION_ID", "VIGILES_X"],
+    allow: ["ACME_SESSION_ID", "TESTBUD_X"],
   });
   assert.equal(env.ACME_SESSION_ID, undefined);
   assert.equal(env.ACME_PARENT_SOCKET, undefined);
 });
 
-test("scrubbedRunEnv: the caller's extra names pass (the eval's own VIGILES_* overlay)", () => {
+test("scrubbedRunEnv: the caller's extra names pass (the eval's own TESTBUD_* overlay)", () => {
   const env = scrubbedRunEnv(
-    { ...parent, VIGILES_X: "1" },
-    { home: "/tmp/h", policy: acme, allow: ["VIGILES_X"] },
+    { ...parent, TESTBUD_X: "1" },
+    { home: "/tmp/h", policy: acme, allow: ["TESTBUD_X"] },
   );
-  assert.equal(env.VIGILES_X, "1");
+  assert.equal(env.TESTBUD_X, "1");
 });
 
 test("scrubbedRunEnv: a config-dir var the harness did not declare is dropped — it would point the child back at the real config", () => {

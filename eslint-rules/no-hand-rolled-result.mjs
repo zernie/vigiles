@@ -1,5 +1,5 @@
 /**
- * An ESLint check on vigiles' OWN source code: a union type whose members say
+ * An ESLint check on testbud' OWN source code: a union type whose members say
  * "it worked" / "it failed" is a hand-rolled Result, and a new one is refused.
  * Registered as `local/no-hand-rolled-result`.
  *

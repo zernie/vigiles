@@ -1,16 +1,16 @@
 /**
- * Dogfood — does vigiles's OWN `generate-logo` skill trigger (and only then)?
+ * Dogfood — does testbud's OWN `generate-logo` skill trigger (and only then)?
  *
  * `generate-logo` is an INTERNAL, contributor-only skill (it lives under
  * `.claude/skills/`, this repo's own harness, not the shipped consumer plugin),
  * but it stays a useful narrow
- * model-invocable dogfood: it should fire ONLY on a request about the vigiles
+ * model-invocable dogfood: it should fire ONLY on a request about the testbud
  * logo, and a narrow skill's risk is the opposite of a broad one — high
  * precision, but watch recall doesn't collapse. The precision-aware
  * `measureTriggerRate` checks both. The shipped user-invoked skills don't
  * auto-trigger and are covered by the free load gate (`src/skills-dogfood.test.ts`).
  *
- *   npx vigiles eval examples/harness/dogfood/generate-logo.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/generate-logo.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; runs where a key is.
@@ -22,11 +22,11 @@ import { fileURLToPath } from "node:url";
 
 // generate-logo is an INTERNAL skill (not in the shipped plugin), so load it from
 // this repo's own `.claude/skills/`, packaged as a throwaway plugin by skillsDir
-// (default plugin name `vigiles-loose-skills`), not the shipped repo-root plugin.
+// (default plugin name `testbud-loose-skills`), not the shipped repo-root plugin.
 const skillsDir = fileURLToPath(
   new URL("../../../.claude/skills/", import.meta.url),
 );
-const skill = "vigiles-loose-skills:generate-logo";
+const skill = "testbud-loose-skills:generate-logo";
 
 export default defineEval({
   measureTriggerRate: {
@@ -34,18 +34,18 @@ export default defineEval({
     stubSkillBodies: true, // trigger = frontmatter only; stub the body to stop at selection
     // SHOULD fire — logo requests, varied phrasings (>= 10 for the diversity gate):
     prompts: [
-      "Regenerate the vigiles logo with a darker palette.",
-      "Make a new logo for vigiles.",
+      "Regenerate the testbud logo with a darker palette.",
+      "Make a new logo for testbud.",
       "Iterate on our project logo — try a flatter style.",
-      "Design a wordmark for the vigiles README.",
+      "Design a wordmark for the testbud README.",
       "Produce an SVG brand mark for the project.",
-      "Render the vigiles app icon at 512px.",
+      "Render the testbud app icon at 512px.",
       "Give the logo a monochrome variant.",
-      "Sketch a mascot-style logo for vigiles.",
+      "Sketch a mascot-style logo for testbud.",
       "Update the logo to match our new color scheme.",
       "Create a square logo for the npm package page.",
     ],
-    // should NOT fire — nearby creative/asset work that is NOT the vigiles logo:
+    // should NOT fire — nearby creative/asset work that is NOT the testbud logo:
     irrelevantPrompts: [
       "Generate a favicon for my blog.",
       "Write the README hero section.",

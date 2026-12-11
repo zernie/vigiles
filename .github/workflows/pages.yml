@@ -64,7 +64,7 @@ jobs:
       #    site/ is an npm workspace, so its deps come from the root `npm ci`
       #    above — build it via the workspace (no per-package `npm ci`).
       - name: Build landing (site/)
-        run: npm run build --workspace @vigiles/site
+        run: npm run build --workspace @testbud/site
 
       # 2) API reference (TypeDoc) → self-contained api-reference/ (incl. .nojekyll).
       - name: Generate API reference (TypeDoc)

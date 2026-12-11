@@ -3,7 +3,7 @@
  *
  * Observed 2026-08-10 on a real repo: `git merge` left `<<<<<<< / ======= /
  * >>>>>>>` inside `package.json`. Node then refuses to read that package config,
- * so the bare specifier `vigiles/hook` no longer resolves, so NO compiled hook
+ * so the bare specifier `testbud/hook` no longer resolves, so NO compiled hook
  * loads, so the `PreToolUse(Bash)` gate refuses every command — including
  * `git merge --abort`, the one command that undoes the cause. The repo wedges,
  * and nothing in the output mentions `package.json`: the runtime only knew that
@@ -12,7 +12,7 @@
  * Hence two consumers of the same pure predicate:
  *   - the hook runtime, to NAME the real cause when a load fails (and to let the
  *     load-path repair WRITES through — see `isLoadPathRepairEvent`);
- *   - `vigiles audit`, to report the conflicted file as a finding BEFORE the
+ *   - `testbud audit`, to report the conflicted file as a finding BEFORE the
  *     author starts guessing.
  *
  * Pure string work, zero imports — `scanFiles` (the browser engine) runs it over
@@ -23,12 +23,12 @@
  * The config files that must parse for the harness to work, relative to the repo
  * root. `package.json` is the measured wedge (it is on Node's module-resolution
  * path, so a broken one takes the whole compiled-hook layer down with it);
- * `.vigilesrc.json` fails QUIETER — a conflicted one is skipped and every setting
+ * `.testbudrc.json` fails QUIETER — a conflicted one is skipped and every setting
  * in it silently reverts to the default, which is its own kind of wrong.
  */
 export const HARNESS_CONFIG_FILES = [
   "package.json",
-  ".vigilesrc.json",
+  ".testbudrc.json",
 ] as const;
 
 /**
@@ -73,7 +73,7 @@ export function mergeConflictWarning(file: string): string {
   return (
     `${file} contains merge-conflict markers — it does not parse. ` +
     (file === "package.json"
-      ? `While it stays broken Node cannot resolve \`vigiles/hook\`, so no compiled ` +
+      ? `While it stays broken Node cannot resolve \`testbud/hook\`, so no compiled ` +
         `hook loads and a PreToolUse Bash gate refuses every command. Resolve the ` +
         `conflict with an editor (the shell is gated by the very hook that won't load).`
       : `Every setting in it silently falls back to the default until the conflict ` +

@@ -10,7 +10,7 @@
  * (scripts/lib/entry-exports.mjs), the same machinery as the export gates in
  * scripts/export-gates.test.ts. The two matcher entries export no names (they
  * register matchers as a side effect), so for them the names are the matchers
- * in `vigilesMatchers`.
+ * in `testbudMatchers`.
  *
  * A page that does not exist yet fails here, by design: the entry is listed in
  * ENTRY_PAGES the moment it exists in package.json, so a new entry cannot ship
@@ -21,14 +21,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { budgetNames, entryExports } from "./lib/entry-exports.mjs";
-import { vigilesMatchers } from "../src/harness-assert.js";
+import { testbudMatchers } from "../src/harness-assert.js";
 
 const ROOT = resolve(__dirname, "..");
 const API_DIR = join(ROOT, "docs", "api");
 
 /** Entry (a key of package.json `exports`) → its page under docs/api/. */
 const ENTRY_PAGES: Readonly<Record<string, string>> = {
-  ".": "vigiles.md",
+  ".": "testbud.md",
   "./eval": "eval.md",
   "./spec": "spec.md",
   "./hook": "hook.md",
@@ -98,7 +98,7 @@ describe("docs/api covers every entry", () => {
         continue;
       }
       const names = MATCHER_ENTRIES.has(key)
-        ? Object.keys(vigilesMatchers)
+        ? Object.keys(testbudMatchers)
         : [
             // `check` itself plus each `check.member`: the object is a door too.
             ...entry.values.keys(),

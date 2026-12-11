@@ -65,7 +65,7 @@ describe("skillMissingFence", () => {
     expect(result?.message).toMatch(/---/);
   });
 
-  // ── Leading blank lines / BOM / vigiles comment ──────────────────────────
+  // ── Leading blank lines / BOM / testbud comment ──────────────────────────
 
   it("still flags when leading blank lines precede the unfenced key", () => {
     const body = lines("", "", "name: My Skill", "description: bar");
@@ -84,9 +84,9 @@ describe("skillMissingFence", () => {
     expect(result?.line).toBe(1);
   });
 
-  it("skips a leading vigiles integrity comment and flags the key below", () => {
+  it("skips a leading testbud integrity comment and flags the key below", () => {
     const body = lines(
-      "<!-- vigiles:integrity sha256=abc123 -->",
+      "<!-- testbud:integrity sha256=abc123 -->",
       "name: Skill After Comment",
       "description: yes",
     );
@@ -97,10 +97,10 @@ describe("skillMissingFence", () => {
     expect(result?.line).toBe(2);
   });
 
-  it("skips blank lines AND vigiles comment and finds the unfenced key", () => {
+  it("skips blank lines AND testbud comment and finds the unfenced key", () => {
     const body = lines(
       "",
-      "<!-- vigiles:integrity sha256=abc -->",
+      "<!-- testbud:integrity sha256=abc -->",
       "",
       "description: After blanks and comment",
     );
@@ -188,7 +188,7 @@ describe("skillMissingFence", () => {
     expect(skillMissingFence(body)).toBeNull();
   });
 
-  it("returns null for a body starting with an HTML comment (not vigiles)", () => {
+  it("returns null for a body starting with an HTML comment (not testbud)", () => {
     const body = "<!-- This is a regular comment -->\nname: test";
     // `<` triggers the prose guard
     expect(skillMissingFence(body)).toBeNull();

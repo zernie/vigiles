@@ -1,7 +1,7 @@
 /**
  * Bake the site's featured demo reports (`site/src/demo/reports/*.json`) from the
  * real CLI, at the trees `site/src/demo/reports/sources.ts` pins, and record each
- * report's hash in `bake.lock.json`. A report is what `vigiles audit <dir> --json`
+ * report's hash in `bake.lock.json`. A report is what `testbud audit <dir> --json`
  * printed, after prettier, minus `meta.host`: that field describes the machine
  * that ran the bake (is a sandbox installed here?), not the tree, so keeping it
  * would make every report differ between a laptop and CI. Nothing else is edited.
@@ -310,7 +310,7 @@ function withoutHost(out: string): string {
 
 /** The report text exactly as it is committed: the CLI's JSON, minus the host, through prettier. */
 async function bake(src: DemoSource): Promise<string> {
-  const tmp = mkdtempSync(join(tmpdir(), "vigiles-bake-"));
+  const tmp = mkdtempSync(join(tmpdir(), "testbud-bake-"));
   inFlight = tmp;
   try {
     materialise(src, tmp);

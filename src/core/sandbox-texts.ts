@@ -1,5 +1,5 @@
 /**
- * Every line vigiles prints about the sandbox: the notice for a run that went
+ * Every line testbud prints about the sandbox: the notice for a run that went
  * without one, the refusals, and the eval report line. Pure, so each wording
  * is tested once and every caller prints the same words.
  */
@@ -42,19 +42,19 @@ export function noticeText(
   optOut: string,
 ): string {
   return (
-    `vigiles: no sandbox here, so ${surface} runs WITHOUT one: ${missingText(f.missing)}. ` +
+    `testbud: no sandbox here, so ${surface} runs WITHOUT one: ${missingText(f.missing)}. ` +
     `Fix: ${cureText(f.missing, f.release)}. ` +
     `To run without one on purpose: ${optOut}`
   );
 }
 
 /**
- * `vigiles test`'s preflight found no sandbox, before any file ran: what each
+ * `testbud test`'s preflight found no sandbox, before any file ran: what each
  * kind of run will do about it.
  */
 export function preflightNoticeText(f: TextFacts): string {
   return (
-    `vigiles: no sandbox here: ${missingText(f.missing)}. ` +
+    `testbud: no sandbox here: ${missingText(f.missing)}. ` +
     `Fix: ${cureText(f.missing, f.release)}. ` +
     "Hook tests, the guardrail battery, plugin harness tests and local evals " +
     "refuse at their file; inline harness tests run WITHOUT a sandbox."
@@ -80,7 +80,7 @@ export function refusalText(
   whose: keyof typeof OPT_OUT = "caller",
 ): string {
   return (
-    `vigiles: refusing to run ${surface} without a sandbox: ` +
+    `testbud: refusing to run ${surface} without a sandbox: ` +
     `${missingText(f.missing)}. Fix: ${cureText(f.missing, f.release)}. ` +
     OPT_OUT[whose]
   );
@@ -89,7 +89,7 @@ export function refusalText(
 /** A scrubbed eval whose model hosts cannot be named: no allowlist fits, so it is refused. */
 export function unnamedHostsText(why: string): string {
   return (
-    `vigiles: refusing to run this eval: ${why}, so no sandbox allowlist fits it. ` +
+    `testbud: refusing to run this eval: ${why}, so no sandbox allowlist fits it. ` +
     'Fix: run it in env: { kind: "docker" }, or point the model backend at a host ' +
     `the adapter can name. ${OPT_OUT.model}`
   );
@@ -97,7 +97,7 @@ export function unnamedHostsText(why: string): string {
 
 /** `sandbox: "strict"` asked for a sandbox this run cannot have; `why` says why. */
 export function strictText(surface: string, why: string): string {
-  return `vigiles: sandbox: "strict" refuses to run ${surface} without a sandbox: ${why}`;
+  return `testbud: sandbox: "strict" refuses to run ${surface} without a sandbox: ${why}`;
 }
 
 /** Why there is no sandbox, with the fix, for one line. */
@@ -110,28 +110,28 @@ export function batteryRefusalText(
   f: TextFacts & { readonly githubHosted: boolean },
 ): string {
   const base =
-    "vigiles: refusing to run the guardrail battery without a sandbox. " +
+    "testbud: refusing to run the guardrail battery without a sandbox. " +
     'It feeds "rm -rf /", "curl ... | sh" and "git push -f" to your hook, ' +
     "and a hook that runs its input would run them here. " +
     `No sandbox: ${missingText(f.missing)}. Fix: ${cureText(f.missing, f.release)}. ` +
     "On a machine you can throw away: runGuardrail(hook, cases, " +
     '{ unconfinedBattery: { reason: "<why>" } }).';
   return f.githubHosted
-    ? `${base} On this runner \`npx vigiles test\` installs it, or add a step: ${cureText(f.missing, f.release)}`
+    ? `${base} On this runner \`npx testbud test\` installs it, or add a step: ${cureText(f.missing, f.release)}`
     : base;
 }
 
-/** `VIGILES_EXPECT_SANDBOX=1` promised a sandbox, and this run had none. */
+/** `TESTBUD_EXPECT_SANDBOX=1` promised a sandbox, and this run had none. */
 export function expectSandboxText(surface: string, why: string): string {
   return (
-    `vigiles: VIGILES_EXPECT_SANDBOX=1 promises a sandbox, and ${surface} ` +
+    `testbud: TESTBUD_EXPECT_SANDBOX=1 promises a sandbox, and ${surface} ` +
     `would run without one: ${why}`
   );
 }
 
 /** An inline harness test of a runtime that declares no confined run, run unconfined. */
 export function noConfinedRunLine(runtime: string): string {
-  return `vigiles: sandbox: none (the ${runtime} adapter declares no confined run)`;
+  return `testbud: sandbox: none (the ${runtime} adapter declares no confined run)`;
 }
 
 /** Why a runtime's harness test cannot run in the sandbox, with the opt-out. */
@@ -144,7 +144,7 @@ export function noConfinedRunWhy(runtime: string): string {
 
 /** A harness test that must be confined, of a runtime that declares no confined run. */
 export function noConfinedRunRefusal(runtime: string): string {
-  return `vigiles: refusing to run this harness test in a sandbox: ${noConfinedRunWhy(runtime)}`;
+  return `testbud: refusing to run this harness test in a sandbox: ${noConfinedRunWhy(runtime)}`;
 }
 
 /** What `sandbox: { external }` is confirmed by, as the refusal names it. */
@@ -155,19 +155,19 @@ const MARKERS_CHECKED = [
 ].join(", ");
 
 /**
- * `sandbox: { external }` under `VIGILES_EXPECT_SANDBOX=1`, with nothing on
+ * `sandbox: { external }` under `TESTBUD_EXPECT_SANDBOX=1`, with nothing on
  * this machine to confirm it.
  */
 export function externalUnconfirmedRefusal(): string {
   return (
-    "VIGILES_EXPECT_SANDBOX=1: sandbox: { external } but no container or hosted-runner marker found; " +
+    "TESTBUD_EXPECT_SANDBOX=1: sandbox: { external } but no container or hosted-runner marker found; " +
     `run inside one, or drop the promise (checked: ${MARKERS_CHECKED})`
   );
 }
 
 /** The extra line for a `sandbox: { external }` nothing here confirms. */
 export const EXTERNAL_UNCONFIRMED_LINE =
-  "vigiles: sandbox: { external } could not be confirmed: no container or hosted-runner marker found";
+  "testbud: sandbox: { external } could not be confirmed: no container or hosted-runner marker found";
 
 /**
  * Every line a run prints about how it ran: the sandbox line, plus the
@@ -237,14 +237,14 @@ export const HOST_SH_OPT_IN = 'unconfinedSh: { reason: "<why>" }';
  */
 export function hostShRefusal(where: string): string {
   return (
-    `vigiles: ctx.sh refuses to run on the host: ${where}, so the command, ` +
+    `testbud: ctx.sh refuses to run on the host: ${where}, so the command, ` +
     "which may run a file the agent wrote, would run with your environment, " +
     "HOME and network. Fix: read what the agent wrote with ctx.file, or, if " +
     `you trust it, pass ${HOST_SH_OPT_IN} on the eval`
   );
 }
 
-/** An eval whose agent runner was passed in, which vigiles cannot confine. */
+/** An eval whose agent runner was passed in, which testbud cannot confine. */
 export const PASSED_IN_REFUSAL =
-  "vigiles: refusing to run this eval: its agent runner was passed in, so vigiles does not start that agent and cannot confine it. " +
-  `Fix: drop the runner so vigiles starts the agent in its sandbox. ${OPT_OUT.model}`;
+  "testbud: refusing to run this eval: its agent runner was passed in, so testbud does not start that agent and cannot confine it. " +
+  `Fix: drop the runner so testbud starts the agent in its sandbox. ${OPT_OUT.model}`;

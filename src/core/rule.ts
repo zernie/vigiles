@@ -146,7 +146,7 @@ export interface ScanInput {
  * findings read.
  */
 export interface RuleSpec {
-  /** The rule's id: its key in `.vigilesrc.json#rules` and its doc's file name. */
+  /** The rule's id: its key in `.testbudrc.json#rules` and its doc's file name. */
   readonly id: string;
   /**
    * The rule's GROUP — a key of the group record the root hands in
@@ -225,14 +225,14 @@ export interface RuleGroupSpec {
   readonly blurb?: string;
   /**
    * The preset that turns the group up, and the severity it sets. A preset is
-   * a name `.vigilesrc.json#extends` and `--preset=` accept.
+   * a name `.testbudrc.json#extends` and `--preset=` accept.
    */
   readonly preset?: {
     readonly name: `${string}:${string}`;
     readonly severity: "error" | "warn";
   };
   /**
-   * What `vigiles init` does with the group: `"extends"` — writes its preset
+   * What `testbud init` does with the group: `"extends"` — writes its preset
    * into `extends` (the group a fresh repo gates on); `"--strict"` — writes its
    * rules at `error` only under that flag. Absent: `init` writes nothing.
    */
@@ -266,7 +266,7 @@ export function defaultSeverities(
 }
 
 /**
- * What `vigiles init` writes, derived from the groups' `init` fields — so
+ * What `testbud init` writes, derived from the groups' `init` fields — so
  * `init` follows the group record instead of carrying its own lists.
  */
 export interface InitPolicy {

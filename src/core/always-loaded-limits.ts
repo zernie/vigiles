@@ -3,7 +3,7 @@
  * The one detector behind the `context-creep` rule and the audit's
  * always-loaded block, so the two can never disagree about which part is over.
  *
- * WHY A FIXED LIMIT, AND WHICH. No threshold here is vigiles's invention: each
+ * WHY A FIXED LIMIT, AND WHICH. No threshold here is testbud's invention: each
  * adapter supplies the number its harness publishes or acts on, per part, read
  * from the pinned release (each `capturedFrom` names the artifact):
  *
@@ -38,7 +38,7 @@ import type { Measurement, MeasuredPart } from "./baseline-store.js";
 /** The parts a limit applies to. The output style counts with the instructions. */
 export type LimitedPart = "instructions" | "skill-listing";
 
-/** Per-repository overrides, from the rule's options in `.vigilesrc.json`. */
+/** Per-repository overrides, from the rule's options in `.testbudrc.json`. */
 export type LimitOverrides = Readonly<Partial<Record<LimitedPart, number>>>;
 
 /** Where a limit came from — said in the message, so a reader can move it. */
@@ -201,7 +201,7 @@ export function describeSource(source: LimitSource): string {
     case "setting":
       return `set by \`${source.name}\` in the committed settings`;
     case "config":
-      return "set in .vigilesrc.json";
+      return "set in .testbudrc.json";
   }
 }
 

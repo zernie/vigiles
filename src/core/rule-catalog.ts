@@ -1,5 +1,5 @@
 /**
- * vigiles rule-catalog — the DYNAMIC available-rule catalog.
+ * testbud rule-catalog — the DYNAMIC available-rule catalog.
  *
  * Enumerates every lint rule the repo's linter ACTUALLY has — core built-ins PLUS
  * every installed plugin's rules — so prose can be matched against the LIVE

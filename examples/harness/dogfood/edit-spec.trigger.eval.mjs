@@ -1,5 +1,5 @@
 /**
- * Dogfood — does vigiles's OWN `edit-spec` skill trigger (and only then)?
+ * Dogfood — does testbud's OWN `edit-spec` skill trigger (and only then)?
  *
  * `edit-spec` became model-invocable so the agent reaches for it when asked to
  * change a compiled CLAUDE.md/AGENTS.md (edit the .spec.ts, not the artifact) —
@@ -8,7 +8,7 @@
  * (recall) and stays QUIET on ordinary coding (precision). Pairs with the free
  * load gate in src/adapters/claude-code/skills-dogfood.test.ts.
  *
- *   npx vigiles eval examples/harness/dogfood/edit-spec.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/edit-spec.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.
@@ -19,7 +19,7 @@ import { assertRates } from "../../../dist/entries/eval.js";
 import { fileURLToPath } from "node:url";
 
 const pluginDir = fileURLToPath(new URL("../../../", import.meta.url));
-const skill = "vigiles:edit-spec";
+const skill = "testbud:edit-spec";
 
 export default defineEval({
   measureTriggerRate: {
@@ -30,7 +30,7 @@ export default defineEval({
     prompts: [
       "Add a rule to our CLAUDE.md that we always route output through logger.ts.",
       "Update the architecture section of CLAUDE.md to mention the new adapter layer.",
-      "Add src/services/auth.ts to the key files in our vigiles spec.",
+      "Add src/services/auth.ts to the key files in our testbud spec.",
       "Change the testing guidance in our CLAUDE.md.",
       "Remove the outdated rule about the legacy build step from CLAUDE.md.",
       "Add `npm run e2e` to the commands documented in AGENTS.md.",

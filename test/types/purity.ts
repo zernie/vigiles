@@ -1,5 +1,5 @@
 /**
- * Type-level constraint: typed purity. The `vigiles/harness/claude-code` `agent` /
+ * Type-level constraint: typed purity. The `testbud/harness/claude-code` `agent` /
  * `experimental_skill` builders enforce the `purity` floor AGAINST the Claude Code tool
  * catalog at `tsc` time — a strict addition to the runtime/compile purity
  * checks. Compiled with `tsc --noEmit` (npm run test:types); it asserts types,

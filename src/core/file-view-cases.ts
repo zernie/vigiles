@@ -133,7 +133,7 @@ export function observe(
 export const COVERAGE_FLOOR: readonly string[] = [
   "node_modules/**",
   "dist/**",
-  ".vigiles/**",
+  ".testbud/**",
   ".git/**",
 ];
 

@@ -13,11 +13,11 @@
  * Both hook families are reliable in the deterministic tier (see
  * research/harness-testing.md). Run it:
  *
- *   npx vigiles test examples/harness/policy-gate.harness.mjs
+ *   npx testbud test examples/harness/policy-gate.harness.mjs
  *   node examples/harness/policy-gate.harness.mjs        # standalone
  *
  * Needs the `claude` CLI and a built dist/ (`npm run build`). External users
- * import from the package instead: `from "vigiles"`.
+ * import from the package instead: `from "testbud"`.
  */
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";

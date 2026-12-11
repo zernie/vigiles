@@ -1,5 +1,5 @@
-import { assertChecks, check, runHarnessTest } from "vigiles";
-import { claudeCodeAdapter, scriptModel } from "vigiles/harness/claude-code";
+import { assertChecks, check, runHarnessTest } from "testbud";
+import { claudeCodeAdapter, scriptModel } from "testbud/harness/claude-code";
 
 // The skill your plugin already ships.
 const trace = await runHarnessTest(claudeCodeAdapter, {

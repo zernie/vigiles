@@ -8,7 +8,7 @@
  * - `check.hook` reads an agent run and one `runHook` result alike.
  * - `check.tool` takes `with` and bounds; `check.turns` takes `matching`.
  */
-import { check, assertChecks, type Trace, type HookRunResult } from "vigiles";
+import { check, assertChecks, type Trace, type HookRunResult } from "testbud";
 
 declare const trace: Trace;
 declare const hookRun: HookRunResult;

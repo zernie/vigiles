@@ -110,7 +110,7 @@ export default defineConfig([
 
 describe("enforceGate never turns a correct setup red (#780)", () => {
   it("does not fail a rule `extends` turns on for files no probe reaches", () => {
-    // A block whose `files` vigiles cannot probe: the rule still RUNS on the
+    // A block whose `files` testbud cannot probe: the rule still RUNS on the
     // matching files, so a config read "whole" must not call it set nowhere.
     const dir = project(`
 import { defineConfig } from "eslint/config";

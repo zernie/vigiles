@@ -1,6 +1,6 @@
 /**
  * Tests for the railway-oriented subagent surface: the result() contract on an
- * agent (compiled into a vigiles:ok/err output section) and railway()/delegate()
+ * agent (compiled into a testbud:ok/err output section) and railway()/delegate()
  * composition over flat workers (compiled to an orchestrator command, with
  * compile-time verification of delegate targets + bounded recovery). Model-free.
  */
@@ -35,9 +35,9 @@ test("compileAgent renders the result contract as an Output contract section", a
   );
   assert.deepEqual(errors, []);
   assert.match(markdown, /## Output contract/);
-  assert.match(markdown, /```vigiles:ok/);
+  assert.match(markdown, /```testbud:ok/);
   assert.match(markdown, /"files": string\[\], "summary": string/);
-  assert.match(markdown, /```vigiles:err/);
+  assert.match(markdown, /```testbud:err/);
   assert.match(markdown, /"reason": string, "retryable": boolean/);
 });
 
@@ -67,7 +67,7 @@ test("an empty contract track renders as {}", async () => {
       dialect: claudeCodeDialect,
     },
   );
-  assert.match(markdown, /```vigiles:ok\n\{\}\n```/);
+  assert.match(markdown, /```testbud:ok\n\{\}\n```/);
 });
 
 // --- delegate() / railway() builders ---------------------------------------
@@ -108,7 +108,7 @@ test("compileRailway renders an orchestrator command with hash + tracks", () => 
     { knownAgents: ["planner", "coder", "reporter", "fixer"] },
   );
   assert.deepEqual(errors, []);
-  assert.match(markdown, /^<!-- vigiles:sha256:[a-f0-9]+ compiled from/);
+  assert.match(markdown, /^<!-- testbud:sha256:[a-f0-9]+ compiled from/);
   assert.match(markdown, /# Railway: ship/);
   assert.match(markdown, /## Success track/);
   assert.match(markdown, /1\. \*\*planner\*\* — draft a plan/);

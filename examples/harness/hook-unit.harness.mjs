@@ -12,10 +12,10 @@
  * (here a Bash PreToolUse guard, but Edit/Write/PreCompact/etc. are identical:
  * just hand the hook the event JSON).
  *
- *   npx vigiles test examples/harness/hook-unit.harness.mjs
+ *   npx testbud test examples/harness/hook-unit.harness.mjs
  *   node examples/harness/hook-unit.harness.mjs        # standalone
  *
- * External users import from the package: `from "vigiles"`.
+ * External users import from the package: `from "testbud"`.
  */
 import { runHook } from "../../dist/run-hook.js";
 import { check, assertChecks } from "../../dist/check.js";

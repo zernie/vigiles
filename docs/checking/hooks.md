@@ -13,7 +13,7 @@ Cheapest first:
 | 2d. test, assembled  | the hook is wired in and fires in the real harness                  | the `claude` CLI (no key); not available on Codex |
 | 3. eval              | the hook changes what a real model does                             | a real model                                      |
 
-## 1. Static: `vigiles lint` / `vigiles audit`
+## 1. Static: `testbud lint` / `testbud audit`
 
 Reads your settings and hook files. Nothing runs.
 
@@ -23,15 +23,15 @@ Reads your settings and hook files. Nothing runs.
 - [`hook-script-exists`](../rules/hook-script-exists.md) — every file a compiled hook line needs (runtime, program, stamp) exists.
 - [`mcp-hook-target-resolves`](../rules/mcp-hook-target-resolves.md) — a `type: mcp_tool` action is complete and names a declared server.
 - [`untested-hook`](../rules/untested-hook.md) — a compiled hook's program ships with a test or eval.
-- [`hand-written-hook`](../rules/hand-written-hook.md) (off by default) — names each hook line vigiles did not write, because a static reader cannot verify it.
+- [`hand-written-hook`](../rules/hand-written-hook.md) (off by default) — names each hook line testbud did not write, because a static reader cannot verify it.
 
-A compiled hook gets two more checks for free: `vigiles compile` warns when a
+A compiled hook gets two more checks for free: `testbud compile` warns when a
 `notice()` sits on an event that does not inject it, and a hand-edited
 compiled file is refused ([the stamp](../compiled-hooks.md#editing-a-compiled-hook-the-stamp-and-the-way-out)).
 
 What static cannot see: whether a **shell** hook's warning reaches the model.
 Which stream it writes and which code it exits with are properties of the run,
-not the text, so vigiles does not guess. That is step 2b
+not the text, so testbud does not guess. That is step 2b
 ([why](../harness-testing.md#assert-a-nudge-reaches-the-model-checkdelivered)).
 
 ## 2. Test: deterministic, no model
@@ -47,7 +47,7 @@ event, because you write the event.
 → [`runHook`](../harness-testing.md#test-a-hook-in-isolation-runhook)
 
 ```ts
-import { runHook, check, assertChecks } from "vigiles";
+import { runHook, check, assertChecks } from "testbud";
 
 const r = runHook("bash hooks/guard.sh", {
   hook_event_name: "PreToolUse",
@@ -86,6 +86,6 @@ What works on Codex, and why, is one table: [What works on Codex](../harnesses.m
 
 ## See also
 
-- [Compiled hooks](../compiled-hooks.md) — author a hook as a typed function vigiles compiles.
-- [`vigiles/hook/testing`](../api/hook-testing.md) — the battery, cross-repository guards, seeded state.
+- [Compiled hooks](../compiled-hooks.md) — author a hook as a typed function testbud compiles.
+- [`testbud/hook/testing`](../api/hook-testing.md) — the battery, cross-repository guards, seeded state.
 - Other surfaces: [skills](skills.md) · [subagents](subagents.md) · [instruction files](instruction-files.md) · [output styles](output-styles.md)

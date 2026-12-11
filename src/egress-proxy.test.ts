@@ -19,7 +19,7 @@ describe("egress-proxy entry", () => {
     "refuses a malformed allow list %s",
     (bad) => {
       expect(entry).toBeDefined();
-      const dir = mkdtempSync(join(tmpdir(), "vigiles-egress-bad-"));
+      const dir = mkdtempSync(join(tmpdir(), "testbud-egress-bad-"));
       try {
         const r = spawnSync(
           process.execPath,

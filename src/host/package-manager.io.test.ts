@@ -84,11 +84,11 @@ describe("the printed command", () => {
     workspacesField: false,
   };
 
-  test("adds vigiles as a dev dependency, at the workspace root only when asked", async () => {
+  test("adds testbud as a dev dependency, at the workspace root only when asked", async () => {
     const add = { kind: "add", spec: "^1", workspace: true } as const;
     const pnpmCmd = await stepCommand(add, { ...facts, name: "pnpm" });
     // Guards: a retry command that differs from what init ran.
-    expect(pnpmCmd).toContain("vigiles@^1");
+    expect(pnpmCmd).toContain("testbud@^1");
     expect(pnpmCmd).toContain("--save-dev");
     expect(pnpmCmd).toContain("--workspace-root");
     expect(

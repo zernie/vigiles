@@ -44,7 +44,7 @@ describe("the bound: what may be handed to a harness at all", () => {
   it("refuses a nested instruction file — the walk the glob list used to drive", () => {
     // 🔴 THE DEFECT THIS WHOLE CHANGE REMOVES, as one assertion. `codexDialect`
     // shipped `"**/AGENTS.md"` and `scan.ts` expanded it by recursing through
-    // the entire tree, so registering an adapter widened what vigiles read in
+    // the entire tree, so registering an adapter widened what testbud read in
     // everyone's repository. No adapter appears in this call at all.
     expect(
       instructionCandidatePaths(
@@ -164,7 +164,7 @@ describe("isRepoRootedImport: an instruction file may name a path, not a MACHINE
     // The import pass is the ONE read outside the dot-directory bound; it is
     // allowed because the repo OWNER wrote the token. That argument stops at the
     // repository edge — a file that can name `~/.ssh/config` or `../../etc`
-    // would be choosing what vigiles opens on the machine running it.
+    // would be choosing what testbud opens on the machine running it.
     for (const bad of [
       "../secrets.md",
       "a/../../b.md",

@@ -1,12 +1,12 @@
 /**
- * `vigiles init` links vigiles's skills into the repo — through the REAL built
- * CLI, in a scratch repo, so the IO half (`linkVigilesSkills` in cli-main.ts) is
+ * `testbud init` links testbud's skills into the repo — through the REAL built
+ * CLI, in a scratch repo, so the IO half (`linkTestbudSkills` in cli-main.ts) is
  * exercised as a user runs it. The pure half is `src/skill-links.test.ts`.
  *
  * The defect: the Claude Code plugin install lands in the home directory, one
  * machine's state. A fresh container's home is empty and a repo-declared plugin
  * only PROMPTS, so headless sessions had the skills in
- * `node_modules/vigiles/skills/` and none of them visible. A committed link
+ * `node_modules/testbud/skills/` and none of them visible. A committed link
  * travels with the clone.
  *
  * Both harnesses are driven, because the linking is harness-neutral (the skills
@@ -63,9 +63,9 @@ interface Scratch {
 /** A scratch repo + HOME + a PATH that holds only `node`; removed afterwards. */
 function withScratch(fn: (s: Scratch) => void): void {
   const s: Scratch = {
-    root: mkdtempSync(join(tmpdir(), "vigiles-init-links-")),
-    home: mkdtempSync(join(tmpdir(), "vigiles-init-home-")),
-    bin: mkdtempSync(join(tmpdir(), "vigiles-init-bin-")),
+    root: mkdtempSync(join(tmpdir(), "testbud-init-links-")),
+    home: mkdtempSync(join(tmpdir(), "testbud-init-home-")),
+    bin: mkdtempSync(join(tmpdir(), "testbud-init-bin-")),
   };
   symlinkSync(process.execPath, join(s.bin, "node"));
   try {
@@ -104,17 +104,17 @@ function init(s: Scratch, harness: string): string {
   }
 }
 
-/** A consumer repo: `.git`, a package.json that depends on vigiles, optionally installed. */
+/** A consumer repo: `.git`, a package.json that depends on testbud, optionally installed. */
 function consumer(root: string, installed: boolean): void {
   mkdirSync(join(root, ".git"));
   writeFileSync(
     join(root, "package.json"),
-    JSON.stringify({ name: "consumer", devDependencies: { vigiles: "^4" } }),
+    JSON.stringify({ name: "consumer", devDependencies: { testbud: "^4" } }),
   );
   if (!installed) return;
-  const pkg = join(root, "node_modules", "vigiles");
+  const pkg = join(root, "node_modules", "testbud");
   mkdirSync(pkg, { recursive: true });
-  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "vigiles" }));
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "testbud" }));
   SHIPPED_SKILLS.forEach((s) => {
     mkdirSync(join(pkg, "skills", s), { recursive: true });
     writeFileSync(join(pkg, "skills", s, "SKILL.md"), `---\nname: ${s}\n---\n`);
@@ -129,12 +129,12 @@ test("Claude Code: one relative link per skill, each resolving to the package's 
       const entry = join(s.root, homeOf(CC), name);
       assert.equal(
         readlinkSync(entry),
-        `../../node_modules/vigiles/skills/${name}`,
+        `../../node_modules/testbud/skills/${name}`,
       );
       assert.ok(readFileSync(join(entry, "SKILL.md"), "utf-8").includes(name));
     });
     assert.ok(out.includes("6 linked now, 0 already linked, 0 skipped"), out);
-    // Guards: a global plugin running vigiles's hooks beside the repo's rows (#751).
+    // Guards: a global plugin running testbud's hooks beside the repo's rows (#751).
     assert.ok(!out.includes(`plugin for ${CC}`), out);
   });
 });
@@ -146,7 +146,7 @@ test("a harness whose global install carries only skills: links into its skills 
     SHIPPED_SKILLS.forEach((name) => {
       assert.equal(
         readlinkSync(join(s.root, homeOf(CX), name)),
-        `../../node_modules/vigiles/skills/${name}`,
+        `../../node_modules/testbud/skills/${name}`,
       );
     });
     assert.ok(out.includes(`No global ${CX} skills install`), out);
@@ -188,13 +188,13 @@ test("before npm install: the links go where npm will put the package, and the r
     const out = init(s, CC);
     assert.equal(
       readlinkSync(join(s.root, homeOf(CC), "test-harness")),
-      "../../node_modules/vigiles/skills/test-harness",
+      "../../node_modules/testbud/skills/test-harness",
     );
     assert.ok(out.includes("run npm install"), out);
   });
 });
 
-test("no package.json: init creates a private one declaring vigiles, ignores node_modules, and links into it", () => {
+test("no package.json: init creates a private one declaring testbud, ignores node_modules, and links into it", () => {
   withScratch((s) => {
     mkdirSync(join(s.root, ".git"));
     const out = init(s, CX);
@@ -210,21 +210,21 @@ test("no package.json: init creates a private one declaring vigiles, ignores nod
     );
     assert.equal(
       readlinkSync(join(s.root, homeOf(CX), "test-harness")),
-      "../../node_modules/vigiles/skills/test-harness",
+      "../../node_modules/testbud/skills/test-harness",
     );
     assert.ok(out.includes("Not installing (--no-install)"), out);
   });
 });
 
-/** The package.json `init` creates: private, declaring vigiles and nothing else. */
+/** The package.json `init` creates: private, declaring testbud and nothing else. */
 const createdPackageJson = z
   .object({
     private: z.literal(true),
-    devDependencies: z.object({ vigiles: z.string() }).strict(),
+    devDependencies: z.object({ testbud: z.string() }).strict(),
   })
   .strict();
 
-/** An npm workspace: the root declares `packages/*`; `packages/app` depends on vigiles. */
+/** An npm workspace: the root declares `packages/*`; `packages/app` depends on testbud. */
 function workspace(root: string): string {
   mkdirSync(join(root, ".git"));
   writeFileSync(
@@ -235,16 +235,16 @@ function workspace(root: string): string {
   mkdirSync(app, { recursive: true });
   writeFileSync(
     join(app, "package.json"),
-    JSON.stringify({ name: "app", devDependencies: { vigiles: "^4" } }),
+    JSON.stringify({ name: "app", devDependencies: { testbud: "^4" } }),
   );
   return app;
 }
 
-/** What `npm install` does in a workspace: hoist vigiles to the ROOT's node_modules. */
+/** What `npm install` does in a workspace: hoist testbud to the ROOT's node_modules. */
 function hoistInstall(root: string): void {
-  const pkg = join(root, "node_modules", "vigiles");
+  const pkg = join(root, "node_modules", "testbud");
   mkdirSync(pkg, { recursive: true });
-  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "vigiles" }));
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "testbud" }));
   SHIPPED_SKILLS.forEach((s) => {
     mkdirSync(join(pkg, "skills", s), { recursive: true });
     writeFileSync(join(pkg, "skills", s, "SKILL.md"), `---\nname: ${s}\n---\n`);
@@ -256,7 +256,7 @@ test("a workspace member before npm install: no guessed links, and the report sa
     const app = workspace(s.root);
     const out = init({ ...s, root: app }, CC);
     assert.equal(existsSync(join(app, homeOf(CC))), false);
-    assert.ok(out.includes("run npm install, then npx vigiles init"), out);
+    assert.ok(out.includes("run npm install, then npx testbud init"), out);
   });
 });
 
@@ -268,20 +268,20 @@ test("a workspace member after npm install: the links point at the hoisted packa
     const entry = join(app, homeOf(CC), "test-harness");
     assert.equal(
       readlinkSync(entry),
-      "../../../../node_modules/vigiles/skills/test-harness",
+      "../../../../node_modules/testbud/skills/test-harness",
     );
     assert.ok(existsSync(join(entry, "SKILL.md")));
   });
 });
 
-test("re-running init replaces a link vigiles made earlier that now points at the wrong place", () => {
+test("re-running init replaces a link testbud made earlier that now points at the wrong place", () => {
   withScratch((s) => {
     const app = workspace(s.root);
     // The state an older `init` left: links into the member's own node_modules.
     mkdirSync(join(app, homeOf(CC)), { recursive: true });
     SHIPPED_SKILLS.forEach((name) => {
       symlinkSync(
-        `../../node_modules/vigiles/skills/${name}`,
+        `../../node_modules/testbud/skills/${name}`,
         join(app, homeOf(CC), name),
         "dir",
       );
@@ -299,7 +299,7 @@ test("the commit hint lists the links init relinked, not only the ones it create
     mkdirSync(join(app, homeOf(CC)), { recursive: true });
     SHIPPED_SKILLS.forEach((name) => {
       symlinkSync(
-        `../../node_modules/vigiles/skills/${name}`,
+        `../../node_modules/testbud/skills/${name}`,
         join(app, homeOf(CC), name),
         "dir",
       );
@@ -317,7 +317,7 @@ test("the commit hint lists the links init relinked, not only the ones it create
 
 /** An empty directory outside every scratch repo, removed afterwards. */
 function withOutside(fn: (outside: string) => void): void {
-  const outside = mkdtempSync(join(tmpdir(), "vigiles-init-outside-"));
+  const outside = mkdtempSync(join(tmpdir(), "testbud-init-outside-"));
   try {
     fn(outside);
   } finally {
@@ -381,7 +381,7 @@ function staleLinks(app: string): void {
   mkdirSync(join(app, homeOf(CC)), { recursive: true });
   SHIPPED_SKILLS.forEach((name) => {
     symlinkSync(
-      `../../node_modules/vigiles/skills/${name}`,
+      `../../node_modules/testbud/skills/${name}`,
       join(app, homeOf(CC), name),
       "dir",
     );
@@ -415,12 +415,12 @@ test("a link that cannot be rewritten keeps its old target, and the others are s
     // skill whenever the second step fails.
     assert.equal(
       readlinkSync(join(app, homeOf(CC), stuck)),
-      `../../node_modules/vigiles/skills/${stuck}`,
+      `../../node_modules/testbud/skills/${stuck}`,
     );
     rest.forEach((name) => {
       assert.equal(
         readlinkSync(join(app, homeOf(CC), name)),
-        `../../../../node_modules/vigiles/skills/${name}`,
+        `../../../../node_modules/testbud/skills/${name}`,
       );
     });
     assert.ok(out.includes(`${homeOf(CC)}/${stuck} left alone`), out);
@@ -431,14 +431,14 @@ test("a link that cannot be rewritten keeps its old target, and the others are s
 test("a git-root anchor in a workspace member: the rows spell the package path from the git root, where the anchor resolves", () => {
   withScratch((s) => {
     consumer(s.root, true);
-    const entry = join(s.root, "node_modules", "vigiles", "dist");
+    const entry = join(s.root, "node_modules", "testbud", "dist");
     mkdirSync(entry, { recursive: true });
     writeFileSync(join(entry, "hook-entry.js"), "");
     const member = join(s.root, "packages", "app");
     mkdirSync(member, { recursive: true });
     writeFileSync(
       join(member, "package.json"),
-      JSON.stringify({ name: "app", devDependencies: { vigiles: "^4" } }),
+      JSON.stringify({ name: "app", devDependencies: { testbud: "^4" } }),
     );
     init({ ...s, root: member }, CX);
     const adapter = getAdapter(CX);
@@ -450,7 +450,7 @@ test("a git-root anchor in a workspace member: the rows spell the package path f
     // Guards: a member-relative `../../node_modules` under a git-root anchor, failing open on every event.
     assert.ok(
       settings.includes(
-        `${adapter.hookProtocol?.projectDirExpr ?? "none"}/node_modules/vigiles/dist/hook-entry.js`,
+        `${adapter.hookProtocol?.projectDirExpr ?? "none"}/node_modules/testbud/dist/hook-entry.js`,
       ),
       settings,
     );
@@ -460,7 +460,7 @@ test("a git-root anchor in a workspace member: the rows spell the package path f
 
 /** The fake install gets the entry the hook rows run. */
 function withEntry(root: string): void {
-  const dist = join(root, "node_modules", "vigiles", "dist");
+  const dist = join(root, "node_modules", "testbud", "dist");
   mkdirSync(dist, { recursive: true });
   writeFileSync(join(dist, "hook-entry.js"), "");
 }
@@ -489,7 +489,7 @@ test("settings that do not parse are left byte-identical, and init names the fil
   });
 });
 
-test("an installed vigiles without the hook entry gets no rows, and init names the missing file", () => {
+test("an installed testbud without the hook entry gets no rows, and init names the missing file", () => {
   for (const harness of [CC, CX]) {
     withScratch((s) => {
       consumer(s.root, true);
@@ -501,7 +501,7 @@ test("an installed vigiles without the hook entry gets no rows, and init names t
       // Guards: rows that would fail open on every event, written where nothing can run them.
       assert.ok(!settings.includes("hook-entry.js"), settings);
       // Guards: the missing rows going unexplained.
-      assert.ok(out.includes("node_modules/vigiles/dist/hook-entry.js"), out);
+      assert.ok(out.includes("node_modules/testbud/dist/hook-entry.js"), out);
     });
   }
 });

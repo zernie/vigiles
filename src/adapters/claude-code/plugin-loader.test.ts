@@ -597,12 +597,12 @@ test("loadPlugin loads a single skill directory (SKILL.md at the target root)", 
   }
 });
 
-test("loadPlugin reads the in-repo vigiles plugin (dogfood)", () => {
+test("loadPlugin reads the in-repo testbud plugin (dogfood)", () => {
   // The repo's own .claude-plugin/plugin.json — proves the loader parses the
   // real shipped manifest, not just a fixture.
   const loaded = loadPlugin(diskView(process.cwd()));
   const s = loaded.settings as { hooks?: Record<string, unknown[]> };
-  assert.ok(s.hooks, "vigiles plugin has hooks");
+  assert.ok(s.hooks, "testbud plugin has hooks");
   assert.ok(
     !JSON.stringify(s).includes("${CLAUDE_PLUGIN_ROOT}"),
     "token expanded",

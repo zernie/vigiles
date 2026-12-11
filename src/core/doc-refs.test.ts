@@ -61,9 +61,9 @@ describe("extractDocRefs()", () => {
     assert.deepEqual(values.sort(), ["eslint/a", "eslint/b", "eslint/c"]);
   });
 
-  it("respects <!-- vigiles:ignore --> on the line before a block", () => {
+  it("respects <!-- testbud:ignore --> on the line before a block", () => {
     const md = [
-      "<!-- vigiles:ignore -->",
+      "<!-- testbud:ignore -->",
       "```ts",
       'enforce("eslint/no-consolee", "demo typo")',
       "```",
@@ -81,7 +81,7 @@ describe("extractDocRefs()", () => {
 
   it("only ignores the next block (subsequent blocks still scanned)", () => {
     const md = [
-      "<!-- vigiles:ignore -->",
+      "<!-- testbud:ignore -->",
       "```ts",
       'enforce("ignored/a", "x")',
       "```",
@@ -101,11 +101,11 @@ describe("extractDocRefs()", () => {
   });
 
   it("ignores marker mentions inside inline code spans on prose lines", () => {
-    // Critical: docs that DOCUMENT the syntax use `<!-- vigiles:ignore -->`
-    // and `<!-- vigiles:ignore-file -->` inside backtick spans for
+    // Critical: docs that DOCUMENT the syntax use `<!-- testbud:ignore -->`
+    // and `<!-- testbud:ignore-file -->` inside backtick spans for
     // illustration. The detector must not be fooled by these.
     const md = [
-      "Opt out via `<!-- vigiles:ignore -->` before the block:",
+      "Opt out via `<!-- testbud:ignore -->` before the block:",
       "",
       "```ts",
       'enforce("eslint/no-console", "real ref")',
@@ -247,13 +247,13 @@ describe("findDocRefs()", () => {
     }
   });
 
-  it("honors <!-- vigiles:ignore-file --> for entire files", () => {
+  it("honors <!-- testbud:ignore-file --> for entire files", () => {
     const dir = makeTmpDir("doc-refs-file-ignore");
     try {
       writeFileSync(
         join(dir, "speculative.md"),
         [
-          "<!-- vigiles:ignore-file -->",
+          "<!-- testbud:ignore-file -->",
           "",
           "```ts",
           'enforce("hypothetical/foo", "...")',
@@ -271,7 +271,7 @@ describe("findDocRefs()", () => {
     }
   });
 
-  it("ignores node_modules, dist, and .vigiles", () => {
+  it("ignores node_modules, dist, and .testbud", () => {
     const dir = makeTmpDir("doc-refs-noise");
     try {
       mkdirSync(join(dir, "node_modules"), { recursive: true });

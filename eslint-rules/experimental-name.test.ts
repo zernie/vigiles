@@ -66,7 +66,7 @@ tester.run("experimental-name", rule as never, {
     },
     {
       name: "opted out WITH a reason",
-      code: "/**\n * vigiles:experimental-name-ok pinned name, external caller\n * @experimental\n */\nexport function widget() {}",
+      code: "/**\n * testbud:experimental-name-ok pinned name, external caller\n * @experimental\n */\nexport function widget() {}",
     },
     {
       name: "not exported — the rule is about what we ship",
@@ -98,7 +98,7 @@ tester.run("experimental-name", rule as never, {
     },
     {
       name: "a tagged local exported separately, opted out with a reason",
-      code: "/**\n * vigiles:experimental-name-ok probe, deliberately unprefixed\n * @experimental\n */\nconst widget = () => {};\nexport { widget };",
+      code: "/**\n * testbud:experimental-name-ok probe, deliberately unprefixed\n * @experimental\n */\nconst widget = () => {};\nexport { widget };",
     },
     {
       name: "a default export that already carries the prefix",
@@ -193,7 +193,7 @@ tester.run("experimental-name", rule as never, {
       // An unexplained exemption is how a gate gets emptied one silent line at
       // a time. `\s+\S` alone would be satisfied by the newline plus the JSDoc
       // continuation `*`, so the reason must be on the marker's own line.
-      code: "/**\n * vigiles:experimental-name-ok\n * @experimental\n */\nexport function widget() {}",
+      code: "/**\n * testbud:experimental-name-ok\n * @experimental\n */\nexport function widget() {}",
       errors: 1,
     },
     {

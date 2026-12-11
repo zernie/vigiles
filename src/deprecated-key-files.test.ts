@@ -62,7 +62,7 @@ const WITH_KEYFILES = `export default instructionFile({
 
 beforeEach(() => {
   dir = makeTmpDir("deprecated-key-files");
-  put(".vigilesrc.json", "{}");
+  put(".testbudrc.json", "{}");
   put("CLAUDE.md", "# Project\n");
 });
 afterEach(() => {
@@ -103,7 +103,7 @@ test("lint: silent on a spec without keyFiles, and on keyFiles only in a comment
 test("lint: opted into error, it gates; turned off, it says nothing", () => {
   put("CLAUDE.md.spec.ts", WITH_KEYFILES);
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({ rules: { "deprecated-key-files": "error" } }),
   );
   const gated = run(["lint"]);
@@ -114,7 +114,7 @@ test("lint: opted into error, it gates; turned off, it says nothing", () => {
   expect(kinds()).toEqual(["error"]);
 
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({ rules: { "deprecated-key-files": false } }),
   );
   expect(run(["lint"]).out).not.toContain("Deprecated-key-files");
@@ -122,7 +122,7 @@ test("lint: opted into error, it gates; turned off, it says nothing", () => {
 });
 
 test("audit: every spec still using keyFiles, with its size and the fix — never node_modules or an excluded dir", () => {
-  put(".vigilesrc.json", JSON.stringify({ exclude: ["vendor"] }));
+  put(".testbudrc.json", JSON.stringify({ exclude: ["vendor"] }));
   put(
     "CLAUDE.md.spec.ts",
     `export default instructionFile({ keyFiles: { "a.ts": "First.", "b.ts": "Second." }, rules: {} });\n`,

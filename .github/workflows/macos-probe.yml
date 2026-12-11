@@ -24,7 +24,7 @@ on:
         required: false
         default: ""
       eval:
-        description: "One eval file, run with `vigiles eval` on the real model"
+        description: "One eval file, run with `testbud eval` on the real model"
         required: false
         default: ""
       with-key:

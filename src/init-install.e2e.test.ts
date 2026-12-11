@@ -1,5 +1,5 @@
 /**
- * e2e tier — `vigiles init` puts vigiles into a REAL repo through that repo's OWN package manager,
+ * e2e tier — `testbud init` puts testbud into a REAL repo through that repo's OWN package manager,
  * then wires the hooks as ROWS in each harness's settings that run the INSTALLED
  * `dist/hook-entry.js` (#751). Nothing is mocked between init and the manager: the packed tarball
  * is installed by npm, pnpm, Yarn 4 (node-modules) and Yarn 1 (workspace root) as a user's run
@@ -12,24 +12,24 @@
  *   link that resolves to the installed package; init never calls `claude plugin` nor
  *   `corepack`; the user's HOME is byte-identical afterwards (no global install, no download).
  *   The "not declared" branch is asserted on the manager's own add command: the build under test
- *   carries the placeholder version, so init would add `vigiles@latest`, the PUBLISHED release.
+ *   carries the placeholder version, so init would add `testbud@latest`, the PUBLISHED release.
  * - A-PnP — Yarn Plug'n'Play has no node_modules for a row to run, so init refuses before any
  *   write: non-zero exit, the issue named, the repo byte-identical.
  * - B (npm, pnpm) — each row init WROTE, run through `sh -c` exactly as the harness runs it: a
  *   deny is JSON at exit 0 (so `|| true` cannot erase it), an allow is silent, a spec edit
  *   recompiles with the network unreachable, refs at `error` block; with node_modules gone,
- *   malformed stdin, or an older vigiles without the entry, every row exits 0 and session-start
+ *   malformed stdin, or an older testbud without the entry, every row exits 0 and session-start
  *   says how to install. A row that exits non-zero would lock the user out of their session.
  * - C (npm) — a re-run rewrites nothing; an upgrade from a repo the plugin-era release set up
  *   drops the plugin declaration and the legacy Codex lines, writes each row once, keeps the
  *   user's hooks (look-alikes too), their own skill and their pin, and names the plugin
- *   uninstall while the machine still has it; a pinned older vigiles is kept and gets no rows.
+ *   uninstall while the machine still has it; a pinned older testbud is kept and gets no rows.
  *
  * Every run gets a scratch HOME and a PATH whose `claude` and `corepack` only log their argv; the
  * managers' caches point OUTSIDE that HOME, so a byte changed in it can only come from init.
  * Needs the registry (the tarball's dependency tree; two published releases in B and C): where it
  * is unreachable the file is skipped, and a manager that does not launch is a NAMED skip — a
- * failure under `VIGILES_INSTALL_E2E_STRICT=1` (`src/host/install-e2e.io.ts`).
+ * failure under `TESTBUD_INSTALL_E2E_STRICT=1` (`src/host/install-e2e.io.ts`).
  */
 import { afterAll, beforeAll, describe, test, type TestContext } from "vitest";
 import assert from "node:assert/strict";
@@ -91,8 +91,8 @@ const online = registryReachable();
 const LONG = 300000;
 
 /** The installed package, as every row spells it from the project root. */
-const PACKAGE_DIR = "node_modules/vigiles";
-/** A published vigiles that predates `dist/hook-entry.js` (immutable on the registry). */
+const PACKAGE_DIR = "node_modules/testbud";
+/** A published testbud that predates `dist/hook-entry.js` (immutable on the registry). */
 const ENTRYLESS_RELEASE = "62.1.1";
 /** The last published release whose `init` installed the global plugin instead of rows. */
 const PLUGIN_ERA_RELEASE = "62.3.0";
@@ -133,7 +133,7 @@ const readPackage = (s: Scratch): z.infer<typeof packageJson> =>
   packageJson.parse(readJson(join(s.dir, "package.json")));
 
 const devDeps = (spec: string | null): object =>
-  spec === null ? {} : { devDependencies: { vigiles: spec } };
+  spec === null ? {} : { devDependencies: { testbud: spec } };
 
 // ── the repo kinds ─────────────────────────────────────────────────────────
 
@@ -330,10 +330,10 @@ function undeclaredAdds(kind: RepoKind, ctx: TestContext): void {
   if (s === null) return;
   const r = init(s, [HARNESS_ARG, "--no-install"]);
   ok(r, kind.name);
-  const spec = readPackage(s).devDependencies?.vigiles;
-  // Guards: --no-install not declaring vigiles at all.
+  const spec = readPackage(s).devDependencies?.testbud;
+  // Guards: --no-install not declaring testbud at all.
   assert.ok(spec !== undefined, out(r));
-  const add = addDependencyCommand(kind.pm, `vigiles@${spec}`, {
+  const add = addDependencyCommand(kind.pm, `testbud@${spec}`, {
     dev: true,
     workspace: kind.workspaceRoot === true,
     yarnBerry: kind.berry === true,
@@ -349,9 +349,9 @@ function noPackageJson(): void {
   const home = tree(s.home);
   ok(init(s, [HARNESS_ARG, "--no-install"]), "first init");
   const pkg = readPackage(s);
-  // Guards: a created package.json that could be published, or that does not declare vigiles.
+  // Guards: a created package.json that could be published, or that does not declare testbud.
   assert.equal(pkg.private, true);
-  assert.ok(pkg.devDependencies?.vigiles !== undefined);
+  assert.ok(pkg.devDependencies?.testbud !== undefined);
   const ignore = readFileSync(join(s.dir, ".gitignore"), "utf-8");
   // Guards: node_modules committed by the user's next `git add .`.
   assert.ok(ignore.split("\n").includes("node_modules/"), ignore);
@@ -359,7 +359,7 @@ function noPackageJson(): void {
   // A fresh clone installs what is declared; make that this build, then re-run.
   writeJson(join(s.dir, "package.json"), {
     ...pkg,
-    devDependencies: { vigiles: `file:${tgz}` },
+    devDependencies: { testbud: `file:${tgz}` },
   });
   ok(init(s, []), "re-run");
   assertInstalledAndWired(s, "npm");
@@ -436,7 +436,7 @@ function refsSkill(s: Scratch, adapter: Rowed): string {
 
 /** With refs at `error`, each adapter's post-edit row blocks an unmarked reference. */
 function refsBlock(s: Scratch, rows: readonly Row[]): void {
-  const rc = join(s.dir, ".vigilesrc.json");
+  const rc = join(s.dir, ".testbudrc.json");
   const config = z.record(z.string(), z.unknown()).parse(readJson(rc));
   writeJson(rc, { ...config, rules: { [REFS_RULE]: "error" } });
   for (const row of rowsOf(rows, "post-edit")) {
@@ -488,7 +488,7 @@ function rowsFailOpen(kind: RepoKind, ctx: TestContext): void {
 function entrylessRepo(label: string): Scratch {
   const s = scratch(label);
   writePackage(s.dir, {});
-  const spec = `vigiles@${ENTRYLESS_RELEASE}`;
+  const spec = `testbud@${ENTRYLESS_RELEASE}`;
   ok(run(s, ["npm", "install", "--save-exact", "--save-dev", spec]), spec);
   // Guards: the case passing vacuously — the old package there, without the entry.
   assert.ok(existsSync(join(s.dir, PACKAGE_DIR, "package.json")));
@@ -530,7 +530,7 @@ const declaresPlugin = (dir: string): boolean =>
 function pluginEraRepo(): Scratch {
   const s = scratch("plugin-era");
   writePackage(s.dir, {});
-  const old = `vigiles@${PLUGIN_ERA_RELEASE}`;
+  const old = `testbud@${PLUGIN_ERA_RELEASE}`;
   ok(run(s, ["npx", "--yes", old, "init", HARNESS_ARG]), old);
   // The fake CLI installed nothing; write the registry a real install leaves.
   for (const p of legacyPlugin)
@@ -541,7 +541,7 @@ function pluginEraRepo(): Scratch {
   return s;
 }
 
-/** The user's own hooks: one of theirs, and two look-alikes of a vigiles row. */
+/** The user's own hooks: one of theirs, and two look-alikes of a testbud row. */
 function userCommands(a: Rowed): readonly string[] {
   const [row] = expectedRows("npm").filter((r) => r.adapter === a);
   assert.ok(row, a.name);
@@ -577,7 +577,7 @@ function upgradeFromPluginEra(): void {
   });
   const skill = ownSkill(s);
   const skillText = readFileSync(skill, "utf-8");
-  const pinned = { vigiles: `file:${tgz}` };
+  const pinned = { testbud: `file:${tgz}` };
   writeJson(join(s.dir, "package.json"), {
     ...readPackage(s),
     devDependencies: pinned,
@@ -598,7 +598,7 @@ function upgradeFromPluginEra(): void {
   assert.deepEqual(tree(s.dir, NOT_COMMITTED), after);
 }
 
-/** An older pinned vigiles: init keeps the pin and writes no rows; every row would exit 0. */
+/** An older pinned testbud: init keeps the pin and writes no rows; every row would exit 0. */
 function pinnedOlderKept(): void {
   const s = entrylessRepo("pinned-older");
   const before = readFileSync(join(s.dir, "package.json"), "utf-8");
@@ -649,7 +649,7 @@ function registerBC(): void {
     });
   }
   long(
-    `B+C vigiles@${ENTRYLESS_RELEASE} pinned: kept, no rows, rows exit 0`,
+    `B+C testbud@${ENTRYLESS_RELEASE} pinned: kept, no rows, rows exit 0`,
     pinnedOlderKept,
   );
   long("C npm: a re-run rewrites nothing", rerunRewritesNothing);
@@ -657,11 +657,11 @@ function registerBC(): void {
 }
 
 describe.skipIf(!online)(
-  "vigiles init through the repo's package manager",
+  "testbud init through the repo's package manager",
   () => {
     beforeAll(() => {
       // realpath: on macOS /var is a symlink to /private/var; the rows' paths must match.
-      work = realpathSync(mkdtempSync(join(tmpdir(), "vigiles-init-install-")));
+      work = realpathSync(mkdtempSync(join(tmpdir(), "testbud-init-install-")));
       tgz = packTarball(ROOT, work);
     }, 120000);
 

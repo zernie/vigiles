@@ -1,4 +1,4 @@
-<!-- vigiles-disable require-instructions-spec -->
+<!-- testbud-disable require-instructions-spec -->
 
 # Example governance project
 

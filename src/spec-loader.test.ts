@@ -16,7 +16,7 @@
  *
  * One host process fixes both by construction: one loader means nothing to
  * re-run, and a child can be killed. The tests below assert exactly those two
- * properties, plus the resolution contract vigiles now owns.
+ * properties, plus the resolution contract testbud now owns.
  *
  * The measured bug that started all of it: a consuming repo without `tsx`, where
  * `npx tsx` went to the registry — `npx tsx -e 'console.log(1)'` took >60s
@@ -74,7 +74,7 @@ function skill(name: string, body: string): string {
 
 function validSpec(name: string, extra = ""): string {
   return (
-    `import { experimental_skill } from "vigiles/spec";\n` +
+    `import { experimental_skill } from "testbud/spec";\n` +
     extra +
     `export default experimental_skill({\n` +
     `  name: ${JSON.stringify(name)},\n` +
@@ -86,10 +86,10 @@ function validSpec(name: string, extra = ""): string {
 }
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-spec-host-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-spec-host-"));
   mkdirSync(join(dir, "node_modules"), { recursive: true });
   execSync(
-    `ln -s ${JSON.stringify(ROOT)} ${JSON.stringify(join(dir, "node_modules", "vigiles"))}`,
+    `ln -s ${JSON.stringify(ROOT)} ${JSON.stringify(join(dir, "node_modules", "testbud"))}`,
   );
   writeFileSync(
     join(dir, "package.json"),
@@ -109,7 +109,7 @@ describe("spec host", () => {
     //
     // Note what is NOT here any more: a Node-version gate. The previous design
     // needed native type stripping (22.18+), so this test had to skip on the
-    // Node 20 that this repo's own CI runs. vigiles now owns the transpile, so
+    // Node 20 that this repo's own CI runs. testbud now owns the transpile, so
     // the assertion holds on every supported runtime.
     const at = skill("alpha", validSpec("alpha"));
 
@@ -138,7 +138,7 @@ describe("spec host", () => {
   });
 
   it("resolves a `./x.js` import to the `.ts` beside it", () => {
-    // The one resolution rule vigiles deliberately owns: `tsc` under nodenext
+    // The one resolution rule testbud deliberately owns: `tsc` under nodenext
     // requires the `.js` extension in source, so a spec that imports a local
     // helper writes `./helper.js` while only `./helper.ts` exists. Native Node
     // does not do this rewrite; tsx does. Now it is OUR documented contract
@@ -195,7 +195,7 @@ describe("spec host", () => {
     const started = Date.now();
     const { out } = run(dir, {
       ...process.env,
-      VIGILES_SPEC_TIMEOUT_MS: "3000",
+      TESTBUD_SPEC_TIMEOUT_MS: "3000",
     });
     const elapsed = Date.now() - started;
 
@@ -226,7 +226,7 @@ describe("spec host", () => {
   it("pairs CONCURRENT loads by path, and leaks no listeners", () => {
     // 🔴 Two defects, one cause, and the second is the serious one.
     //
-    // `--trace-warnings` on `vigiles lint` showed checkCoverageThresholds
+    // `--trace-warnings` on `testbud lint` showed checkCoverageThresholds
     // calling loadSpec through Array.map — CONCURRENTLY. The client held a
     // single `pending` slot, so each new caller overwrote the previous one and
     // a reply settled whichever request happened to be last: loadSpec could
@@ -263,8 +263,8 @@ describe("spec host", () => {
     // ⚠️ What this pairing check does and does NOT establish. It asserts the
     // name loaded from each spec is reported beside the path it came from, and
     // it passes on the serial `compile` path. It does NOT fail when dispatch is
-    // mutated to last-wins: measured, both this fixture and a real `vigiles
-    // lint` on the vigiles repo produce byte-identical output either way,
+    // mutated to last-wins: measured, both this fixture and a real `testbud
+    // lint` on the testbud repo produce byte-identical output either way,
     // because the one concurrent caller aggregates and never asks which spec it
     // got. Keying by path is correct by construction; this is the honest limit
     // of the coverage, recorded rather than papered over.

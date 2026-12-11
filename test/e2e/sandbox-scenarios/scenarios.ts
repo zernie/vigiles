@@ -11,7 +11,7 @@
  * What the library does without a sandbox, as the judge holds it: an own hook (`runHook`,
  * `runScript`) REFUSES with a message naming what is missing and the cure, and runs
  * unconfined only on the caller's `sandbox: { dangerouslyUnsandboxed }`; the guardrail battery refuses, and
- * its result carries no confinement because it runs in one sandbox or not at all; `vigiles
+ * its result carries no confinement because it runs in one sandbox or not at all; `testbud
  * test`'s preflight prints one notice before any file runs.
  */
 import { z } from "zod";
@@ -43,7 +43,7 @@ export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
 /**
  * The per-PR suites, each one job, in run order. `stock` must never install the sandbox on
- * the host: 4b and 4c assert it is absent. `installed` starts with 4a, whose `vigiles test`
+ * the host: 4b and 4c assert it is absent. `installed` starts with 4a, whose `testbud test`
  * preflight is what installs it.
  */
 export const SUITES = {
@@ -61,10 +61,10 @@ export interface DistroRow {
    * run verbatim, and these images run as root with no sudo.
    */
   readonly prep: string;
-  /** The distro as vigiles's cure table names it. */
+  /** The distro as testbud's cure table names it. */
   readonly distro: "debian" | "fedora" | "arch" | "alpine" | "opensuse";
   /**
-   * What the stock image lacks after `prep`, in the order vigiles names it: bubblewrap
+   * What the stock image lacks after `prep`, in the order testbud names it: bubblewrap
    * and socat everywhere, `which` where the image has none (srt finds every tool with
    * it), bash on Alpine (srt runs the command in bash).
    */
@@ -230,8 +230,8 @@ export type Observation = ReadonlyMap<string, Step>;
 
 // ── the judge ─────────────────────────────────────────────────────────────
 
-/** `vigiles test`'s preflight, before any file ran (an inline harness line says "here, so"). */
-const PREFLIGHT_NOTICE = "vigiles: no sandbox here: ";
+/** `testbud test`'s preflight, before any file ran (an inline harness line says "here, so"). */
+const PREFLIGHT_NOTICE = "testbud: no sandbox here: ";
 const HOOK_REFUSAL = "refusing to run this hook without a sandbox";
 const BATTERY_REFUSAL = "refusing to run the guardrail battery";
 /** `describeMissing` for `probe-failed`: the sandbox was there but did not start. */
@@ -442,11 +442,11 @@ function confinedOrNamed(h: HookObs | undefined): boolean {
 
 const JUDGES: Readonly<Record<ScenarioId, Check>> = {
   "4a": (o) => [
-    ...exitIs(o, "vigiles-test", "zero"),
-    ...outputHas(o, "vigiles-test", "::group::"),
-    ...outputHas(o, "vigiles-test", "apt-get install -y bubblewrap socat"),
+    ...exitIs(o, "testbud-test", "zero"),
+    ...outputHas(o, "testbud-test", "::group::"),
+    ...outputHas(o, "testbud-test", "apt-get install -y bubblewrap socat"),
     ...exitIs(o, "bwrap-after", "zero"),
-    ...confinedRow("vigiles-test")(o),
+    ...confinedRow("testbud-test")(o),
   ],
   "4b": (o) => {
     const r = reportOf(o, "probe");
@@ -455,9 +455,9 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
     const refusal =
       b?.kind === "threw" && b.message.includes(BATTERY_REFUSAL)
         ? [
-            ...(b.message.includes("npx vigiles test")
+            ...(b.message.includes("npx testbud test")
               ? []
-              : ["probe: the battery refusal should name `npx vigiles test`"]),
+              : ["probe: the battery refusal should name `npx testbud test`"]),
             ...(b.message.includes("sudo apt-get install")
               ? []
               : [
@@ -500,10 +500,10 @@ const JUDGES: Readonly<Record<ScenarioId, Check>> = {
     ...refusedRow("probe", ["this container forbids user namespaces"])(o),
   ],
   "4e": (o) => [
-    ...exitIs(o, "vigiles-test", "zero"),
-    ...outputHas(o, "vigiles-test", PREFLIGHT_NOTICE),
-    ...outputHas(o, "vigiles-test", "apt-get update", false),
-    ...outputHas(o, "vigiles-test", "::group::", false),
+    ...exitIs(o, "testbud-test", "zero"),
+    ...outputHas(o, "testbud-test", PREFLIGHT_NOTICE),
+    ...outputHas(o, "testbud-test", "apt-get update", false),
+    ...outputHas(o, "testbud-test", "::group::", false),
     ...exitIs(o, "bwrap-after", "non-zero"),
   ],
   "4f": (o) => {

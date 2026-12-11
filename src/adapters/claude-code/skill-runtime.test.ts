@@ -1,5 +1,5 @@
 /**
- * Tests for the skill runtime: parsing vigiles:gate / vigiles:result markers
+ * Tests for the skill runtime: parsing testbud:gate / testbud:result markers
  * out of a compiled SKILL.md and executing the gate ladder with short-circuit.
  * Also covers the skill purity gate (parseSkillPurity / evaluateSkillPreToolUse
  * / skill-tool-hook CLI) — mirrors the purity section of agent-runtime.test.ts.
@@ -33,14 +33,14 @@ const SAMPLE = `# skill
 
 ### Step 1
 do a thing
-<!-- vigiles:gate "true" -->
+<!-- testbud:gate "true" -->
 
 ### Step 2
 do another
-<!-- vigiles:gate "false" retry:2 -->
+<!-- testbud:gate "false" retry:2 -->
 
 ## Result
-<!-- vigiles:result "true" -->
+<!-- testbud:result "true" -->
 `;
 
 test("parseSkillGates extracts step gates (with retry) and the result gate", () => {
@@ -59,7 +59,7 @@ test("parseSkillGates extracts step gates (with retry) and the result gate", () 
 
 test("parseSkillGates parses file gates", () => {
   const g = parseSkillGates(
-    "### Step 1\n<!-- vigiles:gate file:package.json -->\n",
+    "### Step 1\n<!-- testbud:gate file:package.json -->\n",
   );
   assert.deepEqual(g.steps[0].gate, {
     kind: "file",
@@ -114,10 +114,10 @@ test("runSkillGates short-circuits at the first failing gate", () => {
 
 test("runSkillGates runs the result gate when all steps pass", () => {
   const md = `### Step 1
-<!-- vigiles:gate "true" -->
+<!-- testbud:gate "true" -->
 
 ## Result
-<!-- vigiles:result "true" -->
+<!-- testbud:result "true" -->
 `;
   const report = runSkillGates(parseSkillGates(md), process.cwd());
   assert.ok(Result.isSuccess(report));
@@ -129,14 +129,14 @@ test("runSkillGates runs the result gate when all steps pass", () => {
 
 test("parseSkillGates parses role gates", () => {
   const g = parseSkillGates(
-    `### Step 1\n<!-- vigiles:gate role:test retry:2 -->\n\n## Result\n<!-- vigiles:result role:build -->\n`,
+    `### Step 1\n<!-- testbud:gate role:test retry:2 -->\n\n## Result\n<!-- testbud:result role:build -->\n`,
   );
   assert.deepEqual(g.steps[0].gate, { kind: "role", role: "test", retry: 2 });
   assert.deepEqual(g.result, { kind: "role", role: "build", retry: 1 });
 });
 
 test("detectProjectCommand resolves a role to the host ecosystem's command", () => {
-  const js = mkdtempSync(join(tmpdir(), "vigiles-js-"));
+  const js = mkdtempSync(join(tmpdir(), "testbud-js-"));
   writeFileSync(
     join(js, "package.json"),
     JSON.stringify({ scripts: { test: "vitest", build: "tsc" } }),
@@ -146,23 +146,23 @@ test("detectProjectCommand resolves a role to the host ecosystem's command", () 
   assert.equal(detectProjectCommand("lint", js), null); // no lint script
   rmSync(js, { recursive: true, force: true });
 
-  const py = mkdtempSync(join(tmpdir(), "vigiles-py-"));
+  const py = mkdtempSync(join(tmpdir(), "testbud-py-"));
   writeFileSync(join(py, "pyproject.toml"), "[tool.pytest.ini_options]\n");
   assert.equal(detectProjectCommand("test", py), "pytest");
   rmSync(py, { recursive: true, force: true });
 
-  const rs = mkdtempSync(join(tmpdir(), "vigiles-rs-"));
+  const rs = mkdtempSync(join(tmpdir(), "testbud-rs-"));
   writeFileSync(join(rs, "Cargo.toml"), "[package]\n");
   assert.equal(detectProjectCommand("test", rs), "cargo test");
   rmSync(rs, { recursive: true, force: true });
 
-  const empty = mkdtempSync(join(tmpdir(), "vigiles-empty-"));
+  const empty = mkdtempSync(join(tmpdir(), "testbud-empty-"));
   assert.equal(detectProjectCommand("test", empty), null);
   rmSync(empty, { recursive: true, force: true });
 });
 
 test("runGate role fails (not silently passes) when no command is detected", () => {
-  const empty = mkdtempSync(join(tmpdir(), "vigiles-norole-"));
+  const empty = mkdtempSync(join(tmpdir(), "testbud-norole-"));
   const r = runGate({ kind: "role", role: "test", retry: 1 }, empty);
   assert.ok(Result.isFailure(r));
   assert.match(r.failure, /No test command detected/);
@@ -172,27 +172,27 @@ test("runGate role fails (not silently passes) when no command is detected", () 
 // --- Stop-hook enforcement ---
 
 function tmpSkill(resultGate: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-skill-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-skill-"));
   writeFileSync(
     join(dir, "SKILL.md"),
-    `### Step 1\n<!-- vigiles:gate "true" -->\n\n## Result\n<!-- vigiles:result "${resultGate}" -->\n`,
+    `### Step 1\n<!-- testbud:gate "true" -->\n\n## Result\n<!-- testbud:result "${resultGate}" -->\n`,
   );
   return dir;
 }
 
 test("active-skill marker roundtrips and clears", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-active-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-active-"));
   assert.equal(readActiveSkill(dir), null);
   setActiveSkill(dir, "SKILL.md");
   assert.equal(readActiveSkill(dir), "SKILL.md");
   clearActiveSkill(dir);
   assert.equal(readActiveSkill(dir), null);
-  assert.equal(existsSync(join(dir, ".vigiles/active-skill.json")), false);
+  assert.equal(existsSync(join(dir, ".testbud/active-skill.json")), false);
   rmSync(dir, { recursive: true, force: true });
 });
 
 test("evaluateStopHook allows when no skill is active", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-hook-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-hook-"));
   const d = evaluateStopHook(dir);
   assert.equal(d.allow, true);
   rmSync(dir, { recursive: true, force: true });
@@ -220,7 +220,7 @@ test("evaluateStopHook blocks when the result gate fails", () => {
 // parseSkillPurity + evaluateSkillPreToolUse — the skill purity gate
 // ---------------------------------------------------------------------------
 
-test("parseSkillPurity reads the vigiles:purity marker compileSkill emits", async () => {
+test("parseSkillPurity reads the testbud:purity marker compileSkill emits", async () => {
   const { markdown } = await compileSkill(
     experimental_skill({
       name: "editor",

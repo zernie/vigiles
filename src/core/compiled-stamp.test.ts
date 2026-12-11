@@ -98,7 +98,7 @@ describe("unrestrictedOptOut", () => {
   });
 
   it("reads a marker of another level as no opt-out", () => {
-    const pure = addHash(body("<!-- vigiles:purity:pure -->"), SPEC);
+    const pure = addHash(body("<!-- testbud:purity:pure -->"), SPEC);
     // Guards: only the unrestricted marker is the author's acceptance.
     assert.equal(unrestrictedOptOut(pure, check()).kind, "not-declared");
   });

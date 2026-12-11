@@ -1,5 +1,5 @@
 /**
- * Category scoring for `vigiles audit` — the Lighthouse rings.
+ * Category scoring for `testbud audit` — the Lighthouse rings.
  *
  * A single structural-health number (the leaderboard's `scoreReport`) ranks
  * plugins, but it hides WHERE a harness is weak. This buckets the SAME
@@ -23,7 +23,7 @@
  * design). NB the EXECUTING
  * "do your hooks actually block?" disaster-battery is STILL not an `audit` ring:
  * running arbitrary hooks safely needs cross-platform confinement that isn't
- * shipped yet, so the battery lives in the `vigiles` testing API via
+ * shipped yet, so the battery lives in the `testbud` testing API via
  * `guardrail-check`/`runGuardrail`, where you opt in explicitly.
  *
  * TESTED vs EVALUATED are two rings, not one, because a harness and an eval differ
@@ -131,7 +131,7 @@ export interface CategoryScore {
 /**
  * The audit's headline and its rings. Two shapes, told apart by `grade`: a
  * SCORED audit carries a number and a letter, an UNSCORED one carries `null`
- * for both — there was nothing vigiles checks, which is not a 0 and never an F
+ * for both — there was nothing testbud checks, which is not a 0 and never an F
  * (#1098). `tsc` holds every renderer to that: none can print a letter without
  * first asking which shape it has.
  */
@@ -171,10 +171,10 @@ export interface ScoredAudit extends AuditScoreRings {
 }
 
 /**
- * An audit with nothing vigiles checks: every ring n/a, and no headline. One
+ * An audit with nothing testbud checks: every ring n/a, and no headline. One
  * variant per reason, so `empty` and `notScored` cannot disagree: nothing loads
  * at all (`empty: true`, the CLI says "nothing to audit" and exits 2), or the
- * harness loads only what vigiles checks none of, such as LSP servers.
+ * harness loads only what testbud checks none of, such as LSP servers.
  */
 export type UnscoredAudit =
   | Unscored<"no-surface", true>
@@ -216,8 +216,8 @@ const W_UNTESTED = 3;
 
 /** The command that answers the firing question — named, not alluded to. */
 const MEASURE_FIRING_COMMAND =
-  "run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` " +
-  "(`export default defineEval({ measureTriggerRate: … })`, vigiles)";
+  "run `npx testbud audit` interactively to measure, or add a `*.eval.mjs` " +
+  "(`export default defineEval({ measureTriggerRate: … })`, testbud)";
 
 export interface AuditScoreOptions {
   /**
@@ -335,7 +335,7 @@ function undeclaredMcpLine(r: ScanReport): readonly string[] {
 function unreadDirsLine(r: ScanReport): readonly string[] {
   return r.unclaimedSurfaces.length > 0 && !unreadSurfacesCharged(r)
     ? [
-        `${String(r.unclaimedSurfaces.length)} ${pluralizeLabel(r.unclaimedSurfaces.length, "surface dir(s)")} no harness vigiles knows about reads — another tool's folder loads in that tool; not graded (advisory)`,
+        `${String(r.unclaimedSurfaces.length)} ${pluralizeLabel(r.unclaimedSurfaces.length, "surface dir(s)")} no harness testbud knows about reads — another tool's folder loads in that tool; not graded (advisory)`,
       ]
     : [];
 }
@@ -451,7 +451,7 @@ function safety(r: ScanReport): CategoryScore {
       findings: trifectaLines(rows, groups, folded),
       // Shown, never charged: skills graded in their own package, and units
       // whose author accepted the session's tools in their own spec.
-      // Author-attested — the stamp proves vigiles wrote the marker from a spec
+      // Author-attested — the stamp proves testbud wrote the marker from a spec
       // that exists, not that the risk is gone.
       advisory: [
         ...installedSkillsLine(r),
@@ -545,7 +545,7 @@ function withSessionCount(
 function untestedLine(n: number): readonly string[] {
   return n > 0
     ? [
-        `${String(n)} ${pluralizeLabel(n, "surface(s) with no vigiles harness (deterministic, free)")}`,
+        `${String(n)} ${pluralizeLabel(n, "surface(s) with no testbud harness (deterministic, free)")}`,
       ]
     : [];
 }
@@ -563,21 +563,21 @@ function tested(r: ScanReport): CategoryScore {
       findings: ["no surface to test"],
     };
   const untestedHarness = r.untestedHarness ?? r.untested;
-  // Say VIGILES-NATIVE explicitly — this counts `.harness.mjs`/`.test.*`, not
+  // Say TESTBUD-NATIVE explicitly — this counts `.harness.mjs`/`.test.*`, not
   // whether a surface is tested at all, so the label must not read as "untested".
   // No slash: this sentence is about the FREE tier and nothing else.
   const score = Math.max(0, 100 - untestedHarness * W_UNTESTED);
   const findings = untestedLine(untestedHarness);
   // ADVISORY: a hardening gap, not breakage — shown but EXCLUDED from the overall
   // grade (so a clean-but-untested repo is never graded F). And because it counts
-  // only vigiles-native tests, a repo with its OWN test setup gets an honest context
+  // only testbud-native tests, a repo with its OWN test setup gets an honest context
   // note so the number is read as "optional", not "you don't test" (G3 — don't
   // measure the wrong thing).
   const contextualized =
     r.ownTestSignal && untestedHarness > 0
       ? [
           ...findings,
-          "your own test setup detected — vigiles-native skill coverage is optional",
+          "your own test setup detected — testbud-native skill coverage is optional",
         ]
       : findings;
   // 🔴 COVERED BY PLACEMENT ALONE — the execution tier, finally said out loud.

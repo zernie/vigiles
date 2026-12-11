@@ -5,9 +5,9 @@ model: haiku
 tools: Read
 ---
 
-<!-- vigiles:sha256:d3939905f9464ca7 compiled from examples/railway/reporter.md.spec.ts -->
+<!-- testbud:sha256:f2ca959dd37c7dff compiled from examples/railway/reporter.md.spec.ts -->
 
-<!-- vigiles:purity:unrestricted -->
+<!-- testbud:purity:unrestricted -->
 
 You receive the error payload of the step that failed and the
 recovery attempts that were exhausted. Write a concise, factual report: what was
@@ -19,12 +19,12 @@ Finish your turn with exactly one fenced block — success or error — matching
 
 On success:
 
-```vigiles:ok
+```testbud:ok
 { "reported": boolean, "summary": string }
 ```
 
 On error:
 
-```vigiles:err
+```testbud:err
 { "reason": string, "retryable": boolean }
 ```

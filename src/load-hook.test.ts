@@ -3,7 +3,7 @@
  *
  * The in-process assertions take the hook OBJECT, but a `.harness.mjs` test only
  * has its PATH. Until this was exported the intended in-process test path was
- * unreachable from the file format `vigiles test` runs, so authors spawned the
+ * unreachable from the file format `testbud test` runs, so authors spawned the
  * runtime as a subprocess instead — the plumbing compiled hooks exist to remove.
  *
  * These drive the loader over REAL files on disk (it's an ESM dynamic import;
@@ -119,7 +119,7 @@ test("loadHook: an unimportable file reports WHY, not just that it failed", asyn
 /**
  * What a REAL Node says, not vitest: vitest transforms TypeScript itself, so an
  * in-process import of a `.ts` hook never meets the runtime's limits. The
- * built loader runs in a child `node`, as `vigiles hook-runtime` does.
+ * built loader runs in a child `node`, as `testbud hook-runtime` does.
  */
 function loadInNode(file: string): string {
   const loader = resolve(import.meta.dirname, "..", "dist", "load-hook.js");
@@ -135,13 +135,13 @@ test("loadHook: a .ts hook that fails for another reason names THAT reason, not 
     const file = resolve(dir, "guard.hook.ts");
     writeFileSync(
       file,
-      `import x from "vigiles-no-such-package";\nconst n: number = 1;\nexport default x ?? n;\n`,
+      `import x from "testbud-no-such-package";\nconst n: number = 1;\nexport default x ?? n;\n`,
     );
     const out = loadInNode(file);
     if ("typescript" in process.features && process.features.typescript) {
       // This Node strips types: the hook loaded as TypeScript and failed on
       // its import. Blaming TypeScript sent the author to install tsx.
-      assert.match(out, /Cannot find package 'vigiles-no-such-package'/);
+      assert.match(out, /Cannot find package 'testbud-no-such-package'/);
       assert.doesNotMatch(out, /Run under tsx/);
     } else {
       // No type stripping at all: here TypeScript IS the reason.

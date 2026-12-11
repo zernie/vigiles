@@ -332,10 +332,10 @@ describe("isTestPath", () => {
 
 describe("isHookPlanInput — what the hook-line plan reads", () => {
   it("fetches compiled hooks' sources, stamps and package.json, so a compiled line reads as compiled in the browser too", () => {
-    expect(isHookPlanInput(".vigiles/hooks/guard.hook.mjs")).toBe(true);
-    expect(isHookPlanInput(".vigiles/hooks/guard.hook.mjs.json")).toBe(true);
+    expect(isHookPlanInput(".testbud/hooks/guard.hook.mjs")).toBe(true);
+    expect(isHookPlanInput(".testbud/hooks/guard.hook.mjs.json")).toBe(true);
     expect(isHookPlanInput("package.json")).toBe(true);
-    expect(isHookPlanInput(".vigiles/hooks/nested/x.hook.mjs")).toBe(false);
+    expect(isHookPlanInput(".testbud/hooks/nested/x.hook.mjs")).toBe(false);
     expect(isHookPlanInput("pkg/package.json")).toBe(false);
   });
 });

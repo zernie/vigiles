@@ -312,7 +312,7 @@ describe("ignoredNewFiles", () => {
     const src = sourceRepo({ ".gitignore": "*.log\n", "src/a.ts": "a\n" });
     const trial = startTrial(src);
     write(trial.cwd, "a.log", "x\n");
-    rmSync(join(trial.view.gitDir, "vigiles-ignored-at-base"));
+    rmSync(join(trial.view.gitDir, "testbud-ignored-at-base"));
     // Guards: a missing record fails toward a larger count, never a silent zero.
     expect(touchedPaths(trial.view, trial.cwd).ignoredNewFiles).toBe(1);
   });
@@ -335,7 +335,7 @@ describe("touchedPaths against what could move the base", () => {
     const trial = startTrial(src);
     write(trial.cwd, "src/a.ts", "b\n");
     rmSync(trial.view.gitDir, { recursive: true, force: true });
-    // Guards: a broken shadow is vigiles' fault, never an agent outcome.
+    // Guards: a broken shadow is testbud' fault, never an agent outcome.
     expect(() => touchedPaths(trial.view, trial.cwd)).toThrow(
       ShadowUnhealthyError,
     );
@@ -468,7 +468,7 @@ describe("buildTemplate writes the commit's stored bytes", () => {
 
   it("refuses a commit whose path a filter owns, since its stored bytes are a pointer", () => {
     const src = sourceRepo({
-      ".gitattributes": "big.bin filter=vigiles-test-filter\n",
+      ".gitattributes": "big.bin filter=testbud-test-filter\n",
       "big.bin": "pointer\n",
     });
     // Guards: a filtered path is refused by kind, not handed to the trial as content.

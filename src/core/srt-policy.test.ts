@@ -128,7 +128,7 @@ test("the credential stores the plan names are all denied", () => {
     assert.ok(s.filesystem.denyRead.includes(`/h/${p}`), p);
 });
 
-test("srt's own schema keeps every key vigiles writes", () => {
+test("srt's own schema keeps every key testbud writes", () => {
   const s = srtSettings({
     secretHomes: ["/h"],
     writable: ["/w"],

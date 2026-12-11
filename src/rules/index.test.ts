@@ -7,7 +7,7 @@
  * - each rule's declared default is what `{}` parses to, and the bucket is the
  *   ceiling (a heuristic rule never defaults to `error`);
  * - moving the rules out of core changed NO rule's effective severity, under
- *   `{}` or `{"extends": "vigiles:recommended"}`, against a snapshot of
+ *   `{}` or `{"extends": "testbud:recommended"}`, against a snapshot of
  *   `main` (`test/fixtures/effective-severities.main.json`) — except an
  *   ungraded group's rule, which is now off;
  * - a rule on by default is never curable only through an `experimental_`
@@ -205,7 +205,7 @@ describe("presets and init derive from the groups", () => {
       (g) => "init" in g && g.init === "extends",
     );
     expect(marked).toHaveLength(1);
-    expect(initPolicyOf(RULES, RULE_GROUPS).preset).toMatch(/^vigiles:/);
+    expect(initPolicyOf(RULES, RULE_GROUPS).preset).toMatch(/^testbud:/);
   });
 
   it("init --strict never writes an opt-in (off by default) rule", () => {

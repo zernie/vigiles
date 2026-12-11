@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { Report, SAMPLE, type AuditReport } from "@vigiles/report-view";
+import { Report, SAMPLE, type AuditReport } from "@testbud/report-view";
 
 type Loaded = NonNullable<AuditReport["contextCost"]>["alwaysLoaded"];
 
@@ -78,7 +78,7 @@ describe("always-loaded context in the report", () => {
       "Output stylenot supported by this harness",
     );
     expect(row("Skill listing")).toContain(
-      "Skill listingnot modelled by vigiles",
+      "Skill listingnot modelled by testbud",
     );
     expect(text).not.toMatch(/\b0 bytes/);
     expect(text).not.toMatch(/\b0%/);

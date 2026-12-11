@@ -167,8 +167,8 @@ test("setActiveAgent / readActiveAgent / clearActiveAgent round-trip", () => {
 test("readActiveAgent tolerates a malformed marker file", () => {
   const dir = makeTmpDir("agent-active-bad");
   try {
-    setActiveAgent(dir, "x"); // creates .vigiles/active-agent.json
-    writeFileSync(join(dir, ".vigiles", "active-agent.json"), "{ not json");
+    setActiveAgent(dir, "x"); // creates .testbud/active-agent.json
+    writeFileSync(join(dir, ".testbud", "active-agent.json"), "{ not json");
     assert.equal(readActiveAgent(dir), null);
   } finally {
     cleanupTmpDir(dir);
@@ -180,7 +180,7 @@ test("readActiveAgent returns null when the marker lacks a string agent field", 
   try {
     setActiveAgent(dir, "x");
     writeFileSync(
-      join(dir, ".vigiles", "active-agent.json"),
+      join(dir, ".testbud", "active-agent.json"),
       JSON.stringify({ agent: 42 }),
     );
     assert.equal(readActiveAgent(dir), null);
@@ -218,9 +218,9 @@ test("push/pop is a stack: readActiveAgent is the TOP, pop returns to the parent
 test("readActiveStack back-compat: a legacy { agent } marker reads as a one-frame stack", () => {
   const dir = makeTmpDir("agent-stack-legacy");
   try {
-    mkdirSync(join(dir, ".vigiles"), { recursive: true });
+    mkdirSync(join(dir, ".testbud"), { recursive: true });
     writeFileSync(
-      join(dir, ".vigiles", "active-agent.json"),
+      join(dir, ".testbud", "active-agent.json"),
       JSON.stringify({ agent: "agents/legacy.md" }),
     );
     assert.deepEqual(readActiveStack(dir), ["agents/legacy.md"]);
@@ -346,7 +346,7 @@ test("evaluatePreToolUse allows everything for an inherit-all agent", async () =
 // parseAgentPurity + the runtime purity gate (command-refined Bash)
 // ---------------------------------------------------------------------------
 
-test("parseAgentPurity reads the vigiles:purity marker compile emits", async () => {
+test("parseAgentPurity reads the testbud:purity marker compile emits", async () => {
   const { markdown } = await compileAgent(
     experimental_agent({
       name: "editor",
@@ -450,7 +450,7 @@ test("evaluatePreToolUse: the tool-contract rail still fires before the purity g
 
 test("the rail the hook enforces is exactly the declared contract (round-trip)", async () => {
   // The whole point of #4740/#21460, SDK #172: the `tools:` field documents intent but doesn't
-  // enforce it. vigiles compiles ONE source (spec.tools) into BOTH the
+  // enforce it. testbud compiles ONE source (spec.tools) into BOTH the
   // frontmatter (intent) AND the list the PreToolUse hook reads (enforcement),
   // so the two cannot drift. Prove it: compile → parse the frontmatter the hook
   // will read → it equals the declared tools, and the hook allows exactly those.
@@ -527,7 +527,7 @@ test("agent-hook CLI blocks (exit 2) an out-of-contract tool", async () => {
         cwd: dir,
         sandbox: {
           dangerouslyUnsandboxed:
-            "vigiles's own compiled gate; the test reads its decision",
+            "testbud's own compiled gate; the test reads its decision",
         },
       },
     );
@@ -808,7 +808,7 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
         cwd: dir,
         sandbox: {
           dangerouslyUnsandboxed:
-            "vigiles's own compiled gate; the test reads its decision",
+            "testbud's own compiled gate; the test reads its decision",
         },
       },
     );
@@ -829,7 +829,7 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
         cwd: dir,
         sandbox: {
           dangerouslyUnsandboxed:
-            "vigiles's own compiled gate; the test reads its decision",
+            "testbud's own compiled gate; the test reads its decision",
         },
       },
     );
@@ -850,7 +850,7 @@ test("agent-hook CLI: effect-enter allows Write; effect-exit blocks Write again"
         cwd: dir,
         sandbox: {
           dangerouslyUnsandboxed:
-            "vigiles's own compiled gate; the test reads its decision",
+            "testbud's own compiled gate; the test reads its decision",
         },
       },
     );

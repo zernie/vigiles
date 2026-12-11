@@ -52,7 +52,7 @@ const spec: SkillSpec = {
   ],
 };
 
-/** The pair exactly as `vigiles compile` would write it. */
+/** The pair exactly as `testbud compile` would write it. */
 async function compiledPair(): Promise<Readonly<Record<string, string>>> {
   const r = await compileSkill(spec, {
     basePath: process.cwd(),

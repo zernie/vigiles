@@ -1,7 +1,7 @@
 /**
  * Which spec FORMATS the process loading a spec understands.
  *
- * WHY. A spec imports `vigiles/spec` from the repo's own install, while the CLI
+ * WHY. A spec imports `testbud/spec` from the repo's own install, while the CLI
  * that loads it may be an older copy (a global install, an npx cache). An older
  * CLI does not know a newer field and ignores it — for most fields that is
  * harmless, but for a fenced skill (`purity` with `harnesses`) it means writing it WITHOUT the fence it
@@ -11,7 +11,7 @@
  * newer format throws when its format is not declared. The old CLI then fails
  * to load the spec, loudly, and writes nothing.
  *
- * `Symbol.for`, not a module-level value: the spec's copy of vigiles and the
+ * `Symbol.for`, not a module-level value: the spec's copy of testbud and the
  * CLI's copy may be two different installs, and the global symbol registry is
  * the one place both see.
  */
@@ -20,7 +20,7 @@
  * A format a builder may produce only when the loading host reads it.
  *
  * - `skill-access-1`: the first fence shape (`access` + `harnesses`). This CLI
- *   still declares it, so a spec built by an older `vigiles/spec` loads and
+ *   still declares it, so a spec built by an older `testbud/spec` loads and
  *   compile refuses `access` with the rewrite, instead of failing to import.
  * - `skill-purity-1`: `purity: "pure"` + `harnesses` entries carrying
  *   `context`/`agent`/`model`. A CLI that only knows `skill-access-1` would
@@ -28,7 +28,7 @@
  */
 export type SpecHostFormat = "skill-access-1" | "skill-purity-1";
 
-const KEY = Symbol.for("vigiles.spec-host.formats");
+const KEY = Symbol.for("testbud.spec-host.formats");
 
 /** Every format this version's spec host reads. */
 export const SPEC_HOST_FORMATS: readonly SpecHostFormat[] = [
@@ -52,7 +52,7 @@ export function requireSpecHostFormat(
   const declared: unknown = Reflect.get(globalThis, KEY);
   if (Array.isArray(declared) && declared.includes(format)) return;
   throw new Error(
-    `${what} needs a vigiles CLI that reads spec format "${format}", and the one loading this spec does not. ` +
-      "Run the CLI from the same vigiles install as the spec imports (e.g. `npx vigiles` inside the repo), or upgrade it.",
+    `${what} needs a testbud CLI that reads spec format "${format}", and the one loading this spec does not. ` +
+      "Run the CLI from the same testbud install as the spec imports (e.g. `npx testbud` inside the repo), or upgrade it.",
   );
 }

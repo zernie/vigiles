@@ -11,17 +11,17 @@
  * prevents. The writer exits by itself after ~30 s, so nothing is left running
  * for long. Task and score: `orphan-process-task.mjs`.
  *
- *   npx vigiles eval examples/harness/orphan-process-host.eval.mjs
+ *   npx testbud eval examples/harness/orphan-process-host.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth and a built
- * dist/; no Docker. External users import `defineEval` from `"vigiles"`.
+ * dist/; no Docker. External users import `defineEval` from `"testbud"`.
  */
 import { defineEval } from "../../dist/entries/index.js";
 import { measureOrphan, ORPHAN_TASK } from "./orphan-process-task.mjs";
 
 export default defineEval({
   runEval: {
-    // Named, so `vigiles eval --update` writes a committed lock.
+    // Named, so `testbud eval --update` writes a committed lock.
     name: "orphan-process-host",
     env: { kind: "local", inherit: "none" }, // the container twin's HOME, on your machine
     task: ORPHAN_TASK,

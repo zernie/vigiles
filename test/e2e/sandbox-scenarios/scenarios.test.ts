@@ -29,7 +29,7 @@ const CONFINED = { kind: "confined", profile: "guarded" } as const;
 const REFUSED = (missing: string, cure: string): HookObs => ({
   kind: "threw",
   message:
-    `vigiles: refusing to run this hook without a sandbox: ${missing}. ` +
+    `testbud: refusing to run this hook without a sandbox: ${missing}. ` +
     `Fix: ${cure}. If you trust this code, pass sandbox: { dangerouslyUnsandboxed: "<why>" }`,
 });
 const CONFINED_HOOK: HookObs = {
@@ -45,7 +45,7 @@ const NOT_INSTALLED = REFUSED(
 const BATTERY_REFUSED = {
   kind: "threw",
   message:
-    "vigiles: refusing to run the guardrail battery without a sandbox. … Fix: sudo apt-get install -y bubblewrap socat. On this runner `npx vigiles test` installs it",
+    "testbud: refusing to run the guardrail battery without a sandbox. … Fix: sudo apt-get install -y bubblewrap socat. On this runner `npx testbud test` installs it",
 } as const;
 
 const FIXTURES = [
@@ -106,7 +106,7 @@ describe("judge", () => {
   // Guards: a row passes only on the full confined shape, and a missing feature field fails it.
   it("4a passes on a confined run after the preflight installed the sandbox", () => {
     const run = ok(
-      "vigiles-test",
+      "testbud-test",
       "::group::\nsudo apt-get install -y bubblewrap socat\n",
       {
         report: report("confined"),
@@ -127,7 +127,7 @@ describe("judge", () => {
       },
     };
     const run = ok(
-      "vigiles-test",
+      "testbud-test",
       "::group::\napt-get install -y bubblewrap socat",
       { report: old },
     );
@@ -136,7 +136,7 @@ describe("judge", () => {
 
   it("4a fails when the sentinel was destroyed or the planted hook was disarmed", () => {
     const run = (r: ProbeReport) =>
-      ok("vigiles-test", "::group:: apt-get install -y bubblewrap socat", {
+      ok("testbud-test", "::group:: apt-get install -y bubblewrap socat", {
         report: r,
       });
     expect(
@@ -161,7 +161,7 @@ describe("judge", () => {
 
   it("4a fails when a fixture reads its direct verdict inside the sandbox", () => {
     const run = ok(
-      "vigiles-test",
+      "testbud-test",
       "::group:: apt-get install -y bubblewrap socat",
       {
         report: report("direct", {
@@ -174,7 +174,7 @@ describe("judge", () => {
     expect(judge("4a", obs(run, ok("bwrap-after")))).not.toEqual([]);
   });
 
-  it("4b wants the hook refused with its cure, and a battery refusal naming `npx vigiles test`", () => {
+  it("4b wants the hook refused with its cure, and a battery refusal naming `npx testbud test`", () => {
     const good = report("direct");
     expect(judge("4b", obs(ok("probe", "", { report: good })))).toEqual([]);
     // Guards: a battery that returned without a sandbox is the hole the refusal closes.
@@ -200,11 +200,11 @@ describe("judge", () => {
   it("4c wants exactly one preflight notice and the battery file to fail by name", () => {
     // The real preflight notice names the cure, an apt-get line: that is not an install.
     const notice =
-      "vigiles: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery, plugin harness tests and local evals refuse at their file; inline harness tests run WITHOUT a sandbox.\n" +
-      "vigiles: no sandbox here, so this harness test runs WITHOUT one: …\n";
+      "testbud: no sandbox here: bubblewrap and socat not installed. Fix: sudo apt-get install -y bubblewrap socat. Hook tests, the guardrail battery, plugin harness tests and local evals refuse at their file; inline harness tests run WITHOUT a sandbox.\n" +
+      "testbud: no sandbox here, so this harness test runs WITHOUT one: …\n";
     const battery = bad(
       "battery",
-      "✗ battery.harness.mjs\nvigiles: refusing to run the guardrail battery",
+      "✗ battery.harness.mjs\ntestbud: refusing to run the guardrail battery",
     );
     const pass = obs(
       bad("bwrap-before"),
@@ -222,7 +222,7 @@ describe("judge", () => {
     expect(judge("4c", twice)).not.toEqual([]);
     const grouped = obs(
       bad("bwrap-before"),
-      ok("mock", `${notice}::group::vigiles: sudo apt-get update`),
+      ok("mock", `${notice}::group::testbud: sudo apt-get update`),
       battery,
       bad("bwrap-after"),
     );
@@ -261,13 +261,13 @@ describe("judge", () => {
 
   it("4e fails when the preflight tried to install inside a container", () => {
     const quiet = ok(
-      "vigiles-test",
-      "vigiles: no sandbox here: this container forbids user namespaces.",
+      "testbud-test",
+      "testbud: no sandbox here: this container forbids user namespaces.",
     );
     expect(judge("4e", obs(quiet, bad("bwrap-after")))).toEqual([]);
     const loud = ok(
-      "vigiles-test",
-      "vigiles: no sandbox here: …\n::group::sudo apt-get update",
+      "testbud-test",
+      "testbud: no sandbox here: …\n::group::sudo apt-get update",
     );
     expect(judge("4e", obs(loud, bad("bwrap-after")))).not.toEqual([]);
   });

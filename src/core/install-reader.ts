@@ -4,13 +4,13 @@
  *
  * 🔴 WHY A READER AND NOT A ROOT. It is the same rule `detect(exists)` follows:
  * an adapter given a directory and `node:fs` could enumerate anything under it,
- * so registering an adapter would change what vigiles reads in someone's
+ * so registering an adapter would change what testbud reads in someone's
  * repository. {@link InstallReader.repo} answers only for paths that adapter
  * `claims`, and spells a refusal exactly like an absence — so an adapter cannot
  * even probe for the existence of a file outside its own surface.
  *
  * Two facts travel as VALUES rather than reads, because the shipped checks need
- * them from files NO adapter claims: the repo's `package.json`, and vigiles's
+ * them from files NO adapter claims: the repo's `package.json`, and testbud's
  * own package inside `node_modules`. Reading those is the domain's business, so
  * the domain reads them once and passes the answer instead of widening the port.
  */
@@ -58,19 +58,19 @@ function dirNames(dir: string): readonly string[] {
 }
 
 /**
- * Is `vigiles` a declared dependency of this `package.json` text? Pure. Any of
+ * Is `testbud` a declared dependency of this `package.json` text? Pure. Any of
  * the four dependency fields counts — the question is "did this repo take
- * vigiles on", not how. The vigiles repo itself is not a consumer: it IS the
+ * testbud on", not how. The testbud repo itself is not a consumer: it IS the
  * package, so it answers false.
  */
-export function declaresVigilesDependency(pkgJson: string): boolean {
+export function declaresTestbudDependency(pkgJson: string): boolean {
   let pkg: Record<string, unknown>;
   try {
     pkg = JSON.parse(pkgJson) as Record<string, unknown>;
   } catch {
     return false;
   }
-  if (pkg.name === "vigiles") return false;
+  if (pkg.name === "testbud") return false;
   return [
     "dependencies",
     "devDependencies",
@@ -78,7 +78,7 @@ export function declaresVigilesDependency(pkgJson: string): boolean {
     "optionalDependencies",
   ].some((f) => {
     const deps = pkg[f];
-    return typeof deps === "object" && deps !== null && "vigiles" in deps;
+    return typeof deps === "object" && deps !== null && "testbud" in deps;
   });
 }
 
@@ -105,10 +105,10 @@ export function buildInstallReader(
         ? linkOrNull(resolve(root, repoRelative))
         : null,
     home: (homeRelative) => readOrNull(join(home, homeRelative)),
-    repoDependsOnVigiles:
-      pkgJson !== null && declaresVigilesDependency(pkgJson),
+    repoDependsOnTestbud:
+      pkgJson !== null && declaresTestbudDependency(pkgJson),
     vendoredSkillNames: dirNames(
-      join(root, "node_modules", "vigiles", "skills"),
+      join(root, "node_modules", "testbud", "skills"),
     ),
   };
 }

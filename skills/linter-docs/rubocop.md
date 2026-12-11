@@ -1,6 +1,6 @@
 # RuboCop — Reference
 
-Shared linter reference for vigiles skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom cops, not yet shipped).
+Shared linter reference for testbud skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom cops, not yet shipped).
 
 ## Check Existing Gems First
 
@@ -207,9 +207,9 @@ Custom/NoDirectDbQuery:
     - "app/repositories/**/*.rb"
 ```
 
-### vigiles enforce() reference
+### testbud enforce() reference
 
-<!-- vigiles:ignore -->
+<!-- testbud:ignore -->
 
 ```typescript
 enforce(
@@ -218,7 +218,7 @@ enforce(
 );
 ```
 
-vigiles checks `rubocop --show-cops Custom/NoDirectDbQuery` and verifies `Enabled: true`.
+testbud checks `rubocop --show-cops Custom/NoDirectDbQuery` and verifies `Enabled: true`.
 
 ## Edge Cases and Gotchas
 
@@ -260,7 +260,7 @@ Use `def_node_matcher` for simple patterns. Switch to manual `node.children`, `n
 ### Monorepo considerations
 
 - RuboCop resolves `.rubocop.yml` from the file being linted, walking up directories. Each sub-project can have its own config.
-- vigiles checks `rubocop --show-cops <CopName>` from the project `basePath`. In a monorepo, run from each gem/app root.
+- testbud checks `rubocop --show-cops <CopName>` from the project `basePath`. In a monorepo, run from each gem/app root.
 - Custom cops must be `require`-able from the config file's location. Use relative paths or bundle them in a gem.
 
 ## Mapping PR Feedback to Cop Strategy

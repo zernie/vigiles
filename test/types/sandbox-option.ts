@@ -18,7 +18,7 @@ import type {
   RunScriptOptions,
   SandboxOption,
   TriggerRateSpec,
-} from "vigiles";
+} from "testbud";
 import type { ClaudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";
 import type { CodexAdapter } from "../../dist/entries/harness/codex.js";
 

@@ -69,7 +69,7 @@ export function onDemandLimitFindings(
 
 const NONE: OnDemandLimitResult = { issues: 0, errors: 0 };
 
-/** Loud, never a silent pass: the harness may cut, vigiles does not know where. */
+/** Loud, never a silent pass: the harness may cut, testbud does not know where. */
 function printNotApplicable(harness: string): void {
   console.log(
     `\n${HEADER}\n\n  – n/a — ${harness} has no modelled per-file cut`,

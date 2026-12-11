@@ -1,10 +1,10 @@
-<!-- vigiles:sha256:66d1a7b2e152a1cc compiled from examples/CLAUDE.md.spec.ts -->
+<!-- testbud:sha256:fc300cc2f7a30613 compiled from examples/CLAUDE.md.spec.ts -->
 
 # CLAUDE.md
 
 ## Positioning
 
-vigiles compiles `.spec.ts` files to instruction files (CLAUDE.md, AGENTS.md, or any markdown target). The spec is the source of truth. The markdown is a build artifact.
+testbud compiles `.spec.ts` files to instruction files (CLAUDE.md, AGENTS.md, or any markdown target). The spec is the source of truth. The markdown is a build artifact.
 
 The linter cross-referencing engine is the core of the tool: `enforce("@typescript-eslint/no-floating-promises")` verifies the rule exists AND is enabled in your linter config. Same across 11 catalogs — ESLint, Stylelint, Ruff, Clippy, Pylint, RuboCop, Cedar, detekt, ktlint, Checkstyle, and golangci-lint.
 
@@ -12,7 +12,7 @@ The linter cross-referencing engine is the core of the tool: `enforce("@typescri
 
 ## Architecture
 
-Three rule kinds in specs: `enforce()` (delegated to an external linter — vigiles verifies the rule exists and is enabled), `guard()` (a path→command guard, e.g. recompile when a spec changes), and `guidance()` (prose only).
+Three rule kinds in specs: `enforce()` (delegated to an external linter — testbud verifies the rule exists and is enabled), `guard()` (a path→command guard, e.g. recompile when a spec changes), and `guidance()` (prose only).
 
 A spec change starts in `src/core/spec.ts` (types + builders) and is compiled to markdown with a SHA-256 hash by `src/core/compile.ts`. Linter cross-referencing (11 catalogs incl. Cedar + JVM/Go) is `src/core/linters.ts`; the `.d.ts` that turns typos into type errors comes from `src/core/generate-types.ts`.
 
@@ -27,7 +27,7 @@ A spec change starts in `src/core/spec.ts` (types + builders) and is compiled to
 
 ### Zero Config By Default
 
-**Guidance only** — vigiles compile should work with just a .spec.ts file. Config exists only for overrides (maxRules, maxTokens).
+**Guidance only** — testbud compile should work with just a .spec.ts file. Config exists only for overrides (maxRules, maxTokens).
 
 ### Never Skip Tests
 
@@ -35,7 +35,7 @@ A spec change starts in `src/core/spec.ts` (types + builders) and is compiled to
 
 ### Dont Reimplement Linters
 
-**Guidance only** — Architectural linting belongs in ast-grep/Dependency Cruiser/Steiger. Per-file code rules belong in ESLint/Ruff/Clippy. vigiles owns: compilation, linter cross-referencing, type generation, and stale reference detection.
+**Guidance only** — Architectural linting belongs in ast-grep/Dependency Cruiser/Steiger. Per-file code rules belong in ESLint/Ruff/Clippy. testbud owns: compilation, linter cross-referencing, type generation, and stale reference detection.
 
 ### Format Before Commit
 

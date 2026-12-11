@@ -51,8 +51,8 @@ export function adoptInstructionFileRemedy(path: string): string {
   return [
     `Adopt it into a spec, one of two ways:`,
     `  - the \`adopt-spec\` skill — ask your agent to run it on ${path} (it never fires by itself): the agent maps rules to guidance()/enforce(), commands to cmd() and paths to file(), and shows you the spec before writing it`,
-    `  - \`npx vigiles init --target=${path}\` — no agent, immediate: copies every section verbatim as prose; only paths that resolve become checked file() refs, rules stay prose`,
-    `  Neither edits ${path}. Review the spec, then run \`npx vigiles compile\`.`,
+    `  - \`npx testbud init --target=${path}\` — no agent, immediate: copies every section verbatim as prose; only paths that resolve become checked file() refs, rules stay prose`,
+    `  Neither edits ${path}. Review the spec, then run \`npx testbud compile\`.`,
   ].join("\n");
 }
 
@@ -64,12 +64,12 @@ function folderGlob(path: string): string {
 
 /**
  * For a file the repository does not own — vendored, a corpus, a fixture: drop
- * its folder from what vigiles reads. `exclude` is top-level in
- * `.vigilesrc.json`, and its globs are relative to the repository root.
+ * its folder from what testbud reads. `exclude` is top-level in
+ * `.testbudrc.json`, and its globs are relative to the repository root.
  */
 export function excludeFolderRemedy(path: string): string {
   return [
-    `Not your file (vendored, a corpus, a fixture)? Exclude its folder in .vigilesrc.json:`,
+    `Not your file (vendored, a corpus, a fixture)? Exclude its folder in .testbudrc.json:`,
     `    { "exclude": ["${folderGlob(path)}"] }`,
   ].join("\n");
 }
@@ -82,7 +82,7 @@ export function excludeFolderRemedy(path: string): string {
  */
 export function keepHandWrittenRemedy(path: string): string {
   return [
-    `Keeping instruction files hand-written on purpose (a notes or knowledge-base folder)? Turn the rule off for those folders in .vigilesrc.json:`,
+    `Keeping instruction files hand-written on purpose (a notes or knowledge-base folder)? Turn the rule off for those folders in .testbudrc.json:`,
     `    { "overrides": [{ "files": ["${folderGlob(path)}"], "rules": { "require-instructions-spec": "off" } }] }`,
     `  Only if no instruction file in the repository should have a spec: { "rules": { "require-instructions-spec": "off" } }`,
   ].join("\n");

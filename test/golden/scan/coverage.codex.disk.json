@@ -191,9 +191,9 @@
       "configured": 0
     },
     "coverageCaveats": [
-      "  1 surface(s) have a run record from BEFORE their current text (.agents/skills/beta/SKILL.md) — measured, but not this version, so it grants no coverage. Re-run `vigiles test` / `vigiles eval` to refresh it.",
-      "  1 test file(s) still carry the retired `vigiles:covers` marker (.agents/skills/gamma/notes.harness.mjs). It has granted no coverage since 15.x — a test counts when it is NAMED after the surface and sits next to it. The marker is now an ordinary comment; delete it or rename the file.",
-      "  1 file(s) sit beside an untested surface and are named after it, but carry a `.test.`/`.spec.` suffix (.agents/skills/delta/delta.test.mjs) — the name a default vitest/jest run collects, which is why it stopped counting in 15.x. A harness test drives an agent, and under a foreign runner vigiles refuses to spawn one, so that run FAILS on it rather than testing anything. Rename to `<surface>.harness.<ext>` and it counts here without being swept up there."
+      "  1 surface(s) have a run record from BEFORE their current text (.agents/skills/beta/SKILL.md) — measured, but not this version, so it grants no coverage. Re-run `testbud test` / `testbud eval` to refresh it.",
+      "  1 test file(s) still carry the retired `testbud:covers` marker (.agents/skills/gamma/notes.harness.mjs). It has granted no coverage since 15.x — a test counts when it is NAMED after the surface and sits next to it. The marker is now an ordinary comment; delete it or rename the file.",
+      "  1 file(s) sit beside an untested surface and are named after it, but carry a `.test.`/`.spec.` suffix (.agents/skills/delta/delta.test.mjs) — the name a default vitest/jest run collects, which is why it stopped counting in 15.x. A harness test drives an agent, and under a foreign runner testbud refuses to spawn one, so that run FAILS on it rather than testing anything. Rename to `<surface>.harness.<ext>` and it counts here without being swept up there."
     ],
     "ownTestSignal": false,
     "puritySummary": {
@@ -205,9 +205,9 @@
   "audit": {
     "meta": {
       "schemaVersion": 6,
-      "tool": "vigiles",
+      "tool": "testbud",
       "kind": "audit",
-      "vigilesVersion": "0.0.0-scan-golden",
+      "testbudVersion": "0.0.0-scan-golden",
       "harness": "codex",
       "dir": "<ROOT>"
     },
@@ -247,7 +247,7 @@
           "weight": 1,
           "advisory": true,
           "findings": [
-            "2 surfaces with no vigiles harness (deterministic, free)"
+            "2 surfaces with no testbud harness (deterministic, free)"
           ]
         },
         {
@@ -258,7 +258,7 @@
           "notMeasured": true,
           "findings": [
             "4 surfaces never measured with a real model",
-            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+            "not measured — run `npx testbud audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, testbud)"
           ]
         }
       ],

@@ -62,7 +62,7 @@ function sysctl(path: string): number | undefined {
 
 /**
  * Which tools srt will find. It looks each one up by running `which`, so
- * without `which` every other tool reads as absent too; ripgrep is vigiles's
+ * without `which` every other tool reads as absent too; ripgrep is testbud's
  * own pinned copy when its platform has one.
  */
 function readTools(): Readonly<Record<SandboxTool, boolean>> {
@@ -111,12 +111,12 @@ export function readOsRelease(): OsRelease {
 /** The per-user cache directory, made 0700 if absent. */
 export function cacheDir(): string {
   const xdg = process.env.XDG_CACHE_HOME;
-  if (xdg !== undefined && xdg !== "") return join(xdg, "vigiles");
+  if (xdg !== undefined && xdg !== "") return join(xdg, "testbud");
   const base =
     process.platform === "darwin"
       ? join(homedir(), "Library", "Caches")
       : join(homedir(), ".cache");
-  return join(base, "vigiles");
+  return join(base, "testbud");
 }
 
 /** Whether `dir` may hold the cache: a real dir, this user's, mode 0700. */

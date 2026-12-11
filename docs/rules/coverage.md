@@ -16,7 +16,7 @@ Enforce minimum spec coverage thresholds. Measures how much of the project surfa
 
 | Value             | Behavior                                           |
 | ----------------- | -------------------------------------------------- |
-| `"error"`         | `vigiles lint` exits non-zero when below threshold |
+| `"error"`         | `testbud lint` exits non-zero when below threshold |
 | `"warn"`          | Prints warning when below threshold, exits 0       |
 | `false` (default) | Skip coverage checks                               |
 
@@ -42,7 +42,7 @@ Script coverage: 4/5 (80%) (threshold: 50%)
 
 ### Linter rule coverage
 
-Compares enabled linter rules (detected via `vigiles generate types`) against `enforce()` declarations in specs. A rule is "covered" when the spec explicitly references it.
+Compares enabled linter rules (detected via `testbud generate types`) against `enforce()` declarations in specs. A rule is "covered" when the spec explicitly references it.
 
 ```
 Linter rule coverage: 3/64 (5%) (threshold: 5%)

@@ -32,15 +32,15 @@
  *  - `conditional`   — the platform removes it only under a STATED condition
  *                      (`Agent` at the depth limit; `ExitPlanMode` unless
  *                      `permissionMode: plan`; every non-background built-in when
- *                      the subagent runs in the background). vigiles cannot see
+ *                      the subagent runs in the background). testbud cannot see
  *                      the condition, so it must not assert — it reports the
  *                      condition and stops.
- *  - `unrecognised`  — not in the catalog. This is a statement about VIGILES,
+ *  - `unrecognised`  — not in the catalog. This is a statement about TESTBUD,
  *                      not about the repo being audited, and the message says so.
  *
  * THE THIRD OPTION. `unrecognised` is why this module exists. Silence reads as
  * approval and hides our own staleness; an error blames the user for our gap.
- * The honest third answer is an ADVISORY that names vigiles as the possibly-stale
+ * The honest third answer is an ADVISORY that names testbud as the possibly-stale
  * party and prints the capture the catalog came from. It is surfaced and it is
  * never scored, so a name newer than our capture can never cost anyone a grade.
  *
@@ -149,7 +149,7 @@ export type TermVerdict =
 export type IssueSeverity =
   /** A defect in the audited repo. Enters the grade. */
   | "scored"
-  /** True but not actionable, or a statement about vigiles. Never scored. */
+  /** True but not actionable, or a statement about testbud. Never scored. */
   | "advisory";
 
 /** Look the name up. Total: always one of the five verdicts, never null. */
@@ -188,7 +188,7 @@ export function suggest(vocab: HarnessVocabulary, name: string): string | null {
 const SUGGEST_MAX = 2;
 
 /**
- * How close an unrecognised name must be to a real one before vigiles will call
+ * How close an unrecognised name must be to a real one before testbud will call
  * it a TYPO and put it in the grade, rather than treating it as a name it simply
  * does not know.
  *
@@ -297,7 +297,7 @@ export function termIssue(
         message:
           `${noun} "${verdict.term.name}" is available to a subagent, but the platform ` +
           `removes it ${verdict.term.condition ?? "under a documented condition"}. ` +
-          `vigiles cannot see that condition from the file, so this is a note, not a defect.${alias}`,
+          `testbud cannot see that condition from the file, so this is a note, not a defect.${alias}`,
       };
     }
     case "retired":
@@ -330,9 +330,9 @@ export function termIssue(
         severity: "advisory",
         suggestion,
         message:
-          `${noun} "${verdict.name}" is not in vigiles's ${vocab.kind} catalog ` +
+          `${noun} "${verdict.name}" is not in testbud's ${vocab.kind} catalog ` +
           `(captured from ${vocab.capturedFrom}). If it is newer than that capture, or ` +
-          `custom to your harness, vigiles is out of date — not your config. ` +
+          `custom to your harness, testbud is out of date — not your config. ` +
           `If it is a typo, ${deadConsequence}.${hint}`,
       };
     }
@@ -387,7 +387,7 @@ export function scoredIssues<T extends { readonly severity: IssueSeverity }>(
 
 /**
  * The issues that are surfaced but never scored — `conditional` tools and any
- * name newer than our capture. Kept out of the grade on purpose: vigiles's own
+ * name newer than our capture. Kept out of the grade on purpose: testbud's own
  * staleness must not cost someone a letter.
  */
 export function advisoryIssues<T extends { readonly severity: IssueSeverity }>(
@@ -399,7 +399,7 @@ export function advisoryIssues<T extends { readonly severity: IssueSeverity }>(
 /**
  * The issues an AUTHORING path treats as errors — everything except
  * `conditional`. Authoring is a CLOSED world: you are writing this spec now,
- * against the vigiles you have, so an unrecognised name is a typo worth stopping
+ * against the testbud you have, so an unrecognised name is a typo worth stopping
  * for. Auditing is an OPEN world: someone else wrote the file, possibly against
  * a newer platform, so there the same verdict is only an advisory.
  *

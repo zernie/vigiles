@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Link2 } from "lucide-react";
-import { Report, type AuditReport } from "@vigiles/report-view";
+import { Report, type AuditReport } from "@testbud/report-view";
 import { normalizeSlug } from "@/lib/deeplink";
 import { FEATURED } from "@/demo/featured";
 import { fetchRepo, type FetchOutcome } from "@/demo/fetchRepo";

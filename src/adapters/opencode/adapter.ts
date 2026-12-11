@@ -13,8 +13,8 @@
  * was in its layout (a skill dir outside `surfaceDirs`).
  *
  * It is deliberately NOT registered in `src/adapter-registry.ts` and NOT exported
- * from any `vigiles/*` subpath, so the CLI never auto-detects OpenCode and
- * consumers can't import it. Promote it (register + `vigiles/opencode` export +
+ * from any `testbud/*` subpath, so the CLI never auto-detects OpenCode and
+ * consumers can't import it. Promote it (register + `testbud/opencode` export +
  * the deferred transport renderers) only when OpenCode support actually ships.
  */
 import type { DetectSignal, HarnessAdapter } from "../../core/adapter.js";

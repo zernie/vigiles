@@ -158,7 +158,7 @@ describe("entries the store cannot compare, or no longer needs", () => {
       stored({ ".": { ...base, measure: 0 } }),
     )[0];
     expect(unit?.text).toContain("is in bytes, this harness counts chars");
-    expect(measure?.text).toContain("measurement 0, this vigiles uses 1");
+    expect(measure?.text).toContain("measurement 0, this testbud uses 1");
     expect([unit?.status, measure?.status]).toEqual(["finding", "finding"]);
   });
 

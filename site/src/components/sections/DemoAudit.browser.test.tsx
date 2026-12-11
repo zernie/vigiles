@@ -172,14 +172,14 @@ describe("DemoAudit — chips stay instant", () => {
 
 describe("DemoAudit — the page keeps its own title", () => {
   it("an embedded example report never renames the browser tab", async () => {
-    document.title = "vigiles — page title";
+    document.title = "testbud — page title";
     render(<DemoAudit />);
     await screen.findByText(/Harness health:/);
     // Guards: the example result mounts on page load without renaming the tab;
     // a full report sets document.title to its grade, and the tab once read
-    // "vigiles — C (76) · claude-code-templates".
+    // "testbud — C (76) · claude-code-templates".
     await new Promise((r) => setTimeout(r, 50));
-    expect(document.title).toBe("vigiles — page title");
+    expect(document.title).toBe("testbud — page title");
   });
 });
 

@@ -1,12 +1,12 @@
 /**
- * The landing terminal prints an EXCERPT of `npx vigiles audit`: lines are cut,
+ * The landing terminal prints an EXCERPT of `npx testbud audit`: lines are cut,
  * never edited or added. For every featured example, the excerpt (minus its
- * `$ npx vigiles audit` prompt line) must be an in-order subsequence of what the
+ * `$ npx testbud audit` prompt line) must be an in-order subsequence of what the
  * CLI's own printers write for the same report: the full ring block, advisory
  * rings included, then a blank line and the fixes.
  */
 import { describe, expect, it } from "vitest";
-import type { AuditReport } from "@vigiles/report-view";
+import type { AuditReport } from "@testbud/report-view";
 import { formatAuditScore, gradeDerivation } from "@engine/audit-score";
 import { formatRecommendations } from "@engine/optimize";
 import { FEATURED } from "@/demo/featured";
@@ -26,7 +26,7 @@ function isSubsequence(part: string[], whole: string[]): boolean {
   return at === part.length;
 }
 
-/** What `npx vigiles audit` prints for `report`, minus the scan block. */
+/** What `npx testbud audit` prints for `report`, minus the scan block. */
 function cliPrint(report: AuditReport): string[] {
   const fixes = formatRecommendations({
     dir: report.meta.dir,
@@ -46,7 +46,7 @@ describe("the landing terminal is an excerpt of the CLI print", () => {
   for (const f of FEATURED) {
     it(f.slug, () => {
       const [prompt, ...excerpt] = auditLines(f.report, noInk);
-      expect(prompt).toBe("$ npx vigiles audit");
+      expect(prompt).toBe("$ npx testbud audit");
       // Guards: no line is retyped, added or reordered; the excerpt drops the
       // advisory rings, and the grade line must not move when it does.
       expect(isSubsequence(excerpt, cliPrint(f.report))).toBe(true);

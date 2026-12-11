@@ -1,8 +1,8 @@
 // Does a "be terse" skill cut the bill without breaking the code it writes?
-//   npx vigiles eval examples/harness/skill-cost.eval.mjs
+//   npx testbud eval examples/harness/skill-cost.eval.mjs
 // Real model, real cost: needs the `claude` CLI and model auth.
 import { createContext, runInContext } from "node:vm";
-import { defineEval } from "vigiles";
+import { defineEval } from "testbud";
 
 const THE_SKILL = `---
 name: terse-handoff

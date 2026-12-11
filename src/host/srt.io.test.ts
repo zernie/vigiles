@@ -24,10 +24,10 @@ const cli = where.kind === "found" ? where.cli : "";
 const PATH = process.env.PATH ?? "";
 const usable = cli !== "" && probeSrt(cli, PATH).kind === "confined";
 
-// Guards: CI sets VIGILES_EXPECT_SANDBOX where srt must confine, so a runner
+// Guards: CI sets TESTBUD_EXPECT_SANDBOX where srt must confine, so a runner
 // change that breaks srt fails here by name instead of skipping every
 // confined test in silence.
-test.runIf(process.env.VIGILES_EXPECT_SANDBOX === "1")(
+test.runIf(process.env.TESTBUD_EXPECT_SANDBOX === "1")(
   "srt confines on a machine that promises a sandbox",
   () => {
     assert.equal(where.kind, "found");
@@ -36,7 +36,7 @@ test.runIf(process.env.VIGILES_EXPECT_SANDBOX === "1")(
 );
 
 function dirs(): { readonly root: string; readonly work: string } {
-  const root = mkdtempSync(join(tmpdir(), "vigiles-srt-"));
+  const root = mkdtempSync(join(tmpdir(), "testbud-srt-"));
   const work = join(root, "work");
   mkdirSync(work);
   return { root, work };
@@ -79,7 +79,7 @@ test.skipIf(!usable)(
 );
 
 test("locateSrt reports a missing package as a broken install instead of throwing", () => {
-  // Guards: srt is a regular dependency, so its absence means the vigiles
+  // Guards: srt is a regular dependency, so its absence means the testbud
   // install is broken; the cure is a reinstall, not a separate package.
   const r = locateSrt(() => {
     throw new Error("not found");
@@ -87,7 +87,7 @@ test("locateSrt reports a missing package as a broken install instead of throwin
   assert.equal(r.kind, "missing");
   const reason = r.kind === "missing" ? r.reason : "";
   assert.match(reason, /install is broken/);
-  assert.match(reason, /Reinstall vigiles/);
+  assert.match(reason, /Reinstall testbud/);
 });
 
 test.skipIf(!usable)(
@@ -169,7 +169,7 @@ test("srt failing to start reads as not launched", () => {
   assert.equal(existsSync(join(root, "io", "launched")), false);
 });
 
-test("srt scans with vigiles's pinned ripgrep, not the PATH's", () => {
+test("srt scans with testbud's pinned ripgrep, not the PATH's", () => {
   const rg = locateRipgrep();
   // Guards: @vscode/ripgrep ships a binary for both CI platforms, so srt's
   // Linux scan never depends on a ripgrep the machine may lack.

@@ -255,7 +255,7 @@ const IMAGE_RUNTIME = {
     sessionIdentity: [],
   },
 };
-/** These machines pass a runner in, which vigiles cannot confine: the spec opts out. */
+/** These machines pass a runner in, which testbud cannot confine: the spec opts out. */
 const MOCK_OFF = {
   sandbox: parseEvalSandbox(
     { dangerouslyUnsandboxed: "a mock backend" },
@@ -312,7 +312,7 @@ test("a scrubbed macOS run through a runner that names no binary is not refused"
     scrubbedPlan(),
     machine({ platform: "darwin", rawVersion: undefined }),
   );
-  // Guards: an injected runner (a test's mock backend) needs no login vigiles knows of, so the preflight stays out of its way.
+  // Guards: an injected runner (a test's mock backend) needs no login testbud knows of, so the preflight stays out of its way.
   assert.equal(ready.kind, "host");
 });
 

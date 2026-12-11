@@ -2,7 +2,7 @@
  * Integrity check: verify a compiled markdown file hasn't been hand-edited.
  *
  * Every compiled file has a SHA-256 hash in its first line:
- *   <!-- vigiles:sha256:<hash> compiled from CLAUDE.md.spec.ts -->
+ *   <!-- testbud:sha256:<hash> compiled from CLAUDE.md.spec.ts -->
  *
  * If the body content's hash no longer matches what's recorded, someone
  * edited the compiled output directly. The check is one-pass and ~free.
@@ -15,7 +15,7 @@
  * - "Are referenced linter rules / files / scripts still valid?"
  *   → enforce() / file() / cmd() catch this at compile time
  * - "Are committed compiled files actually fresh?"
- *   → CI runs `vigiles compile` then `git diff --exit-code`
+ *   → CI runs `testbud compile` then `git diff --exit-code`
  */
 
 import { sha256short } from "./hash.js";
@@ -44,7 +44,7 @@ export function placeIntegrityHeader(
   hash: string,
   specFile: string,
 ): string {
-  const stamp = `<!-- vigiles:sha256:${hash} compiled from ${specFile} -->`;
+  const stamp = `<!-- testbud:sha256:${hash} compiled from ${specFile} -->`;
   const { head, body } = splitFrontmatter(content);
   return head ? `${head}\n${stamp}\n\n${body}` : `${stamp}\n\n${body}`;
 }
@@ -59,8 +59,8 @@ export function tamperedMessage(file: string, spec: string): string {
   // command runs from the root, so the stamped path is used as written.
   return (
     `${file} was edited after it was compiled from ${spec}: ` +
-    `make the change in the spec and run \`vigiles compile ${spec}\`, ` +
-    `or keep the edit and run \`vigiles eject ${file}\` to make the file hand-written`
+    `make the change in the spec and run \`testbud compile ${spec}\`, ` +
+    `or keep the edit and run \`testbud eject ${file}\` to make the file hand-written`
   );
 }
 
@@ -76,7 +76,7 @@ export function checkIntegrity(content: string): StampIntegrity {
 }
 
 /**
- * Parse the `vigiles:sha256 … compiled from <spec>` integrity header, if the
+ * Parse the `testbud:sha256 … compiled from <spec>` integrity header, if the
  * file carries one. Returns the referenced spec path and the body below the
  * header; `null` when the file is plain markdown (no header).
  */
@@ -91,7 +91,7 @@ export function parseIntegrityHeader(
 /**
  * "Eject" a compiled instruction file to plain, hand-owned markdown: strip the
  * integrity header so the file is no longer spec-managed, and prepend a
- * one-line `require-instructions-spec` disable marker so `vigiles lint` won't
+ * one-line `require-instructions-spec` disable marker so `testbud lint` won't
  * ask for a spec back. Pure — the caller writes the file and removes the spec. Returns
  * `null` when there is no header to strip (nothing to eject). Idempotent: a body
  * that already carries the marker is not double-marked.

@@ -1,11 +1,11 @@
 /**
  * Find the dangerous paths that already exist under a directory a confined
  * run may write (`caller-dir`), so each can be denied. The names are srt's;
- * the depth is vigiles's own, counted in FOLDERS holding a dangerous name
+ * the depth is testbud's own, counted in FOLDERS holding a dangerous name
  * (`DANGEROUS_HOLDER_DEPTH`, `src/core/srt-dangerous.ts`): a repository three
  * folders down (`a/b/c/.git/hooks`, `a/b/c/.git/config`) and an rc file in the
  * same folder (`a/b/c/.bashrc`) are both found. That is deeper than srt's own
- * walk, which stops at a repository one folder down; vigiles denies through its
+ * walk, which stops at a repository one folder down; testbud denies through its
  * own `denyWrite` list, so srt's depth does not bound it. This file only walks
  * the disk.
  *

@@ -1,4 +1,4 @@
-<!-- vigiles:ignore-file -->
+<!-- testbud:ignore-file -->
 
 # Caveman benchmark — the investigation record
 
@@ -34,7 +34,7 @@ command needed,"** achieved by a **SessionStart hook** (`src/hooks/caveman-activ
 
 **The fix (both in the tool and the benchmark).**
 
-- **vigiles** no longer lets an eval arm take loose files at all: an arm is a project plus
+- **testbud** no longer lets an eval arm take loose files at all: an arm is a project plus
   `extensions`, and a skill is either a file in the project at the harness's skills path or a
   plugin extension — the exact footgun cannot be written.
 - **The benchmark** installs caveman the real way: a `--plugin-dir` plugin
@@ -76,7 +76,7 @@ real flaw: the "~20% of the bill" figure read as a napkin derivation, but the na
 cache-creation). Fixed. Full panel record: the article's `.audience-test-results.md` ledger (Run 3)
 in the `zernie/zernie.github.com` repo.
 
-## The lesson for vigiles
+## The lesson for testbud
 
 Never assume a skill was in context because a file was on disk. Verify activation — a
 `check.skill` check, or a deterministic style marker (here: articles-per-100-words) — before

@@ -193,7 +193,7 @@ describe("what the context check expects, on the real binary", () => {
 
 describe("the Claude Code request channel, without the binary", () => {
   it("reads nothing from a directory the run never wrote to", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-requests-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-requests-test-"));
     try {
       expect(firstClaudeRequest(dir)).toBeUndefined();
       expect(firstClaudeRequest(join(dir, "gone"))).toBeUndefined();
@@ -203,7 +203,7 @@ describe("the Claude Code request channel, without the binary", () => {
   });
 
   it("skips a broken index line and a side-channel request for the agent loop's", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-requests-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-requests-test-"));
     try {
       writeFileSync(
         join(dir, "index.jsonl"),
@@ -234,7 +234,7 @@ describe("the Claude Code request channel, without the binary", () => {
 
 describe("the Claude Code request channel, from a client without an index", () => {
   it("orders the request files by when they were written", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-requests-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-requests-test-"));
     try {
       // 2.1.187 (the CI pin) writes `<id>.request.json` and no index.jsonl.
       const write = (name: string, body: unknown, at: number): void => {

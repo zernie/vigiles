@@ -25,7 +25,7 @@ describe("findOrphanDocs()", () => {
       writeFileSync(join(dir, "docs/referenced.md"), "# ref");
       writeFileSync(join(dir, "docs/orphan.md"), "# orphan");
       // research/ is NOT in the default scope — `docs/` is the common
-      // convention; a vigiles-specific dir is opted into explicitly (via
+      // convention; a testbud-specific dir is opted into explicitly (via
       // `orphans.include`), so research/stale.md is not scanned here.
       writeFileSync(join(dir, "research/stale.md"), "# stale");
       writeFileSync(
@@ -294,14 +294,14 @@ describe("findOrphanDocs()", () => {
     }
   });
 
-  it("honors an inline `vigiles-disable orphan-docs` marker", () => {
+  it("honors an inline `testbud-disable orphan-docs` marker", () => {
     const dir = makeTmpDir("orphans-disable");
     try {
       mkdirSync(join(dir, "docs"), { recursive: true });
       writeFileSync(join(dir, "docs/rot.md"), "# rot");
       writeFileSync(
         join(dir, "docs/intentional.md"),
-        "# intentional\n\n<!-- vigiles-disable orphan-docs -->\n",
+        "# intentional\n\n<!-- testbud-disable orphan-docs -->\n",
       );
       writeFileSync(join(dir, "README.md"), "hello");
 
@@ -314,7 +314,7 @@ describe("findOrphanDocs()", () => {
     }
   });
 
-  it("ignores node_modules, dist, and .vigiles", () => {
+  it("ignores node_modules, dist, and .testbud", () => {
     const dir = makeTmpDir("orphans-ignore");
     try {
       mkdirSync(join(dir, "docs"), { recursive: true });
@@ -357,7 +357,7 @@ describe("formatOrphanReport()", () => {
     assert.match(out, /1 orphan/);
     assert.match(out, /docs\/b\.md/);
     // Points the user at both escape hatches when something is flagged.
-    assert.match(out, /vigiles-disable orphan-docs/);
+    assert.match(out, /testbud-disable orphan-docs/);
     assert.match(out, /overrides/);
   });
 });

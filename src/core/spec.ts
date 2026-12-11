@@ -1,9 +1,9 @@
 // The spec builders and their types. NOT itself a package entry: the
-// `vigiles/spec` door is `src/entries/spec.ts`, which re-exports a curated list
+// `testbud/spec` door is `src/entries/spec.ts`, which re-exports a curated list
 // from here (so an `export` in this file is not, by itself, public). Review
-// point for what IS public: the diff of `api-surface/vigiles-spec.api.md`.
+// point for what IS public: the diff of `api-surface/testbud-spec.api.md`.
 /**
- * vigiles v2 — Executable specification system.
+ * testbud v2 — Executable specification system.
  *
  * Specs are TypeScript files that compile to instruction files (CLAUDE.md, SKILL.md).
  * The spec is the source of truth. The markdown is a build artifact.
@@ -20,9 +20,9 @@
 import { requireSpecHostFormat } from "./spec-host-format.js";
 import { foldLegacyPostcondition } from "./skill-normalize.js";
 
-/** Linters and policy catalogs vigiles can cross-reference. */
+/** Linters and policy catalogs testbud can cross-reference. */
 /**
- * The built-in linter / policy catalogs vigiles cross-references — the SINGLE
+ * The built-in linter / policy catalogs testbud cross-references — the SINGLE
  * source for the set. `BuiltinLinter` derives from it, the `LINTERS` registry
  * is keyed by it, the conformance test cross-checks it, and browser-safe
  * consumers (the website) import this array to list the linters without going
@@ -43,7 +43,7 @@ export const BUILTIN_LINTERS = [
 ] as const;
 
 /**
- * The linter names vigiles can cross-reference out of the box (ESLint, Ruff, Clippy and so on), as the
+ * The linter names testbud can cross-reference out of the box (ESLint, Ruff, Clippy and so on), as the
  * prefix of an `enforce()` rule reference. Reach for it to type a linter name you pass around.
  *
  * @public
@@ -65,23 +65,23 @@ export type ScopedPlugin = `@${string}/${string}`;
 export type LinterRule = `${BuiltinLinter}/${string}` | ScopedPlugin;
 
 /**
- * Vigiles-proven rule reference: "vigiles/<assertion-id>".
+ * Testbud-proven rule reference: "testbud/<assertion-id>".
  *
  * @public
  */
-export type VigilesRef = `vigiles/${string}`;
+export type TestbudRef = `testbud/${string}`;
 
 /**
  * Any enforcement reference.
  *
  * @public
  */
-export type EnforcementRef = LinterRule | VigilesRef;
+export type EnforcementRef = LinterRule | TestbudRef;
 
 // ---------------------------------------------------------------------------
 // Type augmentation points for generate-types (#1 + #6)
 //
-// When `vigiles generate types` runs, it emits a .d.ts that populates these
+// When `testbud generate types` runs, it emits a .d.ts that populates these
 // interfaces via declaration merging. This narrows enforce(), file(), and
 // cmd() signatures from "any string" to "only known valid references."
 //
@@ -143,12 +143,12 @@ export type StrictCmd = [keyof KnownNpmScripts] extends [never]
 // `purity` is a runtime/compile floor (see `purityViolations` in
 // `core/effects.ts` + the PreToolUse gate); these types let a TYPED authoring
 // surface reject an invalid `purity`×`tools` combination at the spec's own
-// `tsc`, BEFORE any vigiles command runs. The runtime checks stay the universal
+// `tsc`, BEFORE any testbud command runs. The runtime checks stay the universal
 // backstop — typed purity is a strict addition that only helps a typed import.
 //
 // Core stays harness-agnostic: it defines only the MECHANISM (the `AllowedAt`
 // conditional) parameterized by a `ToolVocabulary`. The concrete tool names are
-// a HARNESS fact, so the CC vocabulary is wired in at the `vigiles/harness/claude-code`
+// a HARNESS fact, so the CC vocabulary is wired in at the `testbud/harness/claude-code`
 // composition layer (derived from `claudeCodeDialect`), never hard-coded here.
 // The DEFAULT vocabulary is fully open (`string` at every level), so core
 // `experimental_agent()`/`skill()` with no vocabulary param accept any tools, exactly as
@@ -265,13 +265,13 @@ export interface RuleDetails {
 export type RuleRender = "full" | "line" | "id";
 
 /**
- * A rule delegated to an external tool (linter, ast-grep, dependency-cruiser, etc.) or to a vigiles-internal check.
+ * A rule delegated to an external tool (linter, ast-grep, dependency-cruiser, etc.) or to a testbud-internal check.
  *
  * @public
  */
 export interface EnforceRule {
   readonly _kind: "enforce";
-  readonly linterRule: LinterRule | VigilesRef;
+  readonly linterRule: LinterRule | TestbudRef;
   readonly why: string;
   /** Skip verification for this rule. Default: true (verify). */
   readonly verify: boolean;
@@ -337,22 +337,22 @@ export type Rule = EnforceRule | GuidanceRule | GuardRule;
 // ---------------------------------------------------------------------------
 
 /**
- * Declare a rule enforced by an external tool or vigiles itself.
+ * Declare a rule enforced by an external tool or testbud itself.
  *
  * When generated types are present, the `linterRule` argument is narrowed
- * to only accept rules that exist in your linter configs. Vigiles-internal
- * checks use the `vigiles/<assertion-id>` namespace and are dispatched to
- * built-in mechanical validators (e.g. `vigiles/orphan-docs`).
+ * to only accept rules that exist in your linter configs. Testbud-internal
+ * checks use the `testbud/<assertion-id>` namespace and are dispatched to
+ * built-in mechanical validators (e.g. `testbud/orphan-docs`).
  *
  *   enforce("eslint/no-console", "Use structured logger.")
  *   enforce("@typescript-eslint/no-floating-promises", "Always await.")
  *   enforce("ruff/T201", "Use logging module.")
- *   enforce("vigiles/orphan-docs", "No docs without spec references.")
+ *   enforce("testbud/orphan-docs", "No docs without spec references.")
  *
  * @public
  */
 export function enforce(
-  ref: NoInfer<StrictLinterRule> | VigilesRef,
+  ref: NoInfer<StrictLinterRule> | TestbudRef,
   why: string,
   options?: { verify?: boolean; render?: RuleRender } & RuleDetailsOptions,
 ): EnforceRule {
@@ -360,7 +360,7 @@ export function enforce(
   return {
     _kind: "enforce",
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    linterRule: ref as LinterRule | VigilesRef,
+    linterRule: ref as LinterRule | TestbudRef,
     why,
     verify: options?.verify ?? true,
     ...(options?.render === undefined ? {} : { render: options.render }),
@@ -389,8 +389,8 @@ export function guidance(
 /**
  * Declare a reactive guard: runs a command when watched files change.
  *
- *   guard({ watch: "*.spec.ts", run: "npx vigiles compile" }, "Recompile on spec change")
- *   guard({ watch: ["eslint.config.*", "package.json"], run: "npx vigiles generate types" }, "Regen types")
+ *   guard({ watch: "*.spec.ts", run: "npx testbud compile" }, "Recompile on spec change")
+ *   guard({ watch: ["eslint.config.*", "package.json"], run: "npx testbud generate types" }, "Regen types")
  *
  * @public
  */
@@ -412,7 +412,7 @@ export function guard(
 
 /**
  * Branded string types — these prove a reference has gone through
- * vigiles's verification. The compiler only accepts branded refs,
+ * testbud's verification. The compiler only accepts branded refs,
  * not raw strings, for path-sensitive positions.
  */
 declare const __brand: unique symbol;
@@ -590,8 +590,8 @@ export function glob(pattern: string): GlobRef {
 
 /**
  * A marked side-effect BOUNDARY inside a skill/agent body — "side effects are
- * allowed ONLY inside this block." Compiles to `<!-- vigiles:effect -->` …
- * `<!-- /vigiles:effect -->` markers the runtime PreToolUse gate keys on: outside
+ * allowed ONLY inside this block." Compiles to `<!-- testbud:effect -->` …
+ * `<!-- /testbud:effect -->` markers the runtime PreToolUse gate keys on: outside
  * the region the unit is treated as read-only (the `"pure"` effective floor),
  * inside it the declared purity floor applies. The position-aware companion to
  * the per-call `purity` floor. See `research/effect-boundary-design.md`.
@@ -649,7 +649,7 @@ export function prose(
  *   `
  *
  * Returns an `EffectRegion` fragment; `compile` wraps its rendered body in
- * `<!-- vigiles:effect -->` markers. Independent of the `doc()` authoring
+ * `<!-- testbud:effect -->` markers. Independent of the `doc()` authoring
  * surface — it does not block on it.
  *
  * @experimental Experimental (parked P3) — NOT part of the frozen public surface;
@@ -683,7 +683,7 @@ export function experimental_effect(
  *   but not `Bash` / unknown-effect / inherits-all (the unbounded cells).
  * - `"dangerously-unrestricted"`: the explicit escape hatch — no enforcement.
  *   Deliberately loud (cf. React's `dangerouslySetInnerHTML`) so opting OUT of
- *   the guardrail stands out in review. `vigiles compile` refuses a skill or
+ *   the guardrail stands out in review. `testbud compile` refuses a skill or
  *   agent spec it writes to a file without a `purity`, and prints this line as
  *   the way to keep today's behaviour; a spec that compiles to no file of its
  *   own (an inline pipeline agent) may still omit it.
@@ -701,7 +701,7 @@ export type InstructionTarget = "CLAUDE.md" | "AGENTS.md" | (string & {}); // es
 
 /**
  * The spec for one instruction file (`CLAUDE.md`, `AGENTS.md`): its commands, rules and sections.
- * Build it with `instructionFile()` and compile it with `vigiles compile`.
+ * Build it with `instructionFile()` and compile it with `testbud compile`.
  *
  * @public
  */
@@ -724,7 +724,7 @@ export interface InstructionFileSpec {
    * folder into that folder's nested instruction file; keep a one-line
    * `file()` pointer (verified the same way) only if nothing else leads there.
    * Still compiled for one major — the one that ships this notice — and
-   * removed in the major after it; `vigiles lint` reports every use as
+   * removed in the major after it; `testbud lint` reports every use as
    * `deprecated-key-files`. Migration: docs/rules/deprecated-key-files.md.
    */
   readonly keyFiles?: Record<string, string>;
@@ -888,9 +888,9 @@ function input(
   hint: string,
   opts: { required?: boolean } = {},
 ): SkillInput {
-  // 🔴 The types say `string`, and for a USER's spec nothing enforces that: `vigiles compile`
+  // 🔴 The types say `string`, and for a USER's spec nothing enforces that: `testbud compile`
   // loads `.spec.ts` through tsx, which transpiles and erases types without checking them.
-  // (vigiles's OWN specs are cross-checked by a separate `tsc --noEmit` over a generated
+  // (testbud's OWN specs are cross-checked by a separate `tsc --noEmit` over a generated
   // registry — that safety net does not travel to the people compiling their own specs.)
   //
   // Measured 2026-08-17: calling `input({ name, description })` — the object form a reader
@@ -943,7 +943,7 @@ export interface SkillTarget {
 
 /**
  * The spec for one skill (`SKILL.md`): its name, description and instructions. Build it with
- * `experimental_skill` and compile it with `vigiles compile`.
+ * `experimental_skill` and compile it with `testbud compile`.
  *
  * @public
  */
@@ -1050,7 +1050,7 @@ export interface SkillSpec {
   readonly steps?: readonly SkillStep[];
   /**
    * Terminal postcondition — the skill is "done" only when this gate passes.
-   * Compiles to a `## Result` section + a `vigiles:result` marker.
+   * Compiles to a `## Result` section + a `testbud:result` marker.
    *
    * 🔴 NAMED `postcondition`, NOT `result`, because `result` already means
    * something else one screen down: {@link result} builds a subagent's typed
@@ -1060,7 +1060,7 @@ export interface SkillSpec {
    * "distinct from a skill's `result:` postcondition gate", which is the tell.
    * A name that needs a disambiguating sentence is the wrong name.
    *
-   * The compiled MARKER stays `vigiles:result` deliberately: it is the wire
+   * The compiled MARKER stays `testbud:result` deliberately: it is the wire
    * format between the compiler and {@link parseSkillGates}, and every already
    * compiled SKILL.md on disk carries it. Renaming the authoring field is a
    * source-level change; renaming the marker would invalidate stamps.
@@ -1078,7 +1078,7 @@ export interface SkillSpec {
    * `context: "fork"`: a forked skill runs as a subagent, so it has the
    * call→return boundary a typed outcome needs (compile errors if `output` is set
    * without `context: "fork"`). When valid, compiles to a `## Output contract`
-   * with a `vigiles:ok` / `vigiles:err` block — parseable (`parseAgentResult`) and
+   * with a `testbud:ok` / `testbud:err` block — parseable (`parseAgentResult`) and
    * testable (`experimental_assertAgentOk`) via the existing subagent rail. An INLINE skill has
    * no return, so a typed outcome there is a category error — hence the gate. See
    * `research/spec-syntax-and-railway-scope.md`.
@@ -1150,10 +1150,10 @@ export type FencedSkillSpecInput = Omit<
  *
  * Generic over a tool `Vocabulary` (default `OpenToolVocabulary` — no
  * constraint), exactly like `experimental_agent()`: a vocabulary-bound `experimental_skill`
- * (e.g. `vigiles/harness/claude-code`) makes `purity: "pure"` + a side-effecting tool a
+ * (e.g. `testbud/harness/claude-code`) makes `purity: "pure"` + a side-effecting tool a
  * `tsc` error; the bare core one accepts any tools, as before.
  *
- * The name also disambiguates: `vigiles/testing` exports a `skill()` that is a
+ * The name also disambiguates: `testbud/testing` exports a `skill()` that is a
  * DIFFERENT function — a `Check<Trace>` taking an id string, asking whether a
  * skill fired. This one authors a skill; that one observes one.
  *
@@ -1197,7 +1197,7 @@ function skillSpec<
 /**
  * The type of {@link experimental_skill}, generic over the tool vocabulary its
  * `tools` are checked against: call it to define a skill, reach `input` and
- * `step` as members. `vigiles/spec` exports it over the open vocabulary, which
+ * `step` as members. `testbud/spec` exports it over the open vocabulary, which
  * accepts any tool; a harness binds its own catalog by instantiating `V`.
  * `skillMembers` satisfies it key for key.
  *
@@ -1257,7 +1257,7 @@ export const experimental_skill: SkillBuilder = Object.assign(
  * worker with a contract*: a dispatch `description`, an allowed-`tools` rail, an
  * optional `model`, a system-prompt `body`, and the `rules` it must follow. That
  * tool contract + those rules are the "railway" a subagent runs on, and they're
- * exactly the compile-time-verifiable surface vigiles owns: the body's
+ * exactly the compile-time-verifiable surface testbud owns: the body's
  * `file()`/`cmd()`/`symbol()` marks are checked like any instruction file, and
  * the tools list is verified against the real tool set.
  *
@@ -1309,7 +1309,7 @@ export interface AgentSpec {
   /**
    * The typed result contract — what this worker returns on success/error. When
    * set, compiles to an `## Output contract` section instructing the worker to
-   * end with a `vigiles:ok` / `vigiles:err` block, so its outcome is parseable
+   * end with a `testbud:ok` / `testbud:err` block, so its outcome is parseable
    * and testable (see `result()`, `parseAgentResult`, `experimental_assertAgentOk`).
    */
   readonly output?: OutputContract;
@@ -1415,7 +1415,7 @@ export type OkOf<T> = T extends TypedOutcome<infer Ok, Shape> ? Ok : Shape;
  *
  * Generic over a tool `Vocabulary` (default `OpenToolVocabulary` — no
  * constraint). A harness adapter re-exports a vocabulary-bound `agent` (e.g.
- * `vigiles/harness/claude-code`) so `purity: "pure"` + a side-effecting tool is a `tsc`
+ * `testbud/harness/claude-code`) so `purity: "pure"` + a side-effecting tool is a `tsc`
  * error at edit time; the bare core `experimental_agent()` accepts any tools, as before.
  *
  * Also generic over the result's `Ok`/`Err` shapes, inferred from `output:
@@ -1494,7 +1494,7 @@ export type Shape = Readonly<Record<string, OutputFieldType>>;
  * A subagent's typed result contract: the shape it must return on success
  * (`ok`) and on failure (`err`). Rich on both tracks — an error is structured
  * detail, not a bare pass/fail bit. Compiles into the worker's system prompt
- * (the `vigiles:ok` / `vigiles:err` block it must emit) and is the schema the
+ * (the `testbud:ok` / `testbud:err` block it must emit) and is the schema the
  * `parseAgentResult` parser + the `experimental_assertAgentOk/Err` test helpers validate.
  *
  * Generic over its `ok`/`err` field shapes so a typed value REMEMBERS them at
@@ -1767,7 +1767,7 @@ export interface Pipeline<Ok extends Shape, Err extends Shape> {
 }
 
 /**
- * Every kind of spec `vigiles compile` turns into a file, keyed by its
+ * Every kind of spec `testbud compile` turns into a file, keyed by its
  * `_specType` tag. The one list: the CLI's compile and lint dispatch are mapped
  * over it, so a kind added here without a compiler is a tsc error instead of a
  * spec compile skips. (`claude` is the instruction-file tag; the tag stays,
@@ -1784,7 +1784,7 @@ export interface SpecKinds {
 /** A spec kind's `_specType` tag. */
 export type SpecKind = keyof SpecKinds;
 
-/** Any spec `vigiles compile` writes a file for. */
+/** Any spec `testbud compile` writes a file for. */
 export type AnySpec = SpecKinds[SpecKind];
 
 /**
@@ -2049,7 +2049,7 @@ export type ReadyToEmit<
 /** Per-linter verification mode. */
 export type LinterMode = boolean | "catalog-only";
 
-export interface VigilesV2Config {
+export interface TestbudV2Config {
   /** Glob pattern to discover spec files. Default: "**\/*.spec.ts" */
   readonly specs?: string;
   /** Auto-discover linter rules for coverage reporting. */
@@ -2066,7 +2066,7 @@ export interface VigilesV2Config {
   readonly linters?: Record<string, LinterMode>;
 }
 
-export function defineConfig(config: VigilesV2Config): VigilesV2Config {
+export function defineConfig(config: TestbudV2Config): TestbudV2Config {
   return config;
 }
 
@@ -2094,7 +2094,7 @@ export function defineConfig(config: VigilesV2Config): VigilesV2Config {
 /**
  * The type of {@link experimental_agent}, generic over the tool vocabulary its
  * `tools` are checked against: call it to define a subagent, reach the outcome,
- * railway and pipeline vocabulary as members. `vigiles/spec` exports it over the
+ * railway and pipeline vocabulary as members. `testbud/spec` exports it over the
  * open vocabulary, which accepts any tool; a harness binds its own catalog by
  * instantiating `V`. `agentMembers` satisfies it key for key.
  *
@@ -2239,7 +2239,7 @@ const agentMembers = {
  * meaningless without a subagent, yet they shipped under STABLE names while the
  * builder they depend on is experimental — a stable name resting on an unstable
  * one. Prefixing each would carry the warning but multiply the vocabulary; a
- * namespace OBJECT was rejected for the reason the `vigiles/experimental` subpath
+ * namespace OBJECT was rejected for the reason the `testbud/experimental` subpath
  * was retired in #169 — it marks the import line, out of view by the time anyone
  * reads the call. A member reached through the marked root cannot be destructured
  * free of its warning without renaming it, so the warning rides every call site.

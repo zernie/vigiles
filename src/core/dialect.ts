@@ -54,7 +54,7 @@ export const RENDERABLE_SKILL_FRONTMATTER_KEYS = [
 ] as const satisfies readonly string[];
 
 /**
- * The instruction filenames vigiles recognizes when NO dialect is injected, in
+ * The instruction filenames testbud recognizes when NO dialect is injected, in
  * precedence order — `[0]` is what a spec compiles into when it names no target.
  *
  * 🔴 IT IS THE CORE'S OWN DEFAULT, AND DERIVING IT FROM THE REGISTRY IS NOT
@@ -185,7 +185,7 @@ export interface HarnessDialect {
    * recorded vendor capture per term, rather than bare membership in
    * `hookEvents`. When present it is what `verifyHookEvents` classifies against,
    * so a name the catalog doesn't hold produces an `unrecognised` ADVISORY
-   * (naming vigiles's capture as the possibly-stale party) instead of the old
+   * (naming testbud's capture as the possibly-stale party) instead of the old
    * behaviour, where an unknown name drew an accusation or silence depending on
    * its edit distance to the list.
    *
@@ -262,7 +262,7 @@ export interface HarnessDialect {
    * How this harness loads a skill's or subagent's `---` frontmatter block —
    * {@link FrontmatterLoadRules}. A FORMAT fact: whether a block js-yaml
    * rejects is dropped whole (`strict`) or read again with named leniencies
-   * (`retry`). It decides whether vigiles reports the fields as unread (the
+   * (`retry`). It decides whether testbud reports the fields as unread (the
    * harness drops them) or only warns that a strict parser rejects the block
    * (the harness reads it). Absent ⇒ `strict`, the answer that never claims a
    * field is read when it may not be.

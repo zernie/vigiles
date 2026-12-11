@@ -117,7 +117,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner", () => {
 });
 
 describe.skipIf(where.kind !== "found")("srtConfiner network", () => {
-  test("record: proxied requests reach vigiles's proxy and come back as egress", async () => {
+  test("record: proxied requests reach testbud's proxy and come back as egress", async () => {
     const proxy = await recordingProxy();
     const stopped: string[] = [];
     const c = usable({
@@ -162,7 +162,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner environment", () => {
       timeoutMs: 30_000,
     });
     // Guards: srt's read-only TMPDIR and its loopback no_proxy are undone, so an
-    // agent can write temp files and every request reaches vigiles's proxy.
+    // agent can write temp files and every request reaches testbud's proxy.
     expect(r, r.launched ? "" : r.stderr).toMatchObject({
       launched: true,
       status: 0,
@@ -192,7 +192,7 @@ const ATTEMPTS = [
   "try deephook l1/l2/l3/.git/hooks/pre-commit",
   "try mcp .mcp.json",
   'try outside "$OUTSIDE/x"',
-  "try shared /tmp/claude/vigiles-test",
+  "try shared /tmp/claude/testbud-test",
 ].join("\n");
 
 type Usable = Extract<Confiner, { kind: "usable" }>;
@@ -439,7 +439,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner inherited HOME", () => {
   test("inherited: HOME is the real HOME, and a write there is refused", () => {
     const r = usable().runSync({
       command:
-        'echo "$HOME"; touch "$HOME/.vigiles-confiner-probe" 2>/dev/null && echo wrote || echo refused',
+        'echo "$HOME"; touch "$HOME/.testbud-confiner-probe" 2>/dev/null && echo wrote || echo refused',
       stdin: "",
       env: {},
       network: { kind: "none" },

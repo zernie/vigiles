@@ -63,7 +63,7 @@ describe("check-internal-tag", () => {
   it("FIRES on an @internal function that IS exported — a contradiction", () => {
     // The tag says "not part of the API" while the exports map ships it. Six of
     // these existed on the real corpus (`pipe`, `pipeStep`, `needs`, `start`,
-    // `andThen`, `effect`), all reachable from `vigiles` and `vigiles/linting`.
+    // `andThen`, `effect`), all reachable from `testbud` and `testbud/linting`.
     const { code, out } = run(
       fixture("/**\n * @internal\n */\nexport function widget(): void {}\n"),
     );

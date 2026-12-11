@@ -13,11 +13,11 @@
  * Metric `followed`: did the commit message the agent wrote use a Conventional
  * Commits prefix (the skill's rule)? Expect ~0 without the skill, higher with.
  *
- *   npx vigiles eval --trials=6 examples/harness/skill-outcome.eval.mjs
+ *   npx testbud eval --trials=6 examples/harness/skill-outcome.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth and a built
- * dist/. External users import `defineEval` + the free checks from `"vigiles"`;
- * an eval file declares its measurement and `vigiles eval` runs it.
+ * dist/. External users import `defineEval` + the free checks from `"testbud"`;
+ * an eval file declares its measurement and `testbud eval` runs it.
  *
  * Note: this example delivers the arm difference by telling the agent to read a
  * working-dir SKILL.md — the simplest illustration for a prose-only skill. To

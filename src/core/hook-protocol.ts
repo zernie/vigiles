@@ -188,7 +188,7 @@ export interface HookProtocol {
    */
   readonly canary?: HookCanaryTable;
   /**
-   * The rows `vigiles init` writes into this harness's settings, each running
+   * The rows `testbud init` writes into this harness's settings, each running
    * the installed `dist/hook-entry.js <harness> <kind>` on one event. Optional
    * (additive): a harness without it gets no rows, and `init` says so once.
    * The command string is rendered by core (`core/init-hooks.ts`), never here.
@@ -222,7 +222,7 @@ export interface HookProtocol {
   /**
    * Merge the rows into an already-parsed settings object. Optional: absent ⇒
    * core's `mergeInitHooks`, which reads both entry shapes. `retired` is every
-   * command line vigiles owns here (the rows as rendered for any package
+   * command line testbud owns here (the rows as rendered for any package
    * manager, the legacy lines); an entry equal to one is dropped, every other
    * entry and key is kept, and `rows` are appended once.
    */
@@ -235,7 +235,7 @@ export interface HookProtocol {
 
 /**
  * The facts a hook row is rendered from: what `init` writes, and what a reader
- * recognises as vigiles's own line. A pure subset of {@link HookProtocol}, so it
+ * recognises as testbud's own line. A pure subset of {@link HookProtocol}, so it
  * can be read where the protocol (which merges settings files) cannot be loaded.
  * @public
  */

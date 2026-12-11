@@ -2,7 +2,7 @@
  * Example: SKILL.md specification for the pr-to-lint-rule skill.
  *
  * This is the source of truth. SKILL.md is a compiled build artifact.
- * Run `vigiles compile` to generate SKILL.md from this spec.
+ * Run `testbud compile` to generate SKILL.md from this spec.
  */
 import { experimental_skill, file, cmd, prose } from "../src/core/spec.js";
 

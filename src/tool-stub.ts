@@ -1,20 +1,20 @@
 /**
- * vigiles — tool stubs on PATH: the EFFECTS half (rung R2 of the eval coverage
+ * testbud — tool stubs on PATH: the EFFECTS half (rung R2 of the eval coverage
  * model). The rules, the decision and the log format are pure, in
  * `core/stub-rules.ts`; this file writes them to disk and reads the log back.
  *
  * Layout of one stub root — a temp dir BESIDE the run's working dir, never in
- * it, so the agent does not find vigiles plumbing in its project (models did
+ * it, so the agent does not find testbud plumbing in its project (models did
  * `ls`/`cat` a stub dir that lived inside the work dir):
  *
  *   <root>/bin/<name>          a two-line sh shim, first on the run's PATH
  *   <root>/rules/<name>.json   the encoded rules (`encodeStub`)
  *   <root>/calls.jsonl         one line per invocation, every stub of the run
  *
- * The shim execs `node <vigiles cli.js> hook-runtime stub <root> <name> "$@"`,
+ * The shim execs `node <testbud cli.js> hook-runtime stub <root> <name> "$@"`,
  * a fast path in the dispatcher that loads only the pure decision — the same
  * shape as the intercept hook, which also calls back into the CLI by absolute
- * path because `npx vigiles` does not resolve from a throwaway dir.
+ * path because `npx testbud` does not resolve from a throwaway dir.
  *
  * The canned answers are author/recorded fixtures, NEVER model-synthesized: a
  * synthesized `gh` output looks plausible and diverges from the real tool.
@@ -43,7 +43,7 @@ export interface StubDir {
   readonly binDir: string;
 }
 
-/** How a shim reaches the stub runtime: this node, and this vigiles' `cli.js`. */
+/** How a shim reaches the stub runtime: this node, and this testbud' `cli.js`. */
 export interface StubLauncher {
   readonly node: string;
   readonly cli: string;

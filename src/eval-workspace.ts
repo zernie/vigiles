@@ -6,7 +6,7 @@
  *
  * Pure decisions are in `src/core/workspace.ts`; the machine work goes through
  * its `WorkspaceHost` port (the host adapter is `src/host/repo-copy.io.ts`,
- * wired by the `vigiles/eval` entry). This file only orders them.
+ * wired by the `testbud/eval` entry). This file only orders them.
  */
 import { relative } from "node:path";
 import { normalizeHarnessList } from "./adapter-registry.js";
@@ -127,7 +127,7 @@ export function checkedTop(host: WorkspaceHost, dir: string): string {
 
 /**
  * The checks a workspace and a regression case share on a work tree: its
- * `.vigilesrc.json` at `sha` declares no harness this runner does not drive,
+ * `.testbudrc.json` at `sha` declares no harness this runner does not drive,
  * and the trial dirs are not made inside it.
  */
 export function refuseForeignTop(
@@ -142,13 +142,13 @@ export function refuseForeignTop(
     refuse({ kind: "trial-dir-inside-repo", dir: tmp });
 }
 
-/** The harnesses the world's own `.vigilesrc.json` declares; none when it has none or does not parse. */
+/** The harnesses the world's own `.testbudrc.json` declares; none when it has none or does not parse. */
 function declaredAt(
   host: WorkspaceHost,
   top: string,
   sha: string,
 ): readonly string[] {
-  const text = host.showFile(top, sha, ".vigilesrc.json");
+  const text = host.showFile(top, sha, ".testbudrc.json");
   return text === undefined ? [] : harnessKeys(text);
 }
 

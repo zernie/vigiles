@@ -1,8 +1,8 @@
 /**
- * Module customization hooks for the spec host — vigiles' OWN loader for `.ts`
+ * Module customization hooks for the spec host — testbud' OWN loader for `.ts`
  * specs, replacing "whichever loader happens to be installed".
  *
- * Why vigiles owns this rather than shelling to `tsx`:
+ * Why testbud owns this rather than shelling to `tsx`:
  *
  *   - **No install, no network.** `typescript` is already a runtime dependency
  *     of this package (`dependencies`, and `core/compile-generator.ts` uses it),
@@ -19,7 +19,7 @@
  * `paths`, JSX, or decorator configuration — specs are configuration modules,
  * not applications.
  *
- * The one bare specifier it does more than pass through is `vigiles` itself —
+ * The one bare specifier it does more than pass through is `testbud` itself —
  * see `./self-resolve.mjs`, shared with the harness hook.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -56,11 +56,11 @@ const TS_SOURCE = /\.m?ts$/;
  * Attempted only AFTER normal resolution fails, so it can never shadow a real
  * `.js` file.
  *
- * Then `vigiles` / `vigiles/<subpath>` against the CLI's own install. Without
- * it, a repo with no `node_modules/vigiles` — every Python, Rust or Go repo,
+ * Then `testbud` / `testbud/<subpath>` against the CLI's own install. Without
+ * it, a repo with no `node_modules/testbud` — every Python, Rust or Go repo,
  * where there is not even an install to run — could not compile a spec at all:
- * `init` scaffolded `import { instructionFile } from "vigiles/spec"` and
- * `compile` exited 1 with `ERR_MODULE_NOT_FOUND`. `vigiles test` had carried
+ * `init` scaffolded `import { instructionFile } from "testbud/spec"` and
+ * `compile` exited 1 with `ERR_MODULE_NOT_FOUND`. `testbud test` had carried
  * this rescue since #184; the spec host did not, which is the whole reason the
  * branch now lives in one shared module rather than in each hook.
  */

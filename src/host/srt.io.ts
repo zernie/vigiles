@@ -17,8 +17,8 @@
  * command hangs on any network call (#802 spike). The CLI runs the proxies in
  * its own process, so a synchronous caller cannot freeze them.
  *
- * srt is a regular dependency of vigiles: it is resolved on first use, and an
- * install that lacks it is broken, so the refusal says to reinstall vigiles.
+ * srt is a regular dependency of testbud: it is resolved on first use, and an
+ * install that lacks it is broken, so the refusal says to reinstall testbud.
  * It is never a reason to run unconfined.
  *
  * What it does not cover: macOS has no process namespace, so a child that
@@ -68,18 +68,18 @@ export function locateSrt(
       ? { kind: "found", cli }
       : {
           kind: "missing",
-          reason: `vigiles's install is broken: ${SRT_PACKAGE} has no dist/cli.js. Reinstall vigiles`,
+          reason: `testbud's install is broken: ${SRT_PACKAGE} has no dist/cli.js. Reinstall testbud`,
         };
   } catch {
     return {
       kind: "missing",
-      reason: `vigiles's install is broken: its dependency ${SRT_PACKAGE} is missing. Reinstall vigiles`,
+      reason: `testbud's install is broken: its dependency ${SRT_PACKAGE} is missing. Reinstall testbud`,
     };
   }
 }
 
 /**
- * vigiles's pinned ripgrep for srt's Linux scan (`@vscode/ripgrep`'s platform
+ * testbud's pinned ripgrep for srt's Linux scan (`@vscode/ripgrep`'s platform
  * package), or undefined when this platform has none, and srt uses the PATH's.
  */
 export function locateRipgrep(
@@ -116,11 +116,11 @@ export interface SrtRun {
   readonly secretHomes: readonly string[];
   readonly harnessSecrets: readonly string[];
   readonly timeoutMs: number;
-  /** vigiles's egress proxy on the host; unset means no network at all. */
+  /** testbud's egress proxy on the host; unset means no network at all. */
   readonly proxyPort?: number;
   /** Defaults to this platform's (`launcherFor`). */
   readonly launcher?: SrtLauncher;
-  /** Defaults to vigiles's pinned ripgrep. */
+  /** Defaults to testbud's pinned ripgrep. */
   readonly ripgrep?: string;
 }
 
@@ -131,7 +131,7 @@ export interface SrtRunResult {
   readonly signal: NodeJS.Signals | null;
   readonly stdout: string;
   readonly stderr: string;
-  /** vigiles's timer stopped the run; never inferred from the exit code. */
+  /** testbud's timer stopped the run; never inferred from the exit code. */
   readonly timedOut: boolean;
 }
 

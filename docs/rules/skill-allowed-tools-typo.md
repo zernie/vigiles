@@ -12,10 +12,10 @@ to remove. The detector is `skillAllowedToolTypos` in
 This rule is in the **`structural`** group, beside its subagent twin
 [subagent-tool-contract](subagent-tool-contract.md). It fires only on a near
 miss of a real tool name, and it found nothing on the 31 SKILL.md files in
-vigiles's corpus of public plugins that declare `allowed-tools`. So:
+testbud's corpus of public plugins that declare `allowed-tools`. So:
 
-- `vigiles lint` reports it at **`warn`** with no config, and still exits 0;
-- under `vigiles:recommended` (which `init` writes) it is an **`error`** and
+- `testbud lint` reports it at **`warn`** with no config, and still exits 0;
+- under `testbud:recommended` (which `init` writes) it is an **`error`** and
   fails the build;
 - it counts toward the `audit` grade.
 
@@ -49,7 +49,7 @@ The rule reports only a near miss of a real name. It is silent on:
   skill runs in the main session, so `AskUserQuestion` or `TaskCreate` is fine;
 - **an MCP tool** (`mcp__server__tool`);
 - **an unknown name with no near match**, such as `MultiEdit`, `BashOutput` or a
-  tool newer than vigiles's catalog. vigiles cannot tell a retired or new tool
+  tool newer than testbud's catalog. testbud cannot tell a retired or new tool
   from an invented one, and this rule claims only typos;
 - **a case-only difference**, such as `read` for `Read`. Whether the harness
   matches tool names regardless of case is unverified;

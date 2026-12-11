@@ -16,13 +16,13 @@
  * WHAT STAYS IN ci.yml, deliberately: the two `uses: ./` steps that dogfood this
  * repo's own composite Action (`command: lint`, `command: eval-check`). They
  * exercise the ACTION WRAPPER, which has no shell equivalent — running
- * `vigiles lint` here would test the CLI, which the `cli-lint` entry below
+ * `testbud lint` here would test the CLI, which the `cli-lint` entry below
  * already does, and would prove nothing about the wrapper. They are the only
  * things in that job this file does not cover, and that is a property of what
  * they test, not an omission.
  *
  * THE STAGES ARE LOAD-BEARING, not decoration. Some of these commands WRITE the
- * files the others READ — `generate types` rewrites `.vigiles/generated.d.ts`,
+ * files the others READ — `generate types` rewrites `.testbud/generated.d.ts`,
  * `api-extractor` rewrites `api-surface/*.api.md`, `build` rewrites `dist/`.
  * Running a writer beside a reader is a race whose outcome depends on timing, so
  * writers are serialized and only the read-only group runs in parallel.
@@ -230,7 +230,7 @@ const WRITERS = [
   },
   {
     name: "generated-types:committed",
-    cmd: "git diff --exit-code .vigiles/generated.d.ts",
+    cmd: "git diff --exit-code .testbud/generated.d.ts",
   },
 ];
 

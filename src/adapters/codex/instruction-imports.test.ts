@@ -31,7 +31,7 @@ function repo(): string {
   for (const [rel, body] of Object.entries(FILES))
     writeFileSync(join(dir, rel), body);
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
+    join(dir, ".testbudrc.json"),
     JSON.stringify({ harnesses: { codex: {} } }),
   );
   return dir;

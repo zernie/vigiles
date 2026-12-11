@@ -1,6 +1,6 @@
 # Skills
 
-<!-- vigiles:ignore-file -->
+<!-- testbud:ignore-file -->
 
 > ⚠️ **`skill()` is experimental.** It compiles, and every gate it emits is
 > verified — but it has not been adopted across a real skill corpus yet, and the
@@ -8,18 +8,18 @@
 > measured gaps, including one that blocks adoption today. Hand-written `SKILL.md`
 > (markdown mode, below) is the stable path.
 
-vigiles treats an agent **skill** (a `SKILL.md` procedure) the way it treats a `CLAUDE.md`: verify the deterministic parts at author time, enforce them at run time, and leave prose as prose.
+testbud treats an agent **skill** (a `SKILL.md` procedure) the way it treats a `CLAUDE.md`: verify the deterministic parts at author time, enforce them at run time, and leave prose as prose.
 
 A skill has two kinds of content:
 
-- **Prose** the model executes — probabilistic, never asserted by vigiles.
-- **Gates** — deterministic checks (a command, a file, a linter rule, a project role) that vigiles **verifies exist at compile time** and the harness **runs at run time**. A skill is not "done" until its result gate passes.
+- **Prose** the model executes — probabilistic, never asserted by testbud.
+- **Gates** — deterministic checks (a command, a file, a linter rule, a project role) that testbud **verifies exist at compile time** and the harness **runs at run time**. A skill is not "done" until its result gate passes.
 
-This is the same probabilistic-vs-deterministic split vigiles applies to rule references, now applied to a skill's _procedure_.
+This is the same probabilistic-vs-deterministic split testbud applies to rule references, now applied to a skill's _procedure_.
 
 ## Authoring a skill
 
-Two on-ramps. They differ by **who owns the file**, not by power: in markdown mode you own `SKILL.md` and vigiles only checks the markers in it; with `skill()` the compiler owns `SKILL.md` and you own the spec it is generated from.
+Two on-ramps. They differ by **who owns the file**, not by power: in markdown mode you own `SKILL.md` and testbud only checks the markers in it; with `skill()` the compiler owns `SKILL.md` and you own the spec it is generated from.
 
 ### 1. Markdown mode (no code) — stable
 
@@ -30,21 +30,21 @@ Two on-ramps. They differ by **who owns the file**, not by power: in markdown mo
 
 Fix failures until the suite is green.
 
-<!-- vigiles:gate "npm test" retry:3 -->
+<!-- testbud:gate "npm test" retry:3 -->
 
 ## Result
 
-<!-- vigiles:result "npm test" -->
+<!-- testbud:result "npm test" -->
 ```
 
-`vigiles lint` verifies each marker's reference against the project, exactly as in inline/frontmatter mode for `CLAUDE.md`. See `docs/verifying-instruction-files.md`.
+`testbud lint` verifies each marker's reference against the project, exactly as in inline/frontmatter mode for `CLAUDE.md`. See `docs/verifying-instruction-files.md`.
 
 ### 2. Declarative typed spec — `skill({ … })` — experimental
 
 **For a linear skill**, a `SKILL.md.spec.ts` gives typed inputs, a knowledge body, and gated steps that compile to a verified `SKILL.md`:
 
 ```ts
-import { experimental_skill, cmd, project, prose } from "vigiles/spec";
+import { experimental_skill, cmd, project, prose } from "testbud/spec";
 
 export default experimental_skill({
   name: "ship-pr",
@@ -71,7 +71,7 @@ What each field does:
 
 - **`inputs`** compile to the `argument-hint` frontmatter and an `## Arguments` section (`$1`, `$2`, …).
 - **`body`** (knowledge) and **`steps`** (procedure) compose — the body renders as a reference section before the gated steps.
-- Each step's **`gate`** + optional **`retry`** renders a `vigiles:gate` marker. **`postcondition`** renders the terminal `vigiles:result` marker. (The field was called `result:` until it collided with `result()`, the subagent output contract; the compiled MARKER keeps its name, because every already-compiled `SKILL.md` on disk carries it.)
+- Each step's **`gate`** + optional **`retry`** renders a `testbud:gate` marker. **`postcondition`** renders the terminal `testbud:result` marker. (The field was called `result:` until it collided with `result()`, the subagent output contract; the compiled MARKER keeps its name, because every already-compiled `SKILL.md` on disk carries it.)
 - Every gate reference is **verified at compile time** (see below).
 
 ## Gates and what is verified
@@ -97,8 +97,8 @@ Declare the promise in the spec, and the compiler writes a configuration in whic
 
 ```ts
 // .claude/skills/review/SKILL.md.spec.ts
-import { experimental_skill } from "vigiles/spec";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { experimental_skill } from "testbud/spec";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 export default experimental_skill({
   name: "review",
@@ -117,7 +117,7 @@ export default experimental_skill({
 
 The harness entry takes Claude Code's own words (`context`, `agent`, `model`), so what you write is what Claude Code reads. Compile checks that they keep the promise.
 
-`npx vigiles compile` writes two files, the agent first:
+`npx testbud compile` writes two files, the agent first:
 
 ```
 .claude/
@@ -130,13 +130,13 @@ The harness entry takes Claude Code's own words (`context`, `agent`, `model`), s
 
 **Why two files.** In Claude Code, a skill with `context: fork` runs in a subagent, and that subagent has the tools of the agent its `agent:` line names. Without that line, the fork runs as the general-purpose agent with every tool. The pair is the boundary, so compile writes both, and `lint` fails when either half is missing or no longer matches the spec, and when the spec stops compiling while the pair is still on disk. This is pinned on the real `claude` binary by a test with a control: the same pair with `Bash` added does run `Bash`.
 
-The types are `SkillTarget` and `FencedSkillSpecInput` in [`vigiles/spec`](api/spec.md#types-skills); the Claude Code entry takes `ClaudeCodeSkillOptions` ([`vigiles/harness/claude-code`](api/harness-claude-code.md#typed-spec-builders)); a harness adds its own entry through `SkillFencePort` ([kit](api/harness-kit.md#pure-skills)).
+The types are `SkillTarget` and `FencedSkillSpecInput` in [`testbud/spec`](api/spec.md#types-skills); the Claude Code entry takes `ClaudeCodeSkillOptions` ([`testbud/harness/claude-code`](api/harness-claude-code.md#typed-spec-builders)); a harness adds its own entry through `SkillFencePort` ([kit](api/harness-kit.md#pure-skills)).
 
 **What compile refuses, writing nothing:**
 
 | Refused                                                                                       | Why                                                                                                                               |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| a tool that writes, runs, fetches, or that vigiles cannot classify                            | `pure` would be false                                                                                                             |
+| a tool that writes, runs, fetches, or that testbud cannot classify                            | `pure` would be false                                                                                                             |
 | an entry that is not exactly a tool name (`Read(x)`, `read`)                                  | the agent's `tools:` is one comma-separated line; a pattern could smuggle in a second tool                                        |
 | an entry without `context: "fork"`                                                            | an inline skill runs in the main session with all of its tools                                                                    |
 | `context: "fork"` without `agent`                                                             | the fork runs as the general-purpose agent, with every tool                                                                       |
@@ -160,7 +160,7 @@ retire the prefix.
 Import it from the package root:
 
 ```ts
-import { experimental_emitTool, experimental_assertEmittedOk } from "vigiles";
+import { experimental_emitTool, experimental_assertEmittedOk } from "testbud";
 ```
 
 It sits beside `parseAgentResult` / `experimental_assertAgentOk`, which are its twins on the
@@ -169,17 +169,17 @@ section below makes directly.
 
 ### The problem it addresses
 
-A typed result (`output:` + `result()`) is valid **only on a forked skill**. `vigiles compile` hard-errors `output-without-fork` on every other one, and that is deliberate: an inline skill is spliced into the conversation, so it has no call→return boundary and therefore no return value to type.
+A typed result (`output:` + `result()`) is valid **only on a forked skill**. `testbud compile` hard-errors `output-without-fork` on every other one, and that is deliberate: an inline skill is spliced into the conversation, so it has no call→return boundary and therefore no return value to type.
 
 A **tool call needs no return boundary**. The skill does not _return_ the structure — it _emits_ it, mid-conversation, and the call lands in `Trace.toolCalls`. The objection that grounds the exclusion does not apply to this delivery. It is the same `OutputContract`, reached a different way.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { experimental_emitTool } from "vigiles";
+import { experimental_emitTool } from "testbud";
 // `result()` builds the contract and lives on the authoring surface, not the
 // testing one — two doors on purpose, and the reason this line is easy to forget.
-import { experimental_agent } from "vigiles/spec";
+import { experimental_agent } from "testbud/spec";
 const { result } = experimental_agent;
 
 const CONTRACT = result(
@@ -246,7 +246,7 @@ It is about whether the skill has a place to return to.
 |                            | `output:` + `result()`                                                                    | `experimental_emitTool`                                     |
 | -------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | **How the result travels** | the skill's return value, as a fenced block                                               | a tool call, mid-conversation, landing in `Trace.toolCalls` |
-| **Where it is valid**      | **forked skills only** — `vigiles compile` hard-errors `output-without-fork` on any other | anywhere, including an inline skill                         |
+| **Where it is valid**      | **forked skills only** — `testbud compile` hard-errors `output-without-fork` on any other | anywhere, including an inline skill                         |
 | **What you have to run**   | nothing                                                                                   | your own MCP server, serving `emit.tool`                    |
 | **What you have to write** | the `output:` field                                                                       | paste `emit.instruction` into the skill body by hand        |
 | **Covered by semver**      | yes                                                                                       | no                                                          |
@@ -321,16 +321,16 @@ Related: [`spec-format.md`](spec-format.md) for `result()` and the `output:` con
 
 ## Running and enforcing a skill
 
-- **`vigiles hook-runtime run-skill <SKILL.md>`** parses the `vigiles:gate`/`vigiles:result` markers and **runs the gate ladder**: each gate in order, short-circuiting on the first failure (Railway), then the result gate. Exit 0 = all passed, exit 2 = blocked. (`src/adapters/claude-code/skill-runtime.ts`)
-- **Stop-hook enforcement** makes the result gate enforce in a live session: `vigiles hook-runtime skill-start <SKILL.md>` marks a skill active; the `Stop` hook (`vigiles hook-runtime skill`) runs its result gate and **blocks completion until it passes** (exit 2 feeds the reason back to the model); `vigiles hook-runtime skill-done` clears it. Proven end-to-end against real Claude Code in `examples/harness/agent-loop.harness.mjs`.
-- **Edit protection**: the hook rows `vigiles init` writes into `.claude/settings.json` ([install](install.md)) include a `PreToolUse` hook that blocks edits to any vigiles-compiled file (one carrying a `vigiles:sha256:` header — including a compiled `SKILL.md`) and redirects to its spec, and a `PostToolUse` hook that recompiles on `*.spec.ts` edits. Hand-written markdown is untouched.
+- **`testbud hook-runtime run-skill <SKILL.md>`** parses the `testbud:gate`/`testbud:result` markers and **runs the gate ladder**: each gate in order, short-circuiting on the first failure (Railway), then the result gate. Exit 0 = all passed, exit 2 = blocked. (`src/adapters/claude-code/skill-runtime.ts`)
+- **Stop-hook enforcement** makes the result gate enforce in a live session: `testbud hook-runtime skill-start <SKILL.md>` marks a skill active; the `Stop` hook (`testbud hook-runtime skill`) runs its result gate and **blocks completion until it passes** (exit 2 feeds the reason back to the model); `testbud hook-runtime skill-done` clears it. Proven end-to-end against real Claude Code in `examples/harness/agent-loop.harness.mjs`.
+- **Edit protection**: the hook rows `testbud init` writes into `.claude/settings.json` ([install](install.md)) include a `PreToolUse` hook that blocks edits to any testbud-compiled file (one carrying a `testbud:sha256:` header — including a compiled `SKILL.md`) and redirects to its spec, and a `PostToolUse` hook that recompiles on `*.spec.ts` edits. Hand-written markdown is untouched.
 
 ## Testing a skill
 
 A skill's **firing** and its **gates** are testable without a spec, from the public testing API — see [`docs/harness-testing.md`](harness-testing.md) and [`docs/api/README.md`](api/README.md#picking-a-runner):
 
-- **Does the description actually fire?** The `measureTriggerRate` eval (`defineEval`, run by `npx vigiles eval`) reports recall and precision against prompts that should and should not reach the skill.
-- **Does the gate ladder behave?** `vigiles hook-runtime run-skill <SKILL.md>` runs the markers directly, so a test can assert the exit code.
+- **Does the description actually fire?** The `measureTriggerRate` eval (`defineEval`, run by `npx testbud eval`) reports recall and precision against prompts that should and should not reach the skill.
+- **Does the gate ladder behave?** `testbud hook-runtime run-skill <SKILL.md>` runs the markers directly, so a test can assert the exit code.
 - **Live loop** (`examples/harness/agent-loop.harness.mjs`, `npm run test:harness`): drives the _real_ `claude` CLI against the scripted mock model, asserting the tool-use loop and Stop-hook enforcement with no real model.
 
 ## Companion files — `references/`, `scripts/`, `assets/`
@@ -418,7 +418,7 @@ roadmap for a feature lives with the feature, not on a separate stability page:
 
 - **A compiled `SKILL.md` now has one datapoint as an installed skill — and the header worry is stale.** Measured 2026-08-31 in a private consumer repository: `outbound-email` was converted to a spec, compiled, and the harness listed it as an available skill with its compiled description. Read the strength honestly — the skill was already present before the conversion, so this shows the compiled form does not _break_ loading; it is not a from-scratch install.
 
-  The specific fear in the previous wording is measurably gone: the `vigiles:sha256:` header no longer precedes the frontmatter. In that compiled file the frontmatter opens on **line 1** and the header sits on **line 10**, after the closing `---`. A reader anchored at `^---` finds the frontmatter exactly where it expects it.
+  The specific fear in the previous wording is measurably gone: the `testbud:sha256:` header no longer precedes the frontmatter. In that compiled file the frontmatter opens on **line 1** and the header sits on **line 10**, after the closing `---`. A reader anchored at `^---` finds the frontmatter exactly where it expects it.
 
   Independent supporting evidence, unchanged: in `examples/harness/dogfood/reviewer-ab.eval.mjs`, real Claude Code loaded a compiled `agents/code-reviewer.md` through `--plugin-dir`, dispatched to it, and the subagent read the file — 100% of trials against real sonnet (2026-06-20).
 

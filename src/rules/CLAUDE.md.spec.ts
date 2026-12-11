@@ -5,13 +5,13 @@
  * `CLAUDE.md.spec.ts`). This nested spec adds what belongs next to the rule
  * modules: what a rule file declares, what it may import, how to add one.
  * Source of truth; `src/rules/CLAUDE.md` is a compiled build artifact
- * (`vigiles compile`).
+ * (`testbud compile`).
  */
 import { instructionFile, guidance } from "../core/spec.js";
 
 export default instructionFile({
   sections: {
-    scope: `Working in \`src/rules/\`? This is the RULE layer — vigiles' product lint rules as data, outside core like the adapters. A rule is a module \`<id>.ts\` implementing core's \`RuleSpec\` (\`src/core/rule.ts\`); \`groups.ts\` is the group record; \`index.ts\` is the set, which still holds the not-yet-migrated rules as rows (#390). Only a composition root (\`src/cli-main.ts\`, the browser demo's \`runAudit\`, the JSON-Schema build) imports \`index.ts\` and hands the set to core.`,
+    scope: `Working in \`src/rules/\`? This is the RULE layer — testbud' product lint rules as data, outside core like the adapters. A rule is a module \`<id>.ts\` implementing core's \`RuleSpec\` (\`src/core/rule.ts\`); \`groups.ts\` is the group record; \`index.ts\` is the set, which still holds the not-yet-migrated rules as rows (#390). Only a composition root (\`src/cli-main.ts\`, the browser demo's \`runAudit\`, the JSON-Schema build) imports \`index.ts\` and hands the set to core.`,
   },
 
   rules: {

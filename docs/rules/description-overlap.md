@@ -5,7 +5,7 @@ model selects a skill by its description; if two are basically the same, the
 selector can't tell them apart and the **wrong one fires** — a precision
 collision. This is a **deterministic proxy for a behavioral risk**: it catches a
 model-tier-class problem with **no model**, reusing the NCD engine in
-`src/core/proofs.ts`. Same detector `vigiles audit` uses
+`src/core/proofs.ts`. Same detector `testbud audit` uses
 (`findDescriptionOverlaps` in `src/core/description-overlap.ts`); no other plugin
 linter has it.
 
@@ -41,7 +41,7 @@ explicit command, so they can't collide in the selector.
 
 | Value              | Behavior                                                   |
 | ------------------ | ---------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a near-duplicate pair |
+| `"error"`          | `testbud lint` exits non-zero (2) on a near-duplicate pair |
 | `"warn"` (default) | Prints a warning, exits 0                                  |
 | `false`            | Skip the check                                             |
 

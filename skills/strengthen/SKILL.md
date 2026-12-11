@@ -1,7 +1,7 @@
 ---
 name: strengthen
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-description: Upgrade a vigiles spec's guidance() rules to enforce() — scan the guidance rules in a CLAUDE.md/AGENTS.md spec and find existing linter rules (ESLint, Ruff, Clippy, Pylint, RuboCop, Stylelint) that back them. Use when asked to strengthen, harden, or make vigiles rules enforceable; NOT for general linting or fixing lint errors.
+description: Upgrade a testbud spec's guidance() rules to enforce() — scan the guidance rules in a CLAUDE.md/AGENTS.md spec and find existing linter rules (ESLint, Ruff, Clippy, Pylint, RuboCop, Stylelint) that back them. Use when asked to strengthen, harden, or make testbud rules enforceable; NOT for general linting or fixing lint errors.
 ---
 
 Scan spec files for `guidance()` rules and suggest `enforce()` replacements backed by real linter rules.
@@ -25,7 +25,7 @@ Default to interactive if the user doesn't specify.
 
 ### Step 1: Discover What's Installed
 
-Run `npx vigiles generate types` to get the full list of enabled linter rules in the project. Read `.vigiles/generated.d.ts` to see every rule available across all detected linters.
+Run `npx testbud generate types` to get the full list of enabled linter rules in the project. Read `.testbud/generated.d.ts` to see every rule available across all detected linters.
 
 Note which linter prefixes appear in the generated types (e.g., `EslintRule`, `RuffRule`). You'll only need reference docs for detected linters.
 
@@ -35,7 +35,7 @@ Find all `.spec.ts` files in the project (`**/*.md.spec.ts`). For each file, ide
 
 ### Step 3: Match Against Generated Types (Fast Path)
 
-For each guidance rule, check if an enabled rule in `.vigiles/generated.d.ts` directly matches. This is the fast, deterministic path — no doc reading needed.
+For each guidance rule, check if an enabled rule in `.testbud/generated.d.ts` directly matches. This is the fast, deterministic path — no doc reading needed.
 
 Look for:
 
@@ -156,7 +156,7 @@ Group the output into tiers:
 **In auto mode:**
 
 1. Apply all Tier 1 changes (edit spec files, replace `guidance()` with `enforce()`)
-2. Run `npm run build && npx vigiles compile` to verify each change compiles
+2. Run `npm run build && npx testbud compile` to verify each change compiles
 3. If any compilation fails, revert that specific change and report the error
 4. Commit all successful changes
 5. Present Tier 2-4 as a summary for the user to review
@@ -166,7 +166,7 @@ Group the output into tiers:
 1. Present all tiers
 2. Ask the user which suggestions to apply
 3. For approved Tier 2 changes: edit the linter config, then edit the spec
-4. Run `npm run build && npx vigiles compile` to verify
+4. Run `npm run build && npx testbud compile` to verify
 5. If compilation fails, report the error and revert
 
 **For Tier 4 (no match):** Tell the user these rules stay as guidance — custom-rule synthesis is a planned skill, not yet available.

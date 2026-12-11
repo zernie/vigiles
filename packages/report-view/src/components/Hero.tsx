@@ -44,7 +44,7 @@ export function Hero({
       <div className="mx-auto max-w-[66rem]">
         <p className="mb-7 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-muted-foreground">
           <span>
-            <span className="font-semibold text-foreground">vigiles audit</span>{" "}
+            <span className="font-semibold text-foreground">testbud audit</span>{" "}
             · {name} · {harness}
           </span>
           <span>deterministic · no model · nothing leaves your machine</span>

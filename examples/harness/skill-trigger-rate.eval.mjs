@@ -8,12 +8,12 @@
  * installs a plugin natively (`pluginDir`), runs a set of prompts, and reports
  * how reliably your `fired` predicate holds.
  *
- *   npx vigiles eval examples/harness/skill-trigger-rate.eval.mjs
- *   npx vigiles eval --trials=2 examples/harness/skill-trigger-rate.eval.mjs
+ *   npx testbud eval examples/harness/skill-trigger-rate.eval.mjs
+ *   npx testbud eval --trials=2 examples/harness/skill-trigger-rate.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth and a built dist/.
  * External users import from the package: `defineEval` + the free checks from
- * `"vigiles"`. An eval file declares its measurement; `vigiles eval` runs it.
+ * `"testbud"`. An eval file declares its measurement; `testbud eval` runs it.
  */
 import { defineEval } from "../../dist/entries/index.js";
 import { check } from "../../dist/check.js";
@@ -28,7 +28,7 @@ const skill = "superpowers:test-driven-development";
 
 export default defineEval({
   measureTriggerRate: {
-    // NAMED so `vigiles eval --update` writes a committed lock. It belongs HERE,
+    // NAMED so `testbud eval --update` writes a committed lock. It belongs HERE,
     // on the trigger-rate spec, NOT top-level on defineEval — measured 2026-09-09:
     // a top-level `name` is silently ignored (defineEval takes unknown keys without
     // complaint) and --update prints "skipped the lock for an unnamed eval", which
@@ -57,7 +57,7 @@ export default defineEval({
   },
   assert: (report) => {
     // A trigger-rate eval is a measurement, not a hard gate by default — but you can
-    // gate in CI with assertRates(report, { min: 0.6 }) from vigiles/eval.
+    // gate in CI with assertRates(report, { min: 0.6 }) from testbud/eval.
     if (report.n === 0) {
       throw new Error("no runs executed");
     }

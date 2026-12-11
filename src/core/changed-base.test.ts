@@ -1,5 +1,5 @@
 /**
- * Bare `vigiles test --changed`: which base a run compares against, decided
+ * Bare `testbud test --changed`: which base a run compares against, decided
  * from facts the host gathered (the CI provider, the event, its payload, the
  * default branch). The rule it holds: NOTHING RESOLVABLE MEANS EVERYTHING RUNS,
  * said out loud — a guessed base that narrows silently is the failure.

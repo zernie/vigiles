@@ -16,7 +16,7 @@
  */
 import { get, set, del, entries } from "idb-keyval";
 import { AUDIT_SCHEMA_VERSION } from "@engine/audit-report";
-import type { AuditReport } from "@vigiles/report-view";
+import type { AuditReport } from "@testbud/report-view";
 
 /** The only outcomes worth persisting: the expensive, shareable, stable ones.
  *  NOT `notfound` (would cache a private repo's name to disk + trap it after it

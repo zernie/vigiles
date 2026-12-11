@@ -1,4 +1,4 @@
-# `vigiles audit`: the harness report
+# `testbud audit`: the harness report
 
 `audit` is **Lighthouse for your harness**: one command, no setup, and you get an
 A-F grade, six category rings, every finding with its fix, and a self-contained
@@ -9,19 +9,19 @@ answer yes to one prompt at a terminal; CI and `--json` runs never ask and never
 run them.
 
 ```bash
-npx vigiles audit
+npx testbud audit
 ```
 
 Run it from your repo root (or pass a directory). It prints the report, writes
-`.vigiles/report/vigiles-report.html` and, at a terminal, opens it in your
+`.testbud/report/testbud-report.html` and, at a terminal, opens it in your
 browser.
 
 ## When to run it
 
 `audit` is a **local report**, not a CI step. It exits `0` on any grade, so a
 bad harness cannot fail a build. CI uses
-[`vigiles lint`](cli.md#lint-files): most of the same harness checks, plus the
-ones only `lint` runs (`vigiles:` marks, spec references, linter rules), with a
+[`testbud lint`](cli.md#lint-files): most of the same harness checks, plus the
+ones only `lint` runs (`testbud:` marks, spec references, linter rules), with a
 finding at `error` failing the job ([how they overlap](#audit-vs-lint-gate-vs-report)).
 
 |                   | `audit`                                                                                                                             | `lint`                                     |
@@ -42,11 +42,11 @@ tests reads as "unmeasured", not as failing.
 
 | Ring             | Asks                                            | Counts toward the grade? | Fed by                                                                                                                                                                                                                                                                                                |
 | ---------------- | ----------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Truthfulness** | Do the references resolve?                      | graded                   | instruction imports naming a missing file, a missing file a compiled hook needs (hand-written hook scripts are not checked). A skill naming a sibling skill that is not there is shown here as advisory and costs nothing. A path in prose needs a `vigiles:` mark and is checked by `lint`, not here |
+| **Truthfulness** | Do the references resolve?                      | graded                   | instruction imports naming a missing file, a missing file a compiled hook needs (hand-written hook scripts are not checked). A skill naming a sibling skill that is not there is shown here as advisory and costs nothing. A path in prose needs a `testbud:` mark and is checked by `lint`, not here |
 | **Triggering**   | Can each skill fire, and fire alone?            | graded                   | skills whose description is missing or shorter than 20 characters, near-identical descriptions (the wrong one fires)                                                                                                                                                                                  |
 | **Structure**    | Will the harness load what you wrote?           | graded                   | unavailable agent tools, a typo in a skill's `allowed-tools`, MCP servers that cannot start, hooks on an unknown event, matchers that never fire, hooks that look like they block but do not, missing frontmatter, misplaced folders                                                                  |
 | **Safety**       | Does any unit hold the "lethal trifecta"?       | graded                   | a static read of each unit's tool set: can it read private data, take in untrusted content **and** send data out, a path for a prompt injection to send secrets out                                                                                                                                   |
-| **Tested**       | Does each surface have a vigiles harness test?  | advisory                 | `*.harness.*` files covering your skills, agents and hooks (free, deterministic)                                                                                                                                                                                                                      |
+| **Tested**       | Does each surface have a testbud harness test?  | advisory                 | `*.harness.*` files covering your skills, agents and hooks (free, deterministic)                                                                                                                                                                                                                      |
 | **Evaluated**    | Has each surface been measured on a real model? | advisory                 | `*.eval.*` files covering your surfaces (real model, on your subscription)                                                                                                                                                                                                                            |
 
 Every ring is computed from files on disk. None of them runs anything. The
@@ -145,9 +145,9 @@ Both numbers come from **re-scoring**, not from a template:
 A plain `audit` (no `--serve`, no consent given) is a **deterministic read**:
 the same result on macOS and Linux, and nothing in your repo executes.
 
-- **No network.** It opens no connection. vigiles has no telemetry and no
+- **No network.** It opens no connection. testbud has no telemetry and no
   version check. See
-  [Does vigiles send my code anywhere?](safety.md#does-vigiles-send-my-code-anywhere)
+  [Does testbud send my code anywhere?](safety.md#does-testbud-send-my-code-anywhere)
 - **None of your repo's code executes.** It does not run your hooks, start your
   MCP servers, call a model or load your linter config: those checks wait for
   your consent ([below](#the-executing-checks-ask-first)). It only asks your own
@@ -157,11 +157,11 @@ the same result on macOS and Linux, and nothing in your repo executes.
 
 | File                                  | When                                                                                          |
 | ------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `.vigiles/report/vigiles-report.html` | every text run, unless `--no-html` or `--serve` (`--out=<dir>` moves it)                      |
-| `.vigiles/report/vigiles-report.json` | every text run, unless `--no-json` (`--out=<dir>` moves it)                                   |
-| `.vigiles/.gitignore`                 | whenever `audit` writes into `.vigiles/`, it ignores vigiles's own local files and itself     |
-| `.vigiles/last-audit.json`            | an audit of your own project outside CI, `lint --summary` reads it to remind you after 7 days |
-| `.vigilesrc.json` (`audit.measure`)   | only when you answer no to the consent prompt                                                 |
+| `.testbud/report/testbud-report.html` | every text run, unless `--no-html` or `--serve` (`--out=<dir>` moves it)                      |
+| `.testbud/report/testbud-report.json` | every text run, unless `--no-json` (`--out=<dir>` moves it)                                   |
+| `.testbud/.gitignore`                 | whenever `audit` writes into `.testbud/`, it ignores testbud's own local files and itself     |
+| `.testbud/last-audit.json`            | an audit of your own project outside CI, `lint --summary` reads it to remind you after 7 days |
+| `.testbudrc.json` (`audit.measure`)   | only when you answer no to the consent prompt                                                 |
 
 With `--json` or `--format=md`, `audit` writes none of these files.
 
@@ -173,7 +173,7 @@ for public repos only and nothing is uploaded.
 
 Three flags step outside the plain read: `--compare` may `git fetch` the base
 commit from your own remote when the checkout lacks it. `--capability-diff`
-appends a record to `.vigiles/runs.jsonl`. `--serve` starts a local server
+appends a record to `.testbud/runs.jsonl`. `--serve` starts a local server
 (below).
 
 ## The executing checks ask first
@@ -189,12 +189,12 @@ that apply:
 | start your MCP servers                                          | **Live MCP resolution**: starts each declared server and checks every `mcp__server__tool` your agents name resolves                                                                                 | your own repo declares MCP servers, a server in a repo you are only auditing is never started |
 | measure whether skills fire (and collide)                       | **Skill trigger rate**: auto-generated prompts, one model run each, does the description fire, and stay quiet on unrelated requests? With 2+ skills, also whether one skill takes another's prompts | you have model-invocable skills with a description                                            |
 | test whether N enforcement-gate skills hold under pressure      | runs each gate skill in full against attacks                                                                                                                                                        | gate skills are detected                                                                      |
-| draft + verify your instruction file's references, in a sandbox | a model drafts the references in your instruction file, in the sandbox. Vigiles checks each one deterministically                                                                                   | an instruction file exists                                                                    |
+| draft + verify your instruction file's references, in a sandbox | a model drafts the references in your instruction file, in the sandbox. Testbud checks each one deterministically                                                                                   | an instruction file exists                                                                    |
 
 Each model line ends with its cost, read from the harness you are on: `your
 subscription, $0 metered`, `⚠ spends API credits`, or `needs model access, none
 detected, will skip`. The prompt closes with
-`Asked on every run; a no is remembered in .vigilesrc.json. [y/N]`. The default
+`Asked on every run; a no is remembered in .testbudrc.json. [y/N]`. The default
 is no. A yes is not saved: the next run asks again.
 
 One more step rides the same consent without a line of its own: when an
@@ -209,8 +209,8 @@ The first matching row wins:
 | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | nothing to run (no MCP server, no skill to measure, no instruction file)                                              | a plain read, no message                                                                |
 | headless: `--json`, `--format=md`, `--no-interactive`, `--yes`, or stdin/stdout not a terminal (CI, an agent, a pipe) | a plain read plus one line saying the checks were skipped. It never waits for an answer |
-| `.vigilesrc.json` has `"audit": { "measure": false }`                                                                 | a plain read plus one line saying you turned them off                                   |
-| `.vigilesrc.json` has `"audit": { "measure": true }`                                                                  | the checks run, no question                                                             |
+| `.testbudrc.json` has `"audit": { "measure": false }`                                                                 | a plain read plus one line saying you turned them off                                   |
+| `.testbudrc.json` has `"audit": { "measure": true }`                                                                  | the checks run, no question                                                             |
 | a person at a terminal, no saved answer                                                                               | the prompt above, once                                                                  |
 
 `--yes` does **not** mean yes here: like `--no-interactive`, it means "nobody is
@@ -220,7 +220,7 @@ and [evals](evals.md) (`measureTriggerRate`), which exist for exactly that.
 
 ### Changing your answer
 
-Your answer is saved in the project's `.vigilesrc.json` (the one at the project
+Your answer is saved in the project's `.testbudrc.json` (the one at the project
 root, even when you audit another directory):
 
 ```json
@@ -248,7 +248,7 @@ different contracts**, the classic gate-vs-report split (think `eslint .` /
   (leaderboard), and writes the HTML report, all a safe read. Two **executing**
   checks (live MCP resolution + "do skills fire?") run only on the interactive
   consent (`audit-side-effect-free`). For automation, run those, and the safety
-  battery, through the `vigiles` testing API.
+  battery, through the `testbud` testing API.
 
 The two **overlap. They are not the same set**. Where they check the same thing
 they **share one detector**, so they never disagree: hook events and matchers,
@@ -282,14 +282,14 @@ every-commit).
 | MCP tool exists on **live** server                                |    -     |       -       |      ✓ own-repo¹      |
 | Trigger recall/precision (does a skill fire?)                     |    -     |       -       |          ✓²           |
 | Adoptability preview (broken refs in your instruction file)       |    -     |       -       |          ✓⁴           |
-| Safety battery (does a hook block?), `vigiles`                    |    -     |       -       |          -⁵           |
+| Safety battery (does a hook block?), `testbud`                    |    -     |       -       |          -⁵           |
 | Config severities + CI exit codes                                 |    ✓     |   read-only   |       read-only       |
 | **Cost tier**                                                     | free/det |   free/det    |     **model/sub**     |
 
 The executing checks ([the list](cli.md#the-executing-checks-audit-asks-interactive-only))
 share **one consent**: a plain `audit` is a read. At a TTY it **asks on every
-run** (a no is remembered in `.vigilesrc.json`). There is no execution flag, for automation use
-the `vigiles` testing API, not the report verb.
+run** (a no is remembered in `.testbudrc.json`). There is no execution flag, for automation use
+the `testbud` testing API, not the report verb.
 
 ¹ Live MCP **starts your servers** (connects to real backends), so it's **own-repo
 only**. A foreign plugin's servers are never spawned.
@@ -301,11 +301,11 @@ sandbox, as the skill-firing check does: a throwaway folder and HOME, a scrubbed
 environment, only the model hosts, so it cannot write to your repo, and
 the prompt says what it costs (your subscription, or a metered key). With no
 sandbox on the machine it is skipped and the report says why. On Codex it is
-skipped for now: vigiles's sandbox cannot start the Codex agent yet (vigiles#1172).
+skipped for now: testbud's sandbox cannot start the Codex agent yet (vigiles#1172).
 ⁵ The safety battery (run your hooks against the disaster catalog) is **not** an
 `audit` check. The confinement it needs now exists on macOS and Linux
 ([sandboxing](safety.md#host-confinement-in-depth-whats-isolated-whats-recorded)). Making the battery an `audit` check is a separate
-decision that has not been taken, so it lives in the `vigiles/hook/testing`
+decision that has not been taken, so it lives in the `testbud/hook/testing`
 testing API (`runGuardrail` + `guardrail()`).
 
 **Where each runs:**
@@ -327,7 +327,7 @@ them (a deterministic read), so it's safe on any repo, even one wired to prod. O
 opt-in, live MCP starts servers own-repo only, and the trigger-rate stubs skill
 bodies so no procedure runs, except the enforcement-gate check, which runs each
 gate skill in full, and the prompt says so. (The safety battery, which executes arbitrary hooks
-is not here. It's a `vigiles` testing capability you invoke explicitly.)
+is not here. It's a `testbud` testing capability you invoke explicitly.)
 
 Use `audit` to see where you are. Wire `lint` into CI to keep it from regressing. Which `lint` findings are errors, with and without `init`: [the list](cli.md#which-lint-findings-fail-the-build).
 
@@ -340,10 +340,10 @@ Use `audit` to see where you are. Wire `lint` into CI to keep it from regressing
 | `--json`, `--md`                                                                | aliases for `--format=json` and `--format=md`. Asking for two formats exits `2`                                                                                                          |
 | `--format=md --compare[=<ref>]`                                                 | the PR-comment section, with each ring's change against a base (bare: your default branch, or the PR base in CI)                                                                         |
 | `--no-html`                                                                     | do not write the HTML report                                                                                                                                                             |
-| `--no-json`                                                                     | do not write `vigiles-report.json`                                                                                                                                                       |
-| `--out=<dir>`                                                                   | write both report files to `<dir>` instead of `.vigiles/report/` (that folder is yours to ignore or commit)                                                                              |
+| `--no-json`                                                                     | do not write `testbud-report.json`                                                                                                                                                       |
+| `--out=<dir>`                                                                   | write both report files to `<dir>` instead of `.testbud/report/` (that folder is yours to ignore or commit)                                                                              |
 | `--no-open`                                                                     | do not open the HTML report in a browser                                                                                                                                                 |
-| `--serve` / `--no-serve`                                                        | start (or never offer) the **live** report: a loopback-only server whose buttons run `vigiles init` for you. Your own repo only. At a terminal with surfaces to adopt, `audit` offers it |
+| `--serve` / `--no-serve`                                                        | start (or never offer) the **live** report: a loopback-only server whose buttons run `testbud init` for you. Your own repo only. At a terminal with surfaces to adopt, `audit` offers it |
 | `--single`                                                                      | audit a root that holds many plugins as **one** harness, instead of ranking its members                                                                                                  |
 | `--harness=<name>`                                                              | override harness detection (`claude-code`, `codex`)                                                                                                                                      |
 | `--preset=<name>`                                                               | add `recommended` or `experimental` rules for this run. Experimental findings print in a separate, ungraded block                                                                        |
@@ -360,13 +360,13 @@ per plugin, ranked. `--md` prints it as a Markdown table, `--json` as a
 executing checks. `--single` turns it off for one root.
 
 ```bash
-npx vigiles audit ./plugins/*/          # rank every plugin
-npx vigiles audit ./marketplace --single  # one report for the root itself
+npx testbud audit ./plugins/*/          # rank every plugin
+npx testbud audit ./marketplace --single  # one report for the root itself
 ```
 
 ## The JSON contract
 
-`--json` and `vigiles-report.json` carry the same versioned report. The HTML
+`--json` and `testbud-report.json` carry the same versioned report. The HTML
 report and the PR comment render from it, never the other way round.
 
 - **`meta.schemaVersion`** is `6` today. It changes only on a breaking change;
@@ -379,7 +379,7 @@ report and the PR comment render from it, never the other way round.
   `pointsIfFixed`), `recommendations` (the fixes) and `inventory` (what the
   harness ships). Optional blocks, such as `contextCost`, `ungraded` and
   `adoptable`, appear only when they have content.
-- **`score.grade` and `score.overall` are `null`** when vigiles has nothing to
+- **`score.grade` and `score.overall` are `null`** when testbud has nothing to
   check: no loadable surface, or a plugin that ships only LSP servers.
   `score.notScored.kind` says why: `"no-surface"` (nothing loads, and
   `score.empty` is `true`) or `"lsp-only"` (`score.empty` is `false`). A repo with nothing to check is not scored, never graded F.
@@ -402,4 +402,4 @@ See [CLI reference → Exit codes](cli.md#exit-codes): `audit` exits `0` on any 
 - [GitHub Action](github-action.md), `lint` as the CI gate, and the audit grade
   in PR comments.
 - [Configuration](configuration.md#audit), the `audit` key.
-- [Safety](safety.md), what vigiles runs, where, and what leaves your machine.
+- [Safety](safety.md), what testbud runs, where, and what leaves your machine.

@@ -1,9 +1,9 @@
 /**
- * The shipped plugin's hooks run vigiles only where the repository installed it
+ * The shipped plugin's hooks run testbud only where the repository installed it
  * (#751), and only through one script, `hooks/run.sh`, that parses nothing
  * (#1154). The plugin installs for the user, so its hooks fire in every
- * repository they open: `npx vigiles` there downloaded the latest release and
- * wrote `.vigiles/` into repositories that never chose vigiles, and a `jq`
+ * repository they open: `npx testbud` there downloaded the latest release and
+ * wrote `.testbud/` into repositories that never chose testbud, and a `jq`
  * missing from PATH made two of the old scripts exit 127.
  *
  * Three layers, cheapest first:
@@ -12,7 +12,7 @@
  * - `hooks/run.sh` through bash, its real runner, with `node` and `npx` as
  *   stubs that log their calls: where it looks, what it passes, how it exits;
  * - each manifest command through `sh -c` with the real `node` and a project
- *   whose `node_modules/vigiles` is this repository's build.
+ *   whose `node_modules/testbud` is this repository's build.
  */
 import { afterEach, describe, expect, test } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -48,7 +48,7 @@ const KIND_OF_EVENT: Readonly<Record<string, string>> = {
 const KINDS = Object.values(KIND_OF_EVENT);
 
 const STAMP =
-  "<!-- vigiles:sha256:0123abcd compiled from CLAUDE.md.spec.ts -->";
+  "<!-- testbud:sha256:0123abcd compiled from CLAUDE.md.spec.ts -->";
 
 /** The entries of `value` when it is an object, else none. */
 function entries(value: unknown): readonly (readonly [string, unknown])[] {
@@ -79,7 +79,7 @@ function manifestCommands(): ReadonlyMap<string, readonly unknown[]> {
 
 describe("the manifest runs one dispatcher", () => {
   test("every hook command is hooks/run.sh with its event's kind", () => {
-    // Guards: a hook that runs anything but the dispatcher can run vigiles
+    // Guards: a hook that runs anything but the dispatcher can run testbud
     // where it is not installed, or parse the event itself.
     const commands = manifestCommands();
     expect(new Set(commands.keys())).toEqual(
@@ -137,9 +137,9 @@ function stub(dir: string, { name, code = 0, out = "" }: Stub): void {
   chmodSync(path, 0o755);
 }
 
-/** An installed package at `<at>/node_modules/vigiles`, with or without the entry. */
+/** An installed package at `<at>/node_modules/testbud`, with or without the entry. */
 function install(at: string, entry = true): string {
-  const pkg = join(at, "node_modules", "vigiles");
+  const pkg = join(at, "node_modules", "testbud");
   mkdirSync(join(pkg, "dist"), { recursive: true });
   if (entry) writeFileSync(join(pkg, "dist", "hook-entry.js"), "");
   return pkg;
@@ -166,18 +166,18 @@ function logged(dir: string): string {
 }
 
 describe("hooks/run.sh finds only the repository's own install", () => {
-  test.each(KINDS)("%s: a repository without vigiles runs nothing", (kind) => {
+  test.each(KINDS)("%s: a repository without testbud runs nothing", (kind) => {
     const dir = scratch();
     stub(dir, { name: "node" });
     const r = dispatch(dir, kind, join(dir, "repo", "pkg"));
-    // Guards: the hook downloaded and ran the latest vigiles through npx.
+    // Guards: the hook downloaded and ran the latest testbud through npx.
     expect({ code: r.status, stdout: r.stdout, stderr: r.stderr }).toEqual({
       code: 0,
       stdout: "",
       stderr: "",
     });
     expect(logged(dir)).toBe("");
-    expect(existsSync(join(dir, "repo", ".vigiles"))).toBe(false);
+    expect(existsSync(join(dir, "repo", ".testbud"))).toBe(false);
   });
 
   test.each(KINDS)(
@@ -187,7 +187,7 @@ describe("hooks/run.sh finds only the repository's own install", () => {
       stub(dir, { name: "node" });
       install(dir);
       const r = dispatch(dir, kind, join(dir, "repo", "pkg"));
-      // Guards: a `~/node_modules/vigiles` ran in every repository below it.
+      // Guards: a `~/node_modules/testbud` ran in every repository below it.
       expect(r.status).toBe(0);
       expect(logged(dir)).toBe("");
     },
@@ -229,7 +229,7 @@ describe("hooks/run.sh stops at the repository root", () => {
     install(join(dir, "repo", "pkg"), false);
     const r = dispatch(dir, "post-edit", join(dir, "repo", "pkg"));
     // Guards: Node resolves the nearest package; a farther one is not this
-    // package's vigiles. Too old: say so once, never fail.
+    // package's testbud. Too old: say so once, never fail.
     expect(r.status).toBe(0);
     expect(logged(dir)).toBe("");
     expect(r.stderr.trim().split("\n")).toHaveLength(1);
@@ -269,13 +269,13 @@ describe("hooks/run.sh never blocks by exit code", () => {
   });
 });
 
-/** A git repository whose `node_modules/vigiles` is this repository. */
+/** A git repository whose `node_modules/testbud` is this repository. */
 function project(files: Readonly<Record<string, string>>): string {
   const dir = makeTmpDir("plugin-hooks-real");
   dirs.push(dir);
   mkdirSync(join(dir, ".git"));
   mkdirSync(join(dir, "node_modules"));
-  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
     writeFileSync(join(dir, path), text);
@@ -315,7 +315,7 @@ describe("each manifest command, run with this build installed", () => {
 
   test("post-edit nudges on an unmarked reference without blocking", () => {
     const dir = project({
-      "package.json": JSON.stringify({ devDependencies: { vigiles: "*" } }),
+      "package.json": JSON.stringify({ devDependencies: { testbud: "*" } }),
       "CLAUDE.md": "Enforce `eslint/no-console` here.\n",
     });
     const r = sh(dir, "post-edit", edit("PostToolUse", "CLAUDE.md"));
@@ -329,7 +329,7 @@ describe("each manifest command, run with this build installed", () => {
 
   test("session-start prints the summary and is a kind the entry knows", () => {
     const dir = project({
-      "package.json": JSON.stringify({ devDependencies: { vigiles: "*" } }),
+      "package.json": JSON.stringify({ devDependencies: { testbud: "*" } }),
       "CLAUDE.md": "# Project\n",
     });
     const r = sh(dir, "session-start", { hook_event_name: "SessionStart" });

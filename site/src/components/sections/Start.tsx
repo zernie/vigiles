@@ -2,7 +2,7 @@ import { CopyPill } from "@/components/Term";
 import lock from "./__fixtures__/tdd-trigger-rate.json";
 
 const AGENT_PROMPT =
-  "Set up vigiles in this repo: run `npx vigiles init` and accept the defaults.";
+  "Set up testbud in this repo: run `npx testbud init` and accept the defaults.";
 
 // Cost line format: formatCostSummary in src/eval-cost.ts. The numbers are from
 // the committed trigger-rate lock (see TestsEvals.tsx), not typed here.
@@ -40,7 +40,7 @@ export function Start() {
           One command. Then let your agent do the rest.
         </h2>
         <div className="grid gap-3.5">
-          <Box label="Grade it" text="npx vigiles audit" />
+          <Box label="Grade it" text="npx testbud audit" />
           <Box label="Or ask your agent" text={AGENT_PROMPT} />
         </div>
         <div className="mt-9 text-[15px]">

@@ -26,7 +26,7 @@ export interface ControlOutcomes {
   readonly goldEdit: readonly TreeOutcome[];
 }
 
-/** What the controls decide: the case qualifies, is refused, or vigiles failed. */
+/** What the controls decide: the case qualifies, is refused, or testbud failed. */
 export type ControlVerdict =
   | {
       readonly kind: "qualified";
@@ -36,7 +36,7 @@ export type ControlVerdict =
       readonly goldEdit: readonly boolean[];
     }
   | { readonly kind: "refused"; readonly refusal: ControlRefusal }
-  /** A tree vigiles built could not be scored as built: a fault, never the user's. */
+  /** A tree testbud built could not be scored as built: a fault, never the user's. */
   | { readonly kind: "fault"; readonly detail: string };
 
 type Ran = Extract<TreeOutcome, { kind: "ran" }>;

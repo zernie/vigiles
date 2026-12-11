@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { SAMPLE } from "@vigiles/report-view";
+import { SAMPLE } from "@testbud/report-view";
 import { FEATURED } from "@/demo/featured";
 
 const THREE_HOURS = 3 * 60 * 60 * 1000;

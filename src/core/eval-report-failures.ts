@@ -1,7 +1,7 @@
 /**
  * The author-facing failures read off a finished eval report — a stub call no
  * rule answered, an instruction file that missed the model's request. Pure: the
- * run pipeline (`src/eval.ts`), its lock and `vigiles eval` all read the same
+ * run pipeline (`src/eval.ts`), its lock and `testbud eval` all read the same
  * text from here.
  */
 import type { EvalReport } from "./eval-report.js";
@@ -10,7 +10,7 @@ import { contextFailure } from "./context-evidence.js";
 
 /**
  * The author-facing failure for a report whose stubs left a call unanswered, or
- * undefined. One owner for the rule — `vigiles eval`'s exit 2 and the lock's
+ * undefined. One owner for the rule — `testbud eval`'s exit 2 and the lock's
  * refusal both read it — so a consumer whose `assert` calls no helper still
  * fails. Pure.
  */
@@ -24,13 +24,13 @@ export function unansweredInReport(
   const message = unansweredMessage(calls, stubs);
   return message === undefined
     ? undefined
-    : `${message}\n  The report is not a measurement: no lock is written, and \`vigiles eval\` exits 2.`;
+    : `${message}\n  The report is not a measurement: no lock is written, and \`testbud eval\` exits 2.`;
 }
 
 /**
  * The author-facing failure for a report where an instruction file missed the
  * model's request in some trial, or undefined (vigiles#416). One owner, like
- * {@link unansweredInReport}: the lock's refusal and `vigiles eval` read it.
+ * {@link unansweredInReport}: the lock's refusal and `testbud eval` read it.
  */
 export function contextInReport(
   report: Pick<EvalReport, "arms">,
@@ -45,7 +45,7 @@ export function contextInReport(
  * The author-facing failure for a regression-case report where a trial's
  * tree could not be scored as the agent left it, or undefined (vigiles#416).
  * Such a trial is left out of every rate, so a run that has one is not a
- * measurement: the lock's refusal and `vigiles eval` read this.
+ * measurement: the lock's refusal and `testbud eval` read this.
  */
 export function unscoredInReport(
   report: Pick<EvalReport, "experimental_regressionCases">,

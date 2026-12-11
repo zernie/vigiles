@@ -1,4 +1,4 @@
-// @vigiles/report-view — the shared audit report view.
+// @testbud/report-view — the shared audit report view.
 //
 // Rendered from an `AuditReport` (the CLI's versioned JSON product boundary) so
 // the `report/` template, the landing `site/`, and the hosted demo all show the

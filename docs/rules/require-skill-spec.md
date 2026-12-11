@@ -26,13 +26,13 @@ Require a `.spec.ts` source file for every `SKILL.md` found in the project.
 
 | Value             | Behavior                                             |
 | ----------------- | ---------------------------------------------------- |
-| `"error"`         | `vigiles lint` exits non-zero if any spec is missing |
+| `"error"`         | `testbud lint` exits non-zero if any spec is missing |
 | `"warn"`          | Prints warning, exits 0                              |
 | `false` (default) | Skip this check (off — opt in to spec-manage skills) |
 
 ## What it checks
 
-For every `SKILL.md` file found in the project, vigiles looks for a sibling `.spec.ts` file:
+For every `SKILL.md` file found in the project, testbud looks for a sibling `.spec.ts` file:
 
 - `skills/strengthen/SKILL.md` → expects `skills/strengthen/SKILL.md.spec.ts`
 

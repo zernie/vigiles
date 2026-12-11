@@ -4,7 +4,7 @@
 First-party (stdlib only) — no third-party Action, nothing to go stale. Reads the
 commit subjects + the current PR body, groups the Conventional Commits by type, and
 splices a fresh summary between the markers (inserting them on first run). Prose
-OUTSIDE the markers is preserved; `vigiles:pr-summary:skip` anywhere opts out.
+OUTSIDE the markers is preserved; `testbud:pr-summary:skip` anywhere opts out.
 
 Usage: pr-summary.py <commits.txt> <body-in.md> <body-out.md>
   commits.txt — one commit subject per line (e.g. `git log --format=%s base..head`)
@@ -16,8 +16,8 @@ import re
 import sys
 from pathlib import Path
 
-START = "<!-- vigiles:pr-summary:start -->"
-END = "<!-- vigiles:pr-summary:end -->"
+START = "<!-- testbud:pr-summary:start -->"
+END = "<!-- testbud:pr-summary:end -->"
 # Conventional-commit types, in the order they appear in the summary.
 LABELS = [
     ("feat", "Features"),
@@ -68,7 +68,7 @@ def main(commits_path: str, body_in: str, body_out: str) -> None:
     commits = [l for l in Path(commits_path).read_text().splitlines() if l.strip()]
     body = Path(body_in).read_text()
     # Opt-out, or nothing to summarize → leave the body exactly as-is.
-    if "vigiles:pr-summary:skip" in body or not commits:
+    if "testbud:pr-summary:skip" in body or not commits:
         Path(body_out).write_text(body)
         return
     Path(body_out).write_text(splice(body, render_block(commits)))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate vigiles-demo.gif — an animated terminal of `vigiles lint` catching
+"""Generate testbud-demo.gif — an animated terminal of `testbud lint` catching
 stale references. Pure Pillow (no recorder needed); the output lines are
-representative of `vigiles lint` output (mode-neutral — `lint` works on a
+representative of `testbud lint` output (mode-neutral — `lint` works on a
 spec-compiled CLAUDE.md and on plain inline markdown; see tools/demo.sh).
 Regenerate: `python3 tools/make-demo-gif.py` (needs Pillow: `pip install
 Pillow`). Run from the repo root."""
@@ -30,9 +30,9 @@ BARH = 38
 COLS = 57
 W = int(PADX * 2 + CW * COLS)
 # content lines (segments: list of (text,color)); None == blank.
-# Representative of `vigiles lint` output — mode-neutral (no "inline mode" label,
+# Representative of `testbud lint` output — mode-neutral (no "inline mode" label,
 # so it reads as the general capability, consistent with the spec-first default).
-PROMPT = [("$ ", GREEN), ("npx vigiles lint CLAUDE.md", FG)]
+PROMPT = [("$ ", GREEN), ("npx testbud lint CLAUDE.md", FG)]
 OUT = [
     None,
     [("CLAUDE.md:", DIM)],
@@ -55,7 +55,7 @@ def base():
     for i, c in enumerate(DOTS):
         cx = 20 + i * 22
         d.ellipse([cx, BARH // 2 - 7, cx + 14, BARH // 2 + 7], fill=c)
-    d.text((W / 2, BARH / 2), "vigiles", font=font, fill=DIM, anchor="mm")
+    d.text((W / 2, BARH / 2), "testbud", font=font, fill=DIM, anchor="mm")
     return img, d
 
 
@@ -104,7 +104,7 @@ frames[-1] = frames[-1]
 durs[-1] = 2600
 
 frames[0].save(
-    "vigiles-demo.gif", save_all=True, append_images=frames[1:],
+    "testbud-demo.gif", save_all=True, append_images=frames[1:],
     duration=durs, loop=0, optimize=True, disposal=2,
 )
-print(f"wrote vigiles-demo.gif  {W}x{H}  {len(frames)} frames")
+print(f"wrote testbud-demo.gif  {W}x{H}  {len(frames)} frames")

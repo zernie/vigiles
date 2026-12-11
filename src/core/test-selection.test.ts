@@ -1,5 +1,5 @@
 /**
- * `vigiles test --changed=<ref>` — which harness files a change can reach.
+ * `testbud test --changed=<ref>` — which harness files a change can reach.
  *
  * The selector exists because the import-graph runners miss the commonest
  * harness shape: a test that SPAWNS the script beside it
@@ -255,7 +255,7 @@ describe("harnessReach on disk — relative imports, resolved, transitively", ()
     };
     w(
       "t/a.harness.mjs",
-      'import "../lib/a.js";\nimport "vigiles";\nconst c = require("../lib/c.cjs");\nawait import("../lib/d.mjs");\n',
+      'import "../lib/a.js";\nimport "testbud";\nconst c = require("../lib/c.cjs");\nawait import("../lib/d.mjs");\n',
     );
     w("lib/a.ts", 'export * from "./b.mjs";\n');
     w(
@@ -297,7 +297,7 @@ describe("harnessReach on disk — the file probe is total", () => {
   test("a package whose `main` is a file does not crash the walk (ENOTDIR)", () => {
     // The resolver probes `<main>/index.ts`; with `main: "toml.js"` that path
     // runs THROUGH a file, and stat throws ENOTDIR, not ENOENT. Seen in CI on
-    // `@iarna/toml`: `vigiles test --changed` died with exit 2.
+    // `@iarna/toml`: `testbud test --changed` died with exit 2.
     mkdirSync(join(dir, "node_modules", "pkg"), { recursive: true });
     writeFileSync(
       join(dir, "node_modules", "pkg", "package.json"),
@@ -373,7 +373,7 @@ function fixture(): void {
   git(dir, "branch base");
 }
 
-describe("vigiles test --changed — each reason, through the built CLI", () => {
+describe("testbud test --changed — each reason, through the built CLI", () => {
   beforeEach(fixture);
   afterEach(() => {
     cleanupTmpDir(dir);
@@ -411,9 +411,9 @@ describe("vigiles test --changed — each reason, through the built CLI", () => 
     assert.match(r.out, /run-all: package\.json changed/);
   });
 
-  test("a run-all glob from .vigilesrc.json runs everything", () => {
+  test("a run-all glob from .testbudrc.json runs everything", () => {
     write(
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({ test: { runAllOn: ["docs/**"] } }),
     );
     git(dir, "add .");
@@ -426,7 +426,7 @@ describe("vigiles test --changed — each reason, through the built CLI", () => 
   });
 });
 
-describe("vigiles test --changed — nothing selected, floors, bad refs", () => {
+describe("testbud test --changed — nothing selected, floors, bad refs", () => {
   beforeEach(fixture);
   afterEach(() => {
     cleanupTmpDir(dir);
@@ -506,7 +506,7 @@ function bareCleanup(): void {
   cleanupTmpDir(outer);
 }
 
-describe("vigiles test --changed (bare) — on GitHub Actions", () => {
+describe("testbud test --changed (bare) — on GitHub Actions", () => {
   beforeEach(bareFixture);
   afterEach(bareCleanup);
 
@@ -540,7 +540,7 @@ describe("vigiles test --changed (bare) — on GitHub Actions", () => {
   });
 });
 
-describe("vigiles test --changed (bare) — locally", () => {
+describe("testbud test --changed (bare) — locally", () => {
   beforeEach(bareFixture);
   afterEach(bareCleanup);
 

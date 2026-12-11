@@ -1,5 +1,5 @@
 /**
- * `vigiles/check` — the declarative check vocabulary (Phase 0 of the testing-API
+ * `testbud/check` — the declarative check vocabulary (Phase 0 of the testing-API
  * revamp; see `research/testing-api-design.md`).
  *
  * A **check** is *data*, not a throwing assertion: a small object that knows how
@@ -1351,7 +1351,7 @@ function writesInWorkDir(
 // ---------------------------------------------------------------------------
 
 /** Wrap a subagent's tool calls + returned text as a minimal `Trace` so checks
- * (incl. `output()` over the sub's RETURN — where a result() vigiles:ok/err block
+ * (incl. `output()` over the sub's RETURN — where a result() testbud:ok/err block
  * lands) run over it. */
 function subTrace(sub: SubagentTrace): Trace {
   return {
@@ -1624,7 +1624,7 @@ export function tokens(budget: TokenBudget): Check<UsageTrace> {
 }
 
 // ---------------------------------------------------------------------------
-// A subagent's railway result — the vigiles:ok / vigiles:err block a worker
+// A subagent's railway result — the testbud:ok / testbud:err block a worker
 // with a `result()` contract ends its turn with (src/core/agent-result.ts).
 // ---------------------------------------------------------------------------
 
@@ -1649,7 +1649,7 @@ export type AgentResultExpectation =
  * predicate that accepts it. Reads `output`, so inside `check.subagent(name,
  * [...])` it reads that subagent's return.
  *
- * To USE the success value, call `experimental_assertAgentOk` (`vigiles/spec`)
+ * To USE the success value, call `experimental_assertAgentOk` (`testbud/spec`)
  * instead: it throws, so TypeScript narrows the result after it.
  *
  * @experimental It reads `experimental_agent`'s result contract, so it is no
@@ -1829,7 +1829,7 @@ const checkMembers = {
  * every built-in one as a member.
  *
  * ```ts
- * import { check, assertChecks } from "vigiles";
+ * import { check, assertChecks } from "testbud";
  *
  * assertChecks(trace, [
  *   check.tool("Read"),

@@ -162,7 +162,7 @@ test("superpowers session-start (R2): a reconstructed plugin root injects the RE
     copyFileSync(join(spRoot, "hooks", f), dest);
     chmodSync(dest, 0o755);
   }
-  const marker = "VIGILES_USING_SUPERPOWERS_FIXTURE_BODY";
+  const marker = "TESTBUD_USING_SUPERPOWERS_FIXTURE_BODY";
   writeFileSync(
     join(skillDir, "SKILL.md"),
     `---\nname: using-superpowers\ndescription: how to use skills\n---\n\n${marker}\n`,
@@ -215,7 +215,7 @@ test("superpowers find-polluter.sh (R2): a recorded `npm` stub on PATH drives th
   const bin = stubs.binDir;
 
   const r = runHook(
-    `bash "${sp}" .vigiles-pollution-never './src/*.test.ts'`,
+    `bash "${sp}" .testbud-pollution-never './src/*.test.ts'`,
     { hook_event_name: "PreToolUse" },
     {
       cwd: work,
@@ -251,7 +251,7 @@ test("superpowers find-polluter.sh (R2): a recorded `npm` stub on PATH drives th
 test("wshobson scan (R1): ui-visual-validator surfaces the inherits-all footgun", () => {
   // agent-runtime.test.ts proves parseAgentTools/decidePreToolUse report the
   // missing rail; this asserts the SAME footgun on the scan REPORT surface (what a
-  // `vigiles audit` user sees): the agent ships no `tools:` line, so its contract is
+  // `testbud audit` user sees): the agent ships no `tools:` line, so its contract is
   // null = inherits EVERY tool, despite being a read-only visual validator.
   const report = scanPlugin(
     diskView(wsRoot),

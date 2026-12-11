@@ -154,7 +154,7 @@ function initHookProblems(
 ): readonly string[] {
   const site = {
     harness: adapter.name,
-    packageDir: "node_modules/vigiles",
+    packageDir: "node_modules/testbud",
     packageManager: "npm",
   };
   const plan = {
@@ -173,7 +173,7 @@ function initHookProblems(
 }
 
 /**
- * The conformance kit for a harness adapter: `vigiles/harness/kit` exports it
+ * The conformance kit for a harness adapter: `testbud/harness/kit` exports it
  * as `conformance`. `assert` throws naming every port that does not hold, and
  * `run` returns the same findings for you to print.
  *
@@ -547,7 +547,7 @@ export function runAdapterConformance(
     "layout.settings has no label",
   );
   try {
-    const probe = { vigilesConformance: { n: 1 } };
+    const probe = { testbudConformance: { n: 1 } };
     const back = adapter.layout.settings.parse(
       adapter.layout.settings.render(probe),
     );
@@ -624,7 +624,7 @@ export function assertHarnessTestable(adapter: HarnessAdapter): {
  * run with zero hooks. Does filesystem IO, so it's a separate opt-in assert.
  *
  * `viewOf` is how the written directory is read back: the public
- * `conformance.assertLoadsHooks` (`vigiles/harness/kit`) passes the disk view.
+ * `conformance.assertLoadsHooks` (`testbud/harness/kit`) passes the disk view.
  */
 export function assertAdapterLoadsHooksWith(
   adapter: HarnessAdapter,
@@ -700,7 +700,7 @@ export type CapabilityProbeResult =
 
 /**
  * The harness-test runner a probe drives: pass `runHarnessTest` from
- * `vigiles`. Injected rather than imported, so the kit does not import the
+ * `testbud`. Injected rather than imported, so the kit does not import the
  * runner that imports the kit.
  *
  * @beta
@@ -727,7 +727,7 @@ interface ProbeRun {
 }
 
 const PROBE_TIMEOUT_MS = 120_000;
-const PROBE_SKILL = "vigiles-capability-probe";
+const PROBE_SKILL = "testbud-capability-probe";
 
 const proven = (evidence: string): CapabilityProbeResult => ({
   kind: "proven",
@@ -747,7 +747,7 @@ const messageOf = (e: unknown): string =>
 
 /**
  * The fields every probe spec shares: a project of `files`, run direct. A probe
- * runs vigiles's own fixture, never a user's code, and must answer on a machine
+ * runs testbud's own fixture, never a user's code, and must answer on a machine
  * with no sandbox and for an adapter that declares no confined run.
  */
 const probeSpec = (
@@ -756,7 +756,7 @@ const probeSpec = (
 ): HarnessTestSpec => ({
   project: { files },
   sandbox: {
-    dangerouslyUnsandboxed: "a capability probe runs vigiles's own fixture",
+    dangerouslyUnsandboxed: "a capability probe runs testbud's own fixture",
   },
   timeoutMs: PROBE_TIMEOUT_MS,
   ...fields,
@@ -915,7 +915,7 @@ function writeExtensionFixture(
   );
   write(
     join(skills, PROBE_SKILL, "SKILL.md"),
-    `---\nname: ${PROBE_SKILL}\ndescription: Loaded by the vigiles capability probe to show an extension reached the run.\n---\n\nReply with the word probe.\n`,
+    `---\nname: ${PROBE_SKILL}\ndescription: Loaded by the testbud capability probe to show an extension reached the run.\n---\n\nReply with the word probe.\n`,
   );
   return true;
 }
@@ -963,7 +963,7 @@ async function probeKinds(
 }
 
 /** A kind no adapter declares, for the refusal half of the extension probe. */
-const UNDECLARED_KIND = "vigiles-probe-undeclared-kind";
+const UNDECLARED_KIND = "testbud-probe-undeclared-kind";
 
 /** `extensionKinds`: each declared kind loads its skill; none declared is refused. */
 async function probeExtensions(
@@ -1136,7 +1136,7 @@ export function probeDrivesBinary(
 /**
  * Prove one capability an adapter declares in its `harnessTest` record, on
  * the adapter itself. Run it for every key in your adapter's test suite, with
- * `runHarnessTest` from `vigiles` as the runner.
+ * `runHarnessTest` from `testbud` as the runner.
  *
  * A capability declared PRESENT is driven on the real agent binary against the
  * scripted mock, and must work: a scripted tool turn is recorded as a tool

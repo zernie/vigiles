@@ -1,5 +1,5 @@
 /**
- * vigiles — the eval LOCK (the CI staleness gate for evals run on a subscription).
+ * testbud — the eval LOCK (the CI staleness gate for evals run on a subscription).
  *
  * Real-model evals authenticate as your own `claude` CLI on your Claude
  * subscription, so they only run **locally** — never in CI (no metered key, and
@@ -12,7 +12,7 @@
  *
  *   - the eval CACHE ({@link ./eval-cache}) is a LOCAL speed optimization
  *     (gitignored, keyed store, skips the model call when re-scoring `measure`);
- *   - the eval LOCK is a COMMITTED staleness stamp (`.vigiles/eval-locks/<slug>.lock.json`),
+ *   - the eval LOCK is a COMMITTED staleness stamp (`.testbud/eval-locks/<slug>.lock.json`),
  *     reviewed in the git diff, checked in CI without ever touching the model.
  *
  * It is the snapshot/lockfile pattern (`Cargo.lock` + `npm ci`; `jest --ci` /
@@ -20,7 +20,7 @@
  * and CI runs `--check` — recompute the input hash, compare, and fail "stale,
  * re-run `--update`" on a mismatch. The committed diff of `recall: 0.90 → 0.65`
  * IS the quality gate a human reviews. The same integrity-hash-of-inputs idea
- * vigiles already ships in `core/integrity.ts` (compiled markdown) and
+ * testbud already ships in `core/integrity.ts` (compiled markdown) and
  * `core/sidecar.ts` (spec inputs), applied a third time to eval results.
  *
  * Honest scope (no fiction): the lock promises "your committed results match your
@@ -58,18 +58,18 @@ export type LockMode = "off" | "check" | "update";
 
 /**
  * Per-spec lock overrides (additive on `EvalSpec`/`TriggerRateSpec`). Normally the
- * mode comes from the CLI (`eval --check`/`--update` → `VIGILES_EVAL_LOCK`) and
+ * mode comes from the CLI (`eval --check`/`--update` → `TESTBUD_EVAL_LOCK`) and
  * the dir/epoch from defaults/config; set these to drive the lock programmatically
  * (or to point a test at a throwaway dir). Each field falls back to its env/default.
  *
  * @public
  */
 export interface EvalLockOptions {
-  /** Override the lock mode (else `VIGILES_EVAL_LOCK`, else `off`). */
+  /** Override the lock mode (else `TESTBUD_EVAL_LOCK`, else `off`). */
   readonly mode?: LockMode;
-  /** Override the lock directory (else `<cwd>/.vigiles/eval-locks`). */
+  /** Override the lock directory (else `<cwd>/.testbud/eval-locks`). */
   readonly dir?: string;
-  /** Override the behavior epoch (else `VIGILES_EVAL_API_VERSION`, else 1). */
+  /** Override the behavior epoch (else `TESTBUD_EVAL_API_VERSION`, else 1). */
   readonly evalApiVersion?: number;
 }
 
@@ -81,7 +81,7 @@ export interface EvalLockOptions {
 export const LOCK_VERSION = 1;
 
 /** Default directory for committed eval locks (tracked, NOT gitignored). */
-export const DEFAULT_LOCK_DIR = ".vigiles/eval-locks";
+export const DEFAULT_LOCK_DIR = ".testbud/eval-locks";
 
 /**
  * The model-affecting inputs hashed into a lock's `inputsHash`. Everything here
@@ -106,7 +106,7 @@ export interface EvalLockInputs {
    */
   readonly effort?: string | number;
   /**
-   * A hand-bumped behavior epoch the project owns (`.vigilesrc.json`
+   * A hand-bumped behavior epoch the project owns (`.testbudrc.json`
    * `eval.apiVersion`), bumped when a harness-side change YOU made (a CLAUDE.md
    * edit, a global hook) would shift eval outputs but isn't otherwise in the
    * inputs. The escape hatch for "force a re-eval."
@@ -199,7 +199,7 @@ export function readLock(dir: string, name: string): EvalLock | null {
     data = JSON.parse(raw);
   } catch {
     throw new Error(
-      `eval lock: corrupt lock ${path} (invalid JSON) — delete it and re-run \`vigiles eval --update\``,
+      `eval lock: corrupt lock ${path} (invalid JSON) — delete it and re-run \`testbud eval --update\``,
     );
   }
   if (typeof data !== "object" || data === null)
@@ -208,7 +208,7 @@ export function readLock(dir: string, name: string): EvalLock | null {
   if (obj.version !== LOCK_VERSION)
     throw new Error(
       `eval lock: ${path} has unsupported version ${String(obj.version)} ` +
-        `(expected ${String(LOCK_VERSION)}) — re-run \`vigiles eval --update\``,
+        `(expected ${String(LOCK_VERSION)}) — re-run \`testbud eval --update\``,
     );
   // Slug collision guard: two distinct names can normalize to the same file
   // (`foo/bar` and `foo bar` → `foo-bar.lock.json`). A lock whose stored `name`
@@ -235,7 +235,7 @@ export function anyLocksCommitted(dir: string): boolean {
  *
  * No try/catch around the read: `anyLocksCommitted` never had one, and adding a
  * branch here that no test can reach would trade a real coverage line for a
- * defensive case the caller already survives (an unreadable `.vigiles/` is a
+ * defensive case the caller already survives (an unreadable `.testbud/` is a
  * broken checkout, not a state this counter should paper over).
  */
 export function countLocks(dir: string): number {
@@ -271,10 +271,10 @@ export function evalLockNudge(
   if (!isEvalInputFile(filePath)) return null;
   if (!anyLocksCommitted(lockDir)) return null;
   return (
-    `vigiles: you edited ${filePath}, which can change an eval's inputs — a ` +
+    `testbud: you edited ${filePath}, which can change an eval's inputs — a ` +
     `committed eval lock may now be stale. When you're done, run ` +
-    `\`vigiles eval --update\` (local, on your subscription) and commit the ` +
-    `updated lock; CI's \`vigiles eval --check\` will otherwise flag it stale. ` +
+    `\`testbud eval --update\` (local, on your subscription) and commit the ` +
+    `updated lock; CI's \`testbud eval --check\` will otherwise flag it stale. ` +
     `This is a reminder, not a block.`
   );
 }
@@ -330,7 +330,7 @@ export function decideLock(
       kind: "stale",
       reason:
         `eval lock missing for "${name}" — no committed results to verify against. ` +
-        `Run \`vigiles eval --update\` locally (on your subscription) and commit the lock.`,
+        `Run \`testbud eval --update\` locally (on your subscription) and commit the lock.`,
     };
   if (existing.inputsHash !== currentHash)
     return {
@@ -338,7 +338,7 @@ export function decideLock(
       reason:
         `eval lock STALE for "${name}" — the inputs changed since the committed results ` +
         `were recorded (skill/prompts/model/harness/apiVersion). Re-run ` +
-        `\`vigiles eval --update\` locally and commit the updated lock.`,
+        `\`testbud eval --update\` locally and commit the updated lock.`,
     };
   return { kind: "replay", report: existing.report };
 }
@@ -431,26 +431,26 @@ export function formatLockUpdate(
 }
 
 /**
- * Read the lock mode from the environment (`VIGILES_EVAL_LOCK`), set by the CLI's
- * `eval --check` / `--update` flags. A run knob (like `VIGILES_TRIALS`): the CLI
+ * Read the lock mode from the environment (`TESTBUD_EVAL_LOCK`), set by the CLI's
+ * `eval --check` / `--update` flags. A run knob (like `TESTBUD_TRIALS`): the CLI
  * is the only place that should set it. Anything unrecognized → `off`.
  */
 export function lockModeFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): LockMode {
-  const v = env.VIGILES_EVAL_LOCK;
+  const v = env.TESTBUD_EVAL_LOCK;
   return v === "check" || v === "update" ? v : "off";
 }
 
 /**
  * The behavior epoch (`evalApiVersion`) for this run, read from the env the CLI
- * populates from `.vigilesrc.json` `eval.apiVersion`. Default 1. A malformed
+ * populates from `.testbudrc.json` `eval.apiVersion`. Default 1. A malformed
  * value falls back to 1 (never throws) — the lock stays usable.
  */
 export function evalApiVersionFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): number {
-  const raw = env.VIGILES_EVAL_API_VERSION;
+  const raw = env.TESTBUD_EVAL_API_VERSION;
   if (raw === undefined) return 1;
   const n = Number.parseInt(raw, 10);
   return Number.isFinite(n) && n >= 0 ? n : 1;

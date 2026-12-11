@@ -23,7 +23,7 @@ import { test } from "vitest";
 import type { TestFunction, TestOptions } from "vitest";
 
 /** The comma list of binaries a run requires, e.g. `claude,codex`. */
-export const REQUIRE_BINARIES_ENV = "VIGILES_REQUIRE_BINARIES";
+export const REQUIRE_BINARIES_ENV = "TESTBUD_REQUIRE_BINARIES";
 
 /** The binaries {@link REQUIRE_BINARIES_ENV} names, trimmed, empties dropped. */
 export function requiredBinaries(

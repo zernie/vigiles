@@ -6,7 +6,7 @@ Flag a **subagent** (`agents/*.md`) missing a required frontmatter field. Per th
 Claude Code skips the file. With no `name`, a plugin's agent still loads under its
 file name, so the finding says so and names the agent it loads as (a project's own
 file with no `name` is documentation, see below). Same detector
-`vigiles audit` uses (`frontmatterIssues`); one detector, two callers.
+`testbud audit` uses (`frontmatterIssues`); one detector, two callers.
 
 ## Skills are deliberately NOT checked
 
@@ -57,7 +57,7 @@ but with no `description` there is nothing for the model to dispatch on.
 
 | Value              | Behavior                                                      |
 | ------------------ | ------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a missing required field |
+| `"error"`          | `testbud lint` exits non-zero (2) on a missing required field |
 | `"warn"` (default) | Prints a warning, exits 0                                     |
 | `false`            | Skip the check                                                |
 

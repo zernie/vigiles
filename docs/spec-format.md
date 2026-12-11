@@ -1,13 +1,13 @@
 # Spec Format Reference
 
-vigiles specs are TypeScript files (`*.spec.ts`) that compile to markdown instruction files. The spec is the source of truth; the markdown is a build artifact.
+testbud specs are TypeScript files (`*.spec.ts`) that compile to markdown instruction files. The spec is the source of truth; the markdown is a build artifact.
 
 ## Why a spec? — what markdown can't do
 
 Be honest about what a spec is **not** for. The reference checks — does this
 `file()` exist, is this linter rule enabled, is this `cmd()` a real script — do
-**not** need a spec. vigiles runs them on a plain CLAUDE.md via inline
-[`<!-- vigiles:enforce -->` comments](verifying-instruction-files.md#markdown-mode-the-zero-setup-floor), on purpose, as the
+**not** need a spec. testbud runs them on a plain CLAUDE.md via inline
+[`<!-- testbud:enforce -->` comments](verifying-instruction-files.md#markdown-mode-the-zero-setup-floor), on purpose, as the
 on-ramp. If verification is all you want, **stay in markdown**.
 
 A spec earns its place when you cross from **declaring** your harness to
@@ -15,14 +15,14 @@ A spec earns its place when you cross from **declaring** your harness to
 
 1. **A typed _contract with structure_, not a string.** A subagent's
    `result(okShape, errShape)` is a discriminated union of typed fields. It
-   compiles to a `vigiles:ok`/`err` block the runtime emits and a test parses with
+   compiles to a `testbud:ok`/`err` block the runtime emits and a test parses with
    **`experimental_assertAgentOk`** — a real assertion, **no LLM judge** (see
    [railway-subagents.md](railway-subagents.md)). A frontmatter `description:` is a
    flat string; it can't carry a multi-field outcome, and a test has nothing
    deterministic to parse. **This is the differentiator** — the substrate the
    [Test](harness-testing.md) and [Eval](evals.md) tiers build on.
 2. **Checked by a compiler you already run.** Tool names and rule IDs get a red
-   squiggle at edit time via the generated `.d.ts`, before any vigiles command.
+   squiggle at edit time via the generated `.d.ts`, before any testbud command.
    (The JSON-Schema generator gives frontmatter LSP autocomplete too, so this part
    is _partially_ replicable in YAML — but only for flat name fields, not a
    structured contract.)
@@ -57,7 +57,7 @@ floor. See [harness-testing.md](harness-testing.md).
 Use `claude()` to define a CLAUDE.md spec. Export it as the default export.
 
 ```ts
-import { instructionFile, enforce, guidance, file, cmd, ref, prose } from "vigiles/spec";
+import { instructionFile, enforce, guidance, file, cmd, ref, prose } from "testbud/spec";
 
 export default instructionFile({
   target: "CLAUDE.md",          // or "AGENTS.md", or ["CLAUDE.md", "AGENTS.md"]
@@ -85,13 +85,13 @@ target: ["CLAUDE.md", "AGENTS.md"],  // emits both from one spec
 
 Type: `"headed" | "verbatim"`. It sets how `sections` become the file. It defaults to `"headed"`, which writes `# <target>` and then each section under its `## Heading`. `"verbatim"` writes each section exactly as you gave it, its own heading included, one newline apart, and adds no heading of its own. The key then only names the section.
 
-`init` adopts a hand-written file with `layout: "verbatim"`, so `vigiles compile` writes it back byte for byte, plus the integrity header. A verbatim section may hold its own `#` or `##` heading. The length guard below still applies. `layout` is only valid together with `sections`.
+`init` adopts a hand-written file with `layout: "verbatim"`, so `testbud compile` writes it back byte for byte, plus the integrity header. A verbatim section may hold its own `#` or `##` heading. The length guard below still applies. `layout` is only valid together with `sections`.
 
 Each section (and each subagent section) is length-guarded at compile time: a single section over a **generous 200-line default** is rejected as a likely content dump (TypeScript types can't bound a string's length, so the cap lives in the compiler — the ESLint `max-len` precedent). Override per spec with `maxSectionLines` (tighter to enforce your own limit, larger for an intentionally long section); `maxTokens` caps the whole compiled file.
 
 ### Budget warnings: what the line guard cannot see
 
-Two checks run beside the line guard and, by default, print as **warnings** — they never fail a compile, because a budget that blocks adoption of a file you already have is a budget people turn off. The rule that owns them is [`compile-budget`](rules/compile-budget.md): at `"error"` (set by `"extends": "vigiles:recommended"`) they fail the compile, and so does a budget on the whole Rules section.
+Two checks run beside the line guard and, by default, print as **warnings** — they never fail a compile, because a budget that blocks adoption of a file you already have is a budget people turn off. The rule that owns them is [`compile-budget`](rules/compile-budget.md): at `"error"` (set by `"extends": "testbud:recommended"`) they fail the compile, and so does a budget on the whole Rules section.
 
 | check                   | default               | why                                                                                                                                                                                                                   |
 | ----------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,9 +100,9 @@ Two checks run beside the line guard and, by default, print as **warnings** — 
 
 Both are tunable (`0` disables) as options of the `compile-budget` rule: `"compile-budget": ["warn", { "maxEntryChars": 300 }]`.
 
-Why these two shapes and not a total: an instruction file grows one unremarkable entry at a time, and nobody removes one. A total tells you "too big" long after you could act, and names no offender; a per-entry budget names the row at the moment it is added. For the whole-file number — everything the harness loads _without being asked_, which is the figure that actually bills you — run `vigiles audit` and read `Always-loaded instructions`; the rule [`context-creep`](rules/context-creep.md) checks it against the harness's own limit, and above the limit stops it growing past the baseline `vigiles lint --update-baseline` records; to cap it outright set `max`.
+Why these two shapes and not a total: an instruction file grows one unremarkable entry at a time, and nobody removes one. A total tells you "too big" long after you could act, and names no offender; a per-entry budget names the row at the moment it is added. For the whole-file number — everything the harness loads _without being asked_, which is the figure that actually bills you — run `testbud audit` and read `Always-loaded instructions`; the rule [`context-creep`](rules/context-creep.md) checks it against the harness's own limit, and above the limit stops it growing past the baseline `testbud lint --update-baseline` records; to cap it outright set `max`.
 
-<!-- vigiles:ignore -->
+<!-- testbud:ignore -->
 
 ```ts
 sections: {
@@ -135,7 +135,7 @@ commands: {
 Use `experimental_skill()` to define a SKILL.md spec. Compiles to markdown with YAML frontmatter.
 
 ```ts
-import { experimental_skill, file, cmd, ref, prose } from "vigiles/spec";
+import { experimental_skill, file, cmd, ref, prose } from "testbud/spec";
 
 export default experimental_skill({
   name: "example-skill",
@@ -177,10 +177,10 @@ guide (typed outcomes, composing flat workers with `railway()`/`delegate()`,
 asserting deterministically) is **[railway-subagents.md](railway-subagents.md)**;
 this is the field reference.
 
-<!-- vigiles:ignore -->
+<!-- testbud:ignore -->
 
 ```ts
-import { experimental_agent } from "vigiles/spec";
+import { experimental_agent } from "testbud/spec";
 const { result } = experimental_agent;
 
 export default experimental_agent({
@@ -239,11 +239,11 @@ tools; it is not dropped and read as "inherit all".
 ### Required on a compiled file
 
 A skill or subagent spec that compiles to a file must declare `purity`. Without
-it, `vigiles compile` exits `1`, writes nothing, and prints the choices, the
+it, `testbud compile` exits `1`, writes nothing, and prints the choices, the
 narrowest first:
 
 ```
-A skill compiled to a file must declare `purity`; vigiles never chooses it for you.
+A skill compiled to a file must declare `purity`; testbud never chooses it for you.
 Its declared tools fit this level, the narrowest that compiles:
   purity: "pure",
 Keeping how it runs today is an attestation only the skill's owner makes (an agent asks them first):
@@ -258,16 +258,16 @@ the `tools` or keep the file hand-written instead.
 compiled file now ends in one of three states: it lints and audits clean, it
 carries its author's stamped `dangerously-unrestricted` opt-out, or it does not
 compile. Writing the opt-out is the author accepting what the unit can reach;
-`vigiles lint` and `vigiles audit` then stop reporting the trifecta the session
+`testbud lint` and `testbud audit` then stop reporting the trifecta the session
 hands it (see [lethal-trifecta](rules/lethal-trifecta.md#the-authors-opt-out)).
 
 The requirement follows the harness, not the spec: it applies where the selected
 harness reads that kind of file. Codex reads no subagent files, so a subagent
 spec compiled for Codex is not held to it. Agents declared inline in a pipeline
 compile to no file of their own and are not held to it either.
-`vigiles init` writes no spec for a hand-written skill or subagent, neither on a
+`testbud init` writes no spec for a hand-written skill or subagent, neither on a
 bare run nor with `--target=`: the spec would need a `purity`, and the
-`dangerously-unrestricted` opt-out is the author's to write, never vigiles's.
+`dangerously-unrestricted` opt-out is the author's to write, never testbud's.
 The file stays hand-written, and `lint` and `audit` keep reporting the trifecta
 it holds. To manage it as a spec, write the spec yourself with the `purity` you
 choose.
@@ -277,7 +277,7 @@ choose.
 `pure` and `bounded` promise a side-effect surface. Compile also refuses a
 declared level that still leaves all three
 [lethal-trifecta](rules/lethal-trifecta.md) legs standing, with the same reading
-`vigiles lint` uses:
+`testbud lint` uses:
 
 | Refused                                                                                                        | Why                                                                                                                             | Cures                                                                                                                                   |
 | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -296,17 +296,17 @@ The same floor is enforced at three points, weakest-author-effort first:
 
 | Layer                | When                         | How                                                                                                                       |
 | -------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Type** (authoring) | your spec's own `tsc`        | A typed `agent`/`skill` rejects a bad `purity`×`tools` combination at **edit time**, before any vigiles command runs.     |
-| **Compile**          | `vigiles compile`            | `purityViolations` re-checks the declared `tools` against the floor and fails the compile.                                |
-| **Runtime** (gate)   | every tool call, in the loop | the `PreToolUse` purity gate (`decidePurityGate`) denies a bad **live** call, once you wire `vigiles hook-runtime agent`. |
+| **Type** (authoring) | your spec's own `tsc`        | A typed `agent`/`skill` rejects a bad `purity`×`tools` combination at **edit time**, before any testbud command runs.     |
+| **Compile**          | `testbud compile`            | `purityViolations` re-checks the declared `tools` against the floor and fails the compile.                                |
+| **Runtime** (gate)   | every tool call, in the loop | the `PreToolUse` purity gate (`decidePurityGate`) denies a bad **live** call, once you wire `testbud hook-runtime agent`. |
 
 **The type layer is opt-in by import** and a strict ADDITION — it never replaces
 the compile check, which stays the universal backstop. Import `agent` /
-`skill` from **`vigiles/harness/claude-code`** to get the compile-time type error against
+`skill` from **`testbud/harness/claude-code`** to get the compile-time type error against
 the Claude Code tool catalog:
 
 ```ts
-import { experimental_agent } from "vigiles/harness/claude-code";
+import { experimental_agent } from "testbud/harness/claude-code";
 
 experimental_agent({
   name: "r",
@@ -337,7 +337,7 @@ experimental_agent({
 //                                                              ^^^^^^^^^^^ tsc error — MCP is unknown-effect
 ```
 
-The **core** `agent` / `skill` (from `vigiles/spec`, the default import) stay
+The **core** `agent` / `skill` (from `testbud/spec`, the default import) stay
 **harness-agnostic and unconstrained** — they accept any `tools` at any purity,
 and rely on the compile check. That check is what changed: compile now refuses a
 `bounded` unit that lists a shell or an agent starter (`Bash`, `PowerShell`,
@@ -404,26 +404,26 @@ Three builders cover three kinds of constraints. The split mirrors a useful ment
 - **Architectural rules** (boundaries, layering, file pairing) — covered by `enforce()` delegating to ast-grep / Dependency Cruiser / Steiger via the same `enforce()` API.
 - **Prose-only intent** (anything semantic that can't be checked mechanically) — covered by `guidance()`. Lives in the spec for humans and agents to read; no compile-time verdict.
 
-When you're writing a new rule, ask first which category it falls into. If the answer is "I'm not sure how to mechanically check it," that's a `guidance()` rule. If the answer is "some external tool already does this," that's an `enforce()` rule. If it's "vigiles itself should check this at compile or lint time," that's `enforce("vigiles/<name>", ...)` against the built-in catalog (currently `vigiles/orphan-docs`).
+When you're writing a new rule, ask first which category it falls into. If the answer is "I'm not sure how to mechanically check it," that's a `guidance()` rule. If the answer is "some external tool already does this," that's an `enforce()` rule. If it's "testbud itself should check this at compile or lint time," that's `enforce("testbud/<name>", ...)` against the built-in catalog (currently `testbud/orphan-docs`).
 
 ### `enforce(ref, why, options?)`
 
-Declares a rule delegated to an external linter or to a vigiles-internal check. The `ref` accepts template literal types:
+Declares a rule delegated to an external linter or to a testbud-internal check. The `ref` accepts template literal types:
 
 - `${BuiltinLinter}/${string}` where BuiltinLinter is `eslint`, `stylelint`, `ruff`, `clippy`, `pylint`, `rubocop`, `cedar`, `detekt`, `ktlint`, `checkstyle`, or `golangci-lint`
 - `@${scope}/${rule}` for scoped ESLint plugins (e.g., `@typescript-eslint/no-explicit-any`)
-- `vigiles/${string}` for vigiles-internal assertions (e.g., `vigiles/orphan-docs`)
+- `testbud/${string}` for testbud-internal assertions (e.g., `testbud/orphan-docs`)
 
-At compile time, vigiles verifies the rule exists and — for external linters — is enabled in the project's config. For Cedar, presence in a `.cedar` file counts as enabled. For `vigiles/<id>`, existence is checked against a built-in catalog and the actual check runs at lint time. For ESLint, plugins are read from the config ESLint resolves (so a plugin declared inline in a flat config is found), and the enabled state is read across every `files` block, not one file.
+At compile time, testbud verifies the rule exists and — for external linters — is enabled in the project's config. For Cedar, presence in a `.cedar` file counts as enabled. For `testbud/<id>`, existence is checked against a built-in catalog and the actual check runs at lint time. For ESLint, plugins are read from the config ESLint resolves (so a plugin declared inline in a flat config is found), and the enabled state is read across every `files` block, not one file.
 
-A rule compile **verified** renders as `**Enforced by:** ` followed by the rule reference in backticks. Every other `enforce()` renders as `**Claimed (unverified):** ` with the same reference, is left out of the "linter-verified" count, and gets one warning line saying why. That covers `{ verify: false }`, `verifyLinters: false`, a per-linter `false`, catalog-only mode, a rule that exists but that no config block sets, and a linter whose config state vigiles cannot read. A rule that does not exist, or that the config turns off, is still a compile error.
+A rule compile **verified** renders as `**Enforced by:** ` followed by the rule reference in backticks. Every other `enforce()` renders as `**Claimed (unverified):** ` with the same reference, is left out of the "linter-verified" count, and gets one warning line saying why. That covers `{ verify: false }`, `verifyLinters: false`, a per-linter `false`, catalog-only mode, a rule that exists but that no config block sets, and a linter whose config state testbud cannot read. A rule that does not exist, or that the config turns off, is still a compile error.
 
 ```ts
 rules: {
   "no-console-log": enforce("eslint/no-console", "Use structured logger."),
   "no-print": enforce("ruff/T201", "Use logging module."),
   "shell-allowlist": enforce("cedar/shell-allowlist", "Only npm test / npm build via shell."),
-  "no-orphan-docs": enforce("vigiles/orphan-docs", "Every doc must be referenced."),
+  "no-orphan-docs": enforce("testbud/orphan-docs", "Every doc must be referenced."),
 }
 ```
 
@@ -478,13 +478,13 @@ Declares a reactive rule that runs a command when watched files change. Used to 
 ```ts
 rules: {
   "recompile-on-spec-change": guard(
-    { watch: "*.spec.ts", run: "npx vigiles compile" },
+    { watch: "*.spec.ts", run: "npx testbud compile" },
     "Recompile instruction files when any spec changes.",
   ),
   "regen-types-on-config-change": guard(
     {
       watch: ["eslint.config.*", "package.json", "pyproject.toml"],
-      run: "npx vigiles generate types",
+      run: "npx testbud generate types",
     },
     "Regenerate types when linter configs or package.json change.",
   ),
@@ -507,14 +507,14 @@ The compiler only accepts these branded types in path-sensitive positions. This 
 
 ## Configuration
 
-Configuration is JSON, in `.vigilesrc.json` at the repository root; every key is
+Configuration is JSON, in `.testbudrc.json` at the repository root; every key is
 in the [configuration reference](configuration.md). (Earlier docs described a
-`vigiles.config.ts` with `defineConfig()`; nothing ever loaded that file, and
+`testbud.config.ts` with `defineConfig()`; nothing ever loaded that file, and
 `defineConfig` is no longer exported.)
 
 ### Orphan-docs configuration
 
-The orphan-docs check flags markdown files that no other markdown references. It is **opt-in**: it runs only when your `.vigilesrc.json` declares an `orphans` block, because "unreferenced" only signals rot in a hand-cross-linked corpus — not in a nav-managed doc site (Docusaurus/MkDocs), where the page graph lives in config. Its `include` defaults to `docs/`; add your own dirs (e.g. an internal `research/` notes tree) explicitly:
+The orphan-docs check flags markdown files that no other markdown references. It is **opt-in**: it runs only when your `.testbudrc.json` declares an `orphans` block, because "unreferenced" only signals rot in a hand-cross-linked corpus — not in a nav-managed doc site (Docusaurus/MkDocs), where the page graph lives in config. Its `include` defaults to `docs/`; add your own dirs (e.g. an internal `research/` notes tree) explicitly:
 
 ```json
 {
@@ -533,21 +533,21 @@ The orphan-docs check flags markdown files that no other markdown references. It
 - `include` — glob patterns of `.md` files to scan. Defaults to `["docs/**/*.md"]`. Set to `[]` to opt in but scan nothing.
 - To skip some docs, turn `orphan-docs` off for their paths with an [`overrides`](configuration.md#overrides) entry.
 
-`node_modules/**`, `dist/**`, `.vigiles/**`, and `.git/**` are always excluded.
+`node_modules/**`, `dist/**`, `.testbud/**`, and `.git/**` are always excluded.
 
 ## Hash Verification
 
-Every file vigiles compiles carries a SHA-256 hash that vigiles wrote when it generated the file: an instruction file (CLAUDE.md, AGENTS.md) on its first line, a skill (`SKILL.md`) or a subagent file right after its frontmatter:
+Every file testbud compiles carries a SHA-256 hash that testbud wrote when it generated the file: an instruction file (CLAUDE.md, AGENTS.md) on its first line, a skill (`SKILL.md`) or a subagent file right after its frontmatter:
 
 ```html
-<!-- vigiles:sha256:c92312d638af04cf compiled from CLAUDE.md.spec.ts -->
+<!-- testbud:sha256:c92312d638af04cf compiled from CLAUDE.md.spec.ts -->
 ```
 
 The hash covers the full compiled content (excluding the hash line itself), truncated to 16 hex characters.
 
-### `vigiles lint`
+### `testbud lint`
 
-`vigiles lint` recomputes the hash from the current file contents and compares it to the stored value. If they don't match, **someone (or something) edited the compiled file directly** instead of editing the `.spec.ts` source, and `lint` reports the file as modified. This ensures the spec remains the source of truth. `lint` also reports linter rule coverage gaps and suggests guidance rules that could be upgraded to `enforce()`.
+`testbud lint` recomputes the hash from the current file contents and compares it to the stored value. If they don't match, **someone (or something) edited the compiled file directly** instead of editing the `.spec.ts` source, and `lint` reports the file as modified. This ensures the spec remains the source of truth. `lint` also reports linter rule coverage gaps and suggests guidance rules that could be upgraded to `enforce()`.
 
 ### It is not a rule
 
@@ -555,7 +555,7 @@ Integrity is a fixed check, like a parse error in a linter: it always runs, it c
 
 A mismatch is not a finding: it is counted apart, as `fatal`, in the summary line and in `--json`.
 
-Compiled skills and subagents are checked wherever the harness reads them, `.claude/skills/` and `.claude/agents/` included. `vigiles audit` reads the same verdict and lists a hand-edited skill or subagent on its Structure ring, as advisory.
+Compiled skills and subagents are checked wherever the harness reads them, `.claude/skills/` and `.claude/agents/` included. `testbud audit` reads the same verdict and lists a hand-edited skill or subagent on its Structure ring, as advisory.
 
 A file with no stamp is hand-written: it has nothing to check, and `lint` counts it on one `ℹ` line instead of listing it.
 
@@ -565,22 +565,22 @@ A file with no stamp is hand-written: it has nothing to check, and `lint` counts
 Integrity check:
 
   ✓ CLAUDE.md (from CLAUDE.md.spec.ts)
-  ✗ AGENTS.md was edited after it was compiled from AGENTS.md.spec.ts: make the change in the spec and run `vigiles compile AGENTS.md.spec.ts`, or keep the edit and run `vigiles eject AGENTS.md` to make the file hand-written
+  ✗ AGENTS.md was edited after it was compiled from AGENTS.md.spec.ts: make the change in the spec and run `testbud compile AGENTS.md.spec.ts`, or keep the edit and run `testbud eject AGENTS.md` to make the file hand-written
 ```
 
 ### The two cures
 
-- **Keep the spec.** Make the change in the `.spec.ts` and run `vigiles compile <spec>`; the compiled file is regenerated with a fresh stamp.
-- **Keep the edit.** Run `vigiles eject <file>`: the stamp is removed and the file becomes hand-written markdown that you own.
+- **Keep the spec.** Make the change in the `.spec.ts` and run `testbud compile <spec>`; the compiled file is regenerated with a fresh stamp.
+- **Keep the edit.** Run `testbud eject <file>`: the stamp is removed and the file becomes hand-written markdown that you own.
 
 ### A config that still sets `integrity`
 
-Earlier releases had an `integrity` rule. A `.vigilesrc.json` that still sets it keeps loading: the key is ignored and `lint` prints one warning line asking you to remove it.
+Earlier releases had an `integrity` rule. A `.testbudrc.json` that still sets it keeps loading: the key is ignored and `lint` prints one warning line asking you to remove it.
 
 ### What about stale specs?
 
 Integrity catches hand-edits, not staleness. For "did the spec change but compile wasn't re-run?", the answer is:
 
-- **Use `guard()`**: declare a guard rule that runs `vigiles compile` whenever any `.spec.ts` changes. The compile step runs at edit time (Claude Code hook) or commit time (husky), so committed markdown is always fresh.
-- **Use CI**: run `vigiles compile` then `git diff --exit-code`. If the diff isn't empty, someone forgot to recompile.
+- **Use `guard()`**: declare a guard rule that runs `testbud compile` whenever any `.spec.ts` changes. The compile step runs at edit time (Claude Code hook) or commit time (husky), so committed markdown is always fresh.
+- **Use CI**: run `testbud compile` then `git diff --exit-code`. If the diff isn't empty, someone forgot to recompile.
 - **Use `enforce()` / `file()` / `cmd()`**: these already catch disabled rules, missing files, and removed scripts at compile time.

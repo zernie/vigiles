@@ -1,8 +1,8 @@
 /**
- * vigiles — Generator → SKILL.md compiler.
+ * testbud — Generator → SKILL.md compiler.
  *
  * PARKED (2026-08-16). Not part of the public API and not in `docs/skills.md`.
- * It works — `vigiles compile` detects `genSkill(` and routes here (`cli.ts`),
+ * It works — `testbud compile` detects `genSkill(` and routes here (`cli.ts`),
  * verified end-to-end — but `genSkill` / `act` / `checkpoint` / `finish` /
  * `runSkill` are reachable from NO package subpath, so nobody outside this repo
  * can author one. Parked rather than deleted because the code is sound and its
@@ -15,8 +15,8 @@
  * SOURCE with the TypeScript compiler API and render the structure to markdown:
  *
  *   yield act("prose")            → a prose step
- *   yield gate(cmd("npm test"))   → a `vigiles:gate` marker (+ verified ref)
- *   yield result(cmd("npm test")) → a `vigiles:result` marker
+ *   yield gate(cmd("npm test"))   → a `testbud:gate` marker (+ verified ref)
+ *   yield result(cmd("npm test")) → a `testbud:result` marker
  *   if (cond) { … } else { … }    → "### If <cond>" / "### Otherwise"
  *   for / while (…) { … }         → "### Repeat (…)"
  *
@@ -106,9 +106,9 @@ function findYield(node: TS.Node): TS.YieldExpression | null {
 
 function gateMarker(ref: GateRef, terminal: boolean): string {
   const kind = terminal ? "result" : "gate";
-  if (ref.kind === "cmd") return `<!-- vigiles:${kind} "${ref.value}" -->`;
-  if (ref.kind === "role") return `<!-- vigiles:${kind} role:${ref.value} -->`;
-  return `<!-- vigiles:${kind} file:${ref.value} -->`;
+  if (ref.kind === "cmd") return `<!-- testbud:${kind} "${ref.value}" -->`;
+  if (ref.kind === "role") return `<!-- testbud:${kind} role:${ref.value} -->`;
+  return `<!-- testbud:${kind} file:${ref.value} -->`;
 }
 
 function gateLabel(ref: GateRef): string {

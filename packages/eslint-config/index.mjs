@@ -1,10 +1,10 @@
 // @ts-check
 /**
- * The strict lint rules vigiles and paperlint share.
+ * The strict lint rules testbud and paperlint share.
  *
  * `.mjs`, not `.ts`: ESLint loads a config without a build step, and paperlint
- * imports this file by path from `node_modules/vigiles/packages/eslint-config/`.
- * That import is deliberate and private: vigiles' `exports` has no entry for this
+ * imports this file by path from `node_modules/testbud/packages/eslint-config/`.
+ * That import is deliberate and private: testbud' `exports` has no entry for this
  * file, so nobody else should depend on it.
  *
  * The plugins are not bundled. Each repo installs eslint-plugin-boundaries,

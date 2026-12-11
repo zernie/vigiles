@@ -95,7 +95,7 @@ describe("skillResourceIssues", () => {
   });
 
   it("skips an absolute path link", () => {
-    const body = "Load [config](/etc/vigiles/config.json).";
+    const body = "Load [config](/etc/testbud/config.json).";
     expect(run(body, existsOnly())).toEqual([]);
   });
 
@@ -217,12 +217,12 @@ describe("skillResourceIssues", () => {
     });
   });
 
-  it("can be disabled entirely via <!-- vigiles-disable skill-resource-resolves --> (issue #110)", () => {
+  it("can be disabled entirely via <!-- testbud-disable skill-resource-resolves --> (issue #110)", () => {
     // The escape hatch — a skill body that inherently reads as full of
     // illustrative bundle-path examples (a skill-authoring tutorial) can opt
-    // out wholesale, mirroring orphans.ts's `vigiles-disable orphan-docs`.
+    // out wholesale, mirroring orphans.ts's `testbud-disable orphan-docs`.
     const body = [
-      "<!-- vigiles-disable skill-resource-resolves -->",
+      "<!-- testbud-disable skill-resource-resolves -->",
       "Read [the schema](references/schema.md) before editing.",
       "Run `scripts/install.sh` to set up.",
     ].join("\n");
@@ -565,7 +565,7 @@ describe("repoRootOnlyAdvice (#382)", () => {
   it("names the top-level dir to declare in sharedDirs when the path has one", () => {
     expect(repoRootOnlyAdvice(note("scripts/lint/check.sh"))).toBe(
       "resolves only from the repo root, not from the skill directory — it breaks once the skill is installed outside this repository. " +
-        'If repo-root resolution is intended, add "scripts" to sharedDirs in .vigilesrc.json.',
+        'If repo-root resolution is intended, add "scripts" to sharedDirs in .testbudrc.json.',
     );
   });
 

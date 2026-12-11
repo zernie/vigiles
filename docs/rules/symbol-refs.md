@@ -1,7 +1,7 @@
 # `symbol-refs`
 
 A file-qualified symbol mark in an instruction file
-(`` `vigiles:symbol path.ext#symbol` ``, an inline code span) names a file that
+(`` `testbud:symbol path.ext#symbol` ``, an inline code span) names a file that
 exists and defines that symbol. A bare `path.ext#symbol` without the mark is not
 read.
 

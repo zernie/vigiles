@@ -29,42 +29,42 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // module — the old aliasing (`.` + `./spec` on one file, `./e2e` on
 // `./integration`) is gone, so the map here is 1:1 with package.json `exports`.
 const ENTRIES = [
-  { key: ".", name: "vigiles", dts: "dist/entries/index.d.ts" }, // the free testing surface
-  { key: "./spec", name: "vigiles-spec", dts: "dist/entries/spec.d.ts" },
-  { key: "./eval", name: "vigiles-eval", dts: "dist/entries/eval.d.ts" }, // spends money
+  { key: ".", name: "testbud", dts: "dist/entries/index.d.ts" }, // the free testing surface
+  { key: "./spec", name: "testbud-spec", dts: "dist/entries/spec.d.ts" },
+  { key: "./eval", name: "testbud-eval", dts: "dist/entries/eval.d.ts" }, // spends money
   {
     key: "./rule-proof",
-    name: "vigiles-rule-proof",
+    name: "testbud-rule-proof",
     dts: "dist/entries/rule-proof.d.ts",
   },
-  { key: "./hook", name: "vigiles-hook", dts: "dist/entries/hook.d.ts" },
+  { key: "./hook", name: "testbud-hook", dts: "dist/entries/hook.d.ts" },
   {
     key: "./hook/testing",
-    name: "vigiles-hook-testing",
+    name: "testbud-hook-testing",
     dts: "dist/entries/hook/testing.d.ts",
   },
   {
     key: "./fixtures",
-    name: "vigiles-fixtures",
+    name: "testbud-fixtures",
     dts: "dist/entries/fixtures.d.ts",
   },
   {
     key: "./harness/claude-code",
-    name: "vigiles-harness-claude-code",
+    name: "testbud-harness-claude-code",
     dts: "dist/entries/harness/claude-code.d.ts",
   },
   {
     key: "./harness/codex",
-    name: "vigiles-harness-codex",
+    name: "testbud-harness-codex",
     dts: "dist/entries/harness/codex.d.ts",
   },
   {
     key: "./harness/kit",
-    name: "vigiles-harness-kit",
+    name: "testbud-harness-kit",
     dts: "dist/entries/harness/kit.d.ts",
   },
-  { key: "./vitest", name: "vigiles-vitest", dts: "dist/vitest.d.mts" },
-  { key: "./jest", name: "vigiles-jest", dts: "dist/jest.d.ts" },
+  { key: "./vitest", name: "testbud-vitest", dts: "dist/vitest.d.mts" },
+  { key: "./jest", name: "testbud-jest", dts: "dist/jest.d.ts" },
 ];
 
 // 🔴 THIS LIST IS HAND-MAINTAINED, so it can drift from `package.json` exports —

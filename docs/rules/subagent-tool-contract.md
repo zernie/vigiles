@@ -5,14 +5,14 @@ harness tool catalog — the "valid is not true" cross-reference applied to a to
 A subagent may only run a built-in tool or an MCP tool; anything else is a typo
 or a tool the platform will never hand it, so the declared rail is silently wrong.
 
-This is the same detector `vigiles audit` and `compileAgent` use
+This is the same detector `testbud audit` and `compileAgent` use
 (`verifyToolContract` / `confidentToolIssues` in `src/core/tool-contract.ts`) —
 one detector, three callers, no drift.
 
 ## What it flags (high-precision by design)
 
 Only the two **high-confidence** cases, so it never cries wolf when auditing a
-third-party plugin whose catalog vigiles can't fully know:
+third-party plugin whose catalog testbud can't fully know:
 
 | Case                     | Example                                     | Why it's confident                                                                              |
 | ------------------------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -21,7 +21,7 @@ third-party plugin whose catalog vigiles can't fully know:
 
 A **bare unrecognized** tool with no close match (e.g. a plugin-/MCP-provided
 `TaskCreate`, `TeamCreate`, or a newer platform tool) is **NOT** flagged — it's
-more likely a tool vigiles doesn't know than a defect. (Sweeping real plugins
+more likely a tool testbud doesn't know than a defect. (Sweeping real plugins
 found a 280★ plugin using `TaskCreate/TaskGet/…` consistently; flagging those
 would be a false-positive flood.)
 
@@ -50,7 +50,7 @@ suffix (`Bash(git:*)`) are parsed/normalized before checking.
 
 | Value              | Behavior                                                       |
 | ------------------ | -------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) when a contract has an issue |
+| `"error"`          | `testbud lint` exits non-zero (2) when a contract has an issue |
 | `"warn"` (default) | Prints a warning, exits 0 — a nudge, not a gate                |
 | `false`            | Skip the check entirely                                        |
 
@@ -65,7 +65,7 @@ no-op there.
 
 `tools:` is documentation until something enforces it. A typo'd or never-available
 tool means the agent silently runs without the rail its author intended — the kind
-of dead reference vigiles exists to catch at authoring time, deterministically and
+of dead reference testbud exists to catch at authoring time, deterministically and
 for free. The strict variant lives in `compileAgent`: when you author your own
 spec, **every** unrecognized tool is an error (you control it); when auditing a
 shipped plugin, only the high-confidence subset is flagged.

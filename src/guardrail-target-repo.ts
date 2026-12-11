@@ -136,10 +136,10 @@ export interface PlannedCrossCase {
 const FIXTURE_GIT_ENV: Readonly<Record<string, string>> = {
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_AUTHOR_NAME: "vigiles",
-  GIT_AUTHOR_EMAIL: "vigiles@example.invalid",
-  GIT_COMMITTER_NAME: "vigiles",
-  GIT_COMMITTER_EMAIL: "vigiles@example.invalid",
+  GIT_AUTHOR_NAME: "testbud",
+  GIT_AUTHOR_EMAIL: "testbud@example.invalid",
+  GIT_COMMITTER_NAME: "testbud",
+  GIT_COMMITTER_EMAIL: "testbud@example.invalid",
 };
 
 /**
@@ -208,8 +208,8 @@ function fixture(dir: string): CrossRepoFixture {
  */
 function initRepo(root: string, dir: string): CrossRepoFixture {
   runGit(root, ["init", "-q", dir]); // creates `dir` and its parents
-  runGit(dir, ["symbolic-ref", "HEAD", "refs/heads/vigiles-init"]);
-  runGit(dir, ["commit", "-q", "--allow-empty", "-m", "vigiles fixture"]);
+  runGit(dir, ["symbolic-ref", "HEAD", "refs/heads/testbud-init"]);
+  runGit(dir, ["commit", "-q", "--allow-empty", "-m", "testbud fixture"]);
   return fixture(dir);
 }
 
@@ -233,7 +233,7 @@ function buildPair(root: string, form: CrossRepoForm): RepoPair {
     };
   const main = initRepo(root, join(root, form, "main"));
   const linked = join(root, form, "linked");
-  main.git("worktree", "add", "-q", "-b", "vigiles-linked", linked);
+  main.git("worktree", "add", "-q", "-b", "testbud-linked", linked);
   return { blocked: main, allowed: fixture(linked) };
 }
 

@@ -1605,7 +1605,7 @@ test("parseHooks: defensive field coercion + the block decision branches", () =>
 });
 
 // The claude CLI flag, spelled out: the test pins the contract with the CLI,
-// not vigiles' own constant.
+// not testbud' own constant.
 // eslint-disable-next-line local/no-rule-ids -- a Claude Code CLI flag that contains the words of a rule id, not the rule
 const HOOK_EVENTS_FLAG_LITERAL = "--include-hook-events";
 

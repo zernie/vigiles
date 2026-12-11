@@ -4,7 +4,7 @@
  * lives outside it) into the run directory, then digest the copy.
  *
  * The rule: the USER's own git, with the user's own config, decides which
- * paths are copied; vigiles decides nothing about ignores and runs nothing
+ * paths are copied; testbud decides nothing about ignores and runs nothing
  * that hashes or filters in the user's repo.
  *
  * - Listing (`./snapshot-git.io.ts` `user`): `ls-files -s` (tracked, with
@@ -53,7 +53,7 @@ import {
   SnapshotRefusal,
   split0,
   user,
-  vigiles,
+  testbud,
 } from "./snapshot-git.io.js";
 
 /** A copy's digest (its git tree id), or why it could not be made. */
@@ -123,7 +123,7 @@ const FIXED_DATE = "2000-01-01T00:00:00Z";
 
 /** The tree id of `dest`, committed in the copy with a fixed author and date. */
 function digest(dest: string): string {
-  const base = vigiles(dest);
+  const base = testbud(dest);
   const call = {
     ...base,
     env: {
@@ -137,7 +137,7 @@ function digest(dest: string): string {
   const index = { ...call, input: files.join("\0") };
   git(index, ["update-index", "--add", "-z", "--stdin"]);
   const tree = git(call, ["write-tree"]).toString("utf-8").trim();
-  const commit = git(call, ["commit-tree", tree, "-m", "vigiles snapshot"]);
+  const commit = git(call, ["commit-tree", tree, "-m", "testbud snapshot"]);
   git(call, ["update-ref", "HEAD", commit.toString("utf-8").trim()]);
   return tree;
 }

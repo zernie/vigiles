@@ -19,12 +19,12 @@
  * MULTI-LINTER by shape, ESLint-first by data. The matcher is linter-agnostic;
  * each mapping is keyed by linter, so adding Ruff / Clippy / Pylint / RuboCop /
  * Stylelint is additive DATA (a curation task), not a refactor. The OPT-IN tier
- * should resolve "is this rule enabled" via vigiles's existing multi-linter
+ * should resolve "is this rule enabled" via testbud's existing multi-linter
  * `checkLinterRule` engine (which execs the config) — kept out of this
  * exec-free, foreign-safe surface on purpose.
  */
 
-/** Linters vigiles's cross-reference engine already understands. */
+/** Linters testbud's cross-reference engine already understands. */
 export type LinterName =
   | "eslint"
   | "ruff"

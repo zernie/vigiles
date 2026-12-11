@@ -64,13 +64,13 @@ test("an invented event is REPORTED, not silently accepted", () => {
     const issues = verifyHookEvents([invented], d);
     assert.equal(issues.length, 1, `${invented} produced no finding`);
     assert.equal(issues[0].severity, "advisory");
-    assert.match(issues[0].message, /not in vigiles's/);
+    assert.match(issues[0].message, /not in testbud's/);
   }
 });
 
-test("an unrecognised event blames vigiles's capture, not the repo", () => {
+test("an unrecognised event blames testbud's capture, not the repo", () => {
   const [issue] = verifyHookEvents(["OnFileSave"], d);
-  assert.match(issue.message, /vigiles is out of date — not your config/);
+  assert.match(issue.message, /testbud is out of date — not your config/);
   assert.match(issue.message, /claude-code 2\.1\.233/);
 });
 
@@ -82,7 +82,7 @@ test("a close typo still gets its did-you-mean", () => {
 
 // --- the severity split: advisories must never reach the grade -------------
 
-test("an unrecognised event vigiles may simply not know is advisory", () => {
+test("an unrecognised event testbud may simply not know is advisory", () => {
   // No near name at all → this could be newer than our capture, so it must not
   // cost a grade. `PreToolUSe` is excluded here on purpose: see the next test.
   const issues = verifyHookEvents(["OnFileSave", "XYZ", "TotallyMadeUp"], d);

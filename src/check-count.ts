@@ -1,6 +1,6 @@
 /**
- * vigiles — the CHECK COUNTER: the channel a `*.harness.*` / `*.eval.*` script
- * uses to tell `vigiles test` / `vigiles eval` how much it actually did.
+ * testbud — the CHECK COUNTER: the channel a `*.harness.*` / `*.eval.*` script
+ * uses to tell `testbud test` / `testbud eval` how much it actually did.
  *
  * 🔴 WHY THIS EXISTS. The runner knew exit codes and nothing else, so a script
  * that ran NOTHING was indistinguishable from one that ran and passed. Measured
@@ -18,14 +18,14 @@
  * This is the same distinction `assertNoWrite` already draws between `undefined`
  * and `[]`: "nobody looked" and "nothing happened" must not print the same.
  *
- * HOW IT REPORTS. `vigiles test` puts a scratch path in `VIGILES_CHECK_COUNT_FILE`
+ * HOW IT REPORTS. `testbud test` puts a scratch path in `TESTBUD_CHECK_COUNT_FILE`
  * before spawning each script; on exit, a script that loaded this module writes
  * its count there. A FILE, not stdout, because the runner inherits stdio so the
  * script's own report streams live — there is no stream left to parse. Not an
  * exit code either: those already carry pass/skip/fail, and overloading one would
  * make a real failure ambiguous.
  *
- * WHAT COUNTS AS A CHECK: an observation vigiles can see the script make — a run
+ * WHAT COUNTS AS A CHECK: an observation testbud can see the script make — a run
  * through one of the tiers (`runHook`, `runHarnessTest`, `runEval`, …), an
  * in-process compiled-hook decision asserted, or an explicit {@link recordCheck}
  * from a harness that asserts some other way (`node:assert`, a runner's
@@ -35,7 +35,7 @@
  * tool avoids.
  *
  * WHAT A MISSING COUNT MEANS: nothing at all. A script that never imports
- * `vigiles` cannot report, so the runner sees no file and treats it
+ * `testbud` cannot report, so the runner sees no file and treats it
  * exactly as before — a plain pass. Silence is the legacy branch, never a
  * verdict; only a count of literally zero is a finding. (The alternative —
  * force-loading this module into every child with `node --import` so silence
@@ -58,7 +58,7 @@
  * - **Derived, never declared.** The probe comes from what the tier already knew
  *   it was pointed at: the command string `runScript`/`runHook` executed, the
  *   Skill/hook events in a run's transcript. A field an AUTHOR fills in would be
- *   the retired `vigiles:covers` marker with extra steps — a claim about a test,
+ *   the retired `testbud:covers` marker with extra steps — a claim about a test,
  *   made by the person who wrote the test.
  * - **A probe is a REFERENCE, not a verdict.** Resolving `hooks/pre-edit.sh` or
  *   `plugin:argument-arc` to a repo surface needs discovery, which this module
@@ -77,15 +77,15 @@ import { writeFileSync } from "node:fs";
  * Env var naming the file a script writes its check count to. Set per-script by
  * the runner (`runScripts`), read once here at import.
  */
-export const CHECK_COUNT_ENV = "VIGILES_CHECK_COUNT_FILE";
+export const CHECK_COUNT_ENV = "TESTBUD_CHECK_COUNT_FILE";
 
 /**
  * The counter lives on the global registry, not in module scope, so two copies
- * of vigiles loaded in one child (a global CLI plus a local dependency, say)
+ * of testbud loaded in one child (a global CLI plus a local dependency, say)
  * share ONE count instead of one copy counting while the other reports zero.
  * The cheap version of that bug is a false "this file verified nothing".
  */
-const STATE = Symbol.for("vigiles.check-count");
+const STATE = Symbol.for("testbud.check-count");
 
 /**
  * How a tier came to name a surface. Not a strength ranking — a statement of
@@ -98,7 +98,7 @@ const STATE = Symbol.for("vigiles.check-count");
  *   the only honest attribution: what was INSTALLED is a set, what RAN is one.
  *
  * There is deliberately NO author-declared origin. A `surface:` field on a spec
- * would be `vigiles:covers` with extra steps — a claim about a test written by
+ * would be `testbud:covers` with extra steps — a claim about a test written by
  * whoever wrote the test — and that tier was removed after its first real use
  * declared a conformance lint over 21 skills as coverage of all 21.
  */
@@ -126,7 +126,7 @@ interface CountState {
 function state(): CountState {
   const g = globalThis as unknown as Record<symbol, CountState | undefined>;
   const s = (g[STATE] ??= { count: 0, armed: false, surfaces: new Map() });
-  // Two copies of vigiles can share one process (a global CLI plus a local
+  // Two copies of testbud can share one process (a global CLI plus a local
   // dependency), and the OLDER copy's state object has no `surfaces` at all.
   // Without this, the newer copy's first probe throws inside a user's test run.
   s.surfaces ??= new Map();
@@ -138,7 +138,7 @@ function state(): CountState {
  *
  * The tiers call it themselves, so an ordinary harness never needs to. Call it
  * directly when you assert some OTHER way — `node:assert`, vitest's `expect`, a
- * hand-rolled comparison — and want those visible to `vigiles test` instead of
+ * hand-rolled comparison — and want those visible to `testbud test` instead of
  * leaving it to conclude the file did nothing.
  *
  * @public
@@ -165,7 +165,7 @@ export function checksRecorded(): number {
 /**
  * Record that this run exercised the surface `ref` names. Called by the TIERS
  * from what they were pointed at — never by a harness author, because a field an
- * author fills in is a claim, not a measurement (that was `vigiles:covers`, and
+ * author fills in is a claim, not a measurement (that was `testbud:covers`, and
  * it was removed for exactly this reason).
  *
  * Deduped: a harness that fires the same hook forty times names it once.
@@ -185,7 +185,7 @@ export function surfacesRecorded(): readonly SurfaceProbe[] {
 }
 
 /**
- * Reset the counter, the probes AND the armed flag. For vigiles's own tests,
+ * Reset the counter, the probes AND the armed flag. For testbud's own tests,
  * which drive {@link armCheckReport} with fakes several times in one process; a
  * harness script has no use for it.
  */

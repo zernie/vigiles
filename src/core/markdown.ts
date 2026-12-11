@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url); /**
- * vigiles — the ONE markdown-structure helper.
+ * testbud — the ONE markdown-structure helper.
  *
  * Every place that needs to know "is this source line inside a fenced code
  * block?" routes through here, so no detector hand-rolls a fence toggle again.
@@ -379,7 +379,7 @@ export interface MarkdownRef {
  *     See [`references/dataverse-reference.md` § Setting Lookups](../add-dataverse/references/dataverse-reference.md#setting-lookups)
  *
  * The DESTINATION resolves — the file is 23KB and present. The backtick span in
- * the link's TEXT is a human-readable label for it. vigiles reported the label
+ * the link's TEXT is a human-readable label for it. testbud reported the label
  * as a missing bundled resource, i.e. it accused a correct link of being broken
  * by reading the half of it that is display. The same shape cost
  * `rohitg00/pro-workflow` a second false accusation.

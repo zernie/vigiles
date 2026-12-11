@@ -34,7 +34,7 @@ export interface HostTls {
 /** A CA for one run, and `host`'s certificate signed by it; the CA's key does not outlive the call. */
 export function mintHostTls(host: string): HostTls {
   const ca = generateCa({
-    cn: "vigiles mock model (one run)",
+    cn: "testbud mock model (one run)",
     validityDays: 2,
   });
   const leaf = mintLeafCert(

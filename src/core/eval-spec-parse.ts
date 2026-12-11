@@ -11,7 +11,7 @@
  *
  * zod lives HERE and not in `stub-rules.ts`: the stub process reads its rules
  * once per `gh` call and must not pay for a schema library; the rules file it
- * reads is this parse's output, written by vigiles.
+ * reads is this parse's output, written by testbud.
  */
 import { z } from "zod";
 

@@ -1,13 +1,13 @@
 /**
- * vigiles generate-schema — emit a JSON Schema for `vigiles:` frontmatter.
+ * testbud generate-schema — emit a JSON Schema for `testbud:` frontmatter.
  *
  * Sibling of `generate-types` (which emits a `.d.ts` for the spec.ts path).
- * This emits `.vigiles/schema.json` so a YAML LSP can autocomplete rule
+ * This emits `.testbud/schema.json` so a YAML LSP can autocomplete rule
  * names and squiggle typos in markdown frontmatter:
  *
  *   ---
- *   # yaml-language-server: $schema=./.vigiles/schema.json
- *   vigiles:
+ *   # yaml-language-server: $schema=./.testbud/schema.json
+ *   testbud:
  *     enforce:
  *       - rule: eslint/no-consolee   # red squiggle in VS Code
  *   ---
@@ -27,8 +27,8 @@ export interface GenerateSchemaOptions {
   /** The repo root. Required: no cwd fallback. */
   readonly basePath: string;
   /**
-   * Custom linters from `.vigilesrc.json` (`rulesDir`-backed). These aren't
-   * auto-discovered by `generate-types`, but `vigiles lint` resolves their
+   * Custom linters from `.testbudrc.json` (`rulesDir`-backed). These aren't
+   * auto-discovered by `generate-types`, but `testbud lint` resolves their
    * rules via `checkLinterRule`, so the schema enum must include them too —
    * otherwise the YAML LSP false-flags a rule that CI accepts.
    */
@@ -49,7 +49,7 @@ export interface GenerateSchemaResult {
 /**
  * Rule references for config-declared custom linters. Mirrors
  * `checkLinterRule`'s rulesDir lookup (any file `<rule>.*` is a rule) so the
- * enum matches what `vigiles lint` accepts for these linters.
+ * enum matches what `testbud lint` accepts for these linters.
  */
 function customRuleRefs(
   basePath: string,
@@ -71,7 +71,7 @@ function customRuleRefs(
 }
 
 /**
- * Build a JSON Schema for the `vigiles:` frontmatter block from the
+ * Build a JSON Schema for the `testbud:` frontmatter block from the
  * project's discovered linter rules. When no rules are discoverable the
  * `rule` field falls back to a freeform string so the schema never
  * false-flags a valid reference.
@@ -105,18 +105,18 @@ export function generateSchema(
 
   const schema: Record<string, unknown> = {
     $schema: "http://json-schema.org/draft-07/schema#",
-    $id: "https://vigiles.dev/frontmatter.schema.json",
-    title: "vigiles frontmatter",
-    description: "vigiles enforce rules declared in markdown YAML frontmatter.",
+    $id: "https://testbud.dev/frontmatter.schema.json",
+    title: "testbud frontmatter",
+    description: "testbud enforce rules declared in markdown YAML frontmatter.",
     type: "object",
     properties: {
-      vigiles: {
+      testbud: {
         type: "object",
         additionalProperties: false,
         properties: {
           enforce: {
             type: "array",
-            description: "Linter rules to enforce, verified by `vigiles lint`.",
+            description: "Linter rules to enforce, verified by `testbud lint`.",
             items: {
               type: "object",
               additionalProperties: false,
@@ -138,13 +138,13 @@ export function generateSchema(
           files: {
             type: "array",
             description:
-              "File paths referenced by this instruction file, verified to exist by `vigiles lint`.",
+              "File paths referenced by this instruction file, verified to exist by `testbud lint`.",
             items: { type: "string" },
           },
           commands: {
             type: "array",
             description:
-              "Commands (npm scripts / script-runner invocations) referenced here, verified by `vigiles lint`.",
+              "Commands (npm scripts / script-runner invocations) referenced here, verified by `testbud lint`.",
             items: { type: "string" },
           },
         },

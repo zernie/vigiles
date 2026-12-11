@@ -2,7 +2,7 @@
   "strengthen": {
     "prompts": [
       "Harden my spec: which guidance rules could become enforce()?",
-      "Can you make my vigiles guidance() rules enforceable by finding matching linter rules?",
+      "Can you make my testbud guidance() rules enforceable by finding matching linter rules?",
       "Strengthen the rules in my CLAUDE.md — upgrade the guidance ones where a linter rule exists."
     ]
   },

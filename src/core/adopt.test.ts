@@ -38,7 +38,7 @@ import {
   makeTmpDir,
 } from "./test-utils.js";
 
-/** Compile an adopted file the way `vigiles init` does, returning the markdown
+/** Compile an adopted file the way `testbud init` does, returning the markdown
  *  + errors. Pure (sections-only specs touch no linter/fs). */
 async function recompile(markdown: string, target = "CLAUDE.md") {
   const spec = adoptToSpec(markdown, target);
@@ -226,11 +226,11 @@ describe("adoptMarkdown — generated source", () => {
 
   it("declares the verbatim layout, emits empty rules, and never infers a rule", () => {
     const { source } = adoptMarkdown(`# CLAUDE.md\n\n## A\n\nx\n`, "CLAUDE.md");
-    expect(source).toContain('import { instructionFile } from "vigiles/spec"');
+    expect(source).toContain('import { instructionFile } from "testbud/spec"');
     expect(source).toContain('layout: "verbatim",');
     expect(source).toContain("rules: {},");
     // No rule is INFERRED: no enforce/guidance import.
-    expect(source).not.toContain('"vigiles/spec";\nimport');
+    expect(source).not.toContain('"testbud/spec";\nimport');
   });
 
   it("escapes backticks, ${} and carriage returns in the template literal", () => {
@@ -393,7 +393,7 @@ describe("renderSection picks the template form from the parts", () => {
     );
     expect(source).toContain('${dir("health/")}');
     expect(source).toContain(
-      'import { instructionFile, prose, dir } from "vigiles/spec";',
+      'import { instructionFile, prose, dir } from "testbud/spec";',
     );
     expect(adoptedRefs).toEqual(["health/"]);
   });
@@ -449,13 +449,13 @@ afterAll(() => {
   dirs.forEach(cleanupTmpDir);
 });
 
-/** A project with vigiles linked, one file and one directory the MD names. */
+/** A project with testbud linked, one file and one directory the MD names. */
 function project(): string {
   const dir = makeTmpDir("adopt-compile");
   dirs.push(dir);
   writeFileSync(join(dir, "package.json"), '{ "name": "fixture" }\n');
   mkdirSync(join(dir, "node_modules"));
-  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
   mkdirSync(join(dir, "src"));
   writeFileSync(join(dir, "src", "a.ts"), "export {};\n");
   mkdirSync(join(dir, "health"));
@@ -499,7 +499,7 @@ describe("an adopted spec compiles through the real CLI", () => {
     const dir = project();
     const r = compile(
       dir,
-      'import { instructionFile, file } from "vigiles/spec";\n' +
+      'import { instructionFile, file } from "testbud/spec";\n' +
         "export default instructionFile({\n" +
         '  sections: { A: `See ${file("src/a.ts")}.` },\n' +
         "  rules: {},\n" +

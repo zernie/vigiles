@@ -163,11 +163,11 @@ async function installedModule(
   dir: string,
   distPath: string,
 ): Promise<Record<string, unknown>> {
-  const file = join(dir, "node_modules", "vigiles", "dist", distPath);
+  const file = join(dir, "node_modules", "testbud", "dist", distPath);
   return (await import(pathToFileURL(file).href)) as Record<string, unknown>;
 }
 
-/** The install recipe `vigiles test` runs on a GitHub-hosted runner, from the tarball itself. */
+/** The install recipe `testbud test` runs on a GitHub-hosted runner, from the tarball itself. */
 async function githubHostedInstall(dir: string): Promise<readonly string[]> {
   const mod = await installedModule(dir, "core/ci-sandbox-setup.js");
   const cmds = mod["GITHUB_HOSTED_INSTALL"];
@@ -378,7 +378,7 @@ const UBUNTU = { os: "linux", distro: "ubuntu", root: false } as const;
 /**
  * A container shares the runner's kernel, so the runner's AppArmor restriction on user
  * namespaces reaches into it, `--privileged` included: srt's seccomp helper cannot make
- * its nested namespace there (`apply-seccomp: write /proc/self/setgroups`). vigiles names
+ * its nested namespace there (`apply-seccomp: write /proc/self/setgroups`). testbud names
  * that as `host-apparmor-userns`, whose cure is on the host, so a row that tests what a
  * CONTAINER lacks lifts it on the host first. Row 6, on its own runner, keeps it on.
  */
@@ -395,19 +395,19 @@ async function installSandboxOnHost(dir: string): Promise<void> {
 }
 
 const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
-  // Stock runner, `vigiles test`: its preflight installs the sandbox, then the run is confined.
+  // Stock runner, `testbud test`: its preflight installs the sandbox, then the run is confined.
   "4a": async (ctx) => {
     const dir = makeProject(ctx, "4a");
     installOnHost(dir, ctx);
     harnessFile(dir, "sandbox.harness.mjs", "standard");
-    const out = join(dir, "report-vigiles-test.json");
-    const t = sh("vigiles-test", "npx vigiles test sandbox.harness.mjs", {
+    const out = join(dir, "report-testbud-test.json");
+    const t = sh("testbud-test", "npx testbud test sandbox.harness.mjs", {
       cwd: dir,
       env: { ...disposable(), VIG_PROBE_OUT: out },
     });
     return [{ ...t, report: readReport(out) }, sh("bwrap-after", BWRAP_CHECK)];
   },
-  // Stock runner, plain node (no `vigiles test`, so no preflight): notice and refusal.
+  // Stock runner, plain node (no `testbud test`, so no preflight): notice and refusal.
   "4b": async (ctx) => {
     const dir = makeProject(ctx, "4b");
     installOnHost(dir, ctx);
@@ -427,8 +427,8 @@ const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
     const env = { ...disposable(), RUNNER_ENVIRONMENT: "self-hosted" };
     return [
       sh("bwrap-before", BWRAP_CHECK),
-      sh("mock", "npx vigiles test mock.harness.mjs", { cwd: dir, env }),
-      sh("battery", "npx vigiles test battery.harness.mjs", { cwd: dir, env }),
+      sh("mock", "npx testbud test mock.harness.mjs", { cwd: dir, env }),
+      sh("battery", "npx testbud test battery.harness.mjs", { cwd: dir, env }),
       sh("bwrap-after", BWRAP_CHECK),
     ];
   },
@@ -447,14 +447,14 @@ const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
       ];
     });
   },
-  // A container on a GitHub-hosted job: `vigiles test` prints a notice and installs nothing.
+  // A container on a GitHub-hosted job: `testbud test` prints a notice and installs nothing.
   "4e": async (ctx) => {
     const dir = makeProject(ctx, "4e");
     harnessFile(dir, "hook.harness.mjs", "hook-only");
     return withContainer(new Container(ctx, "node:22-slim", dir), (c) => {
       c.installTarball();
       return [
-        c.exec("vigiles-test", "npx vigiles test hook.harness.mjs", {
+        c.exec("testbud-test", "npx testbud test hook.harness.mjs", {
           GITHUB_ACTIONS: "true",
           RUNNER_ENVIRONMENT: "github-hosted",
         }),
@@ -563,7 +563,7 @@ const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
       new Container(ctx, image, dir, ["--network", "none", "--privileged"]),
       (c) => [
         c.probe("probe", dir, "standard"),
-        c.exec("eval", "npx vigiles eval preflight.eval.mjs", {
+        c.exec("eval", "npx testbud eval preflight.eval.mjs", {
           ANTHROPIC_API_KEY: "sk-ant-scenario-dummy",
         }),
       ],
@@ -598,7 +598,7 @@ const RUNNERS: Readonly<Record<ScenarioId, Runner>> = {
 };
 
 /** A local/none eval: its preflight must refuse before any trial when no host is reachable. */
-const PREFLIGHT_EVAL = `import { defineEval } from "vigiles";
+const PREFLIGHT_EVAL = `import { defineEval } from "testbud";
 export default defineEval({
   runEval: {
     env: { kind: "local", inherit: "none" },
@@ -717,7 +717,7 @@ function makeCerts(dir: string): void {
   const o = (args: string): void =>
     must(`openssl ${args.split(" ")[0]}`, `openssl ${args}`, { cwd: dir });
   o(
-    "req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj /CN=vigiles-scenario-ca",
+    "req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj /CN=testbud-scenario-ca",
   );
   o(
     "req -newkey rsa:2048 -nodes -keyout server.key -out server.csr -subj /CN=allowed.test",
@@ -765,7 +765,7 @@ async function main(): Promise<number> {
     );
     return 2;
   }
-  const work = mkdtempSync(join(tmpdir(), "vigiles-sbx-"));
+  const work = mkdtempSync(join(tmpdir(), "testbud-sbx-"));
   const tarball =
     values.tarball !== undefined ? resolve(values.tarball) : packTarball(work);
   const ctx: Ctx = { tarball, work };

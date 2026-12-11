@@ -15,9 +15,9 @@ import {
 import { VERBS } from "./cli-commands.js";
 
 describe("verbMentioned", () => {
-  it("counts `vigiles <verb>` and `npx vigiles <verb>`", () => {
-    expect(verbMentioned("audit", "Run `npx vigiles audit ./x`.")).toBe(true);
-    expect(verbMentioned("audit", "Then vigiles audit reports it.")).toBe(true);
+  it("counts `testbud <verb>` and `npx testbud <verb>`", () => {
+    expect(verbMentioned("audit", "Run `npx testbud audit ./x`.")).toBe(true);
+    expect(verbMentioned("audit", "Then testbud audit reports it.")).toBe(true);
   });
 
   it("counts a backtick-prefixed verb", () => {
@@ -37,7 +37,7 @@ describe("verbMentioned", () => {
 
 describe("findUndocumentedVerbs", () => {
   it("flags a verb absent from all docs", () => {
-    const docs = [{ path: "a.md", content: "Run `npx vigiles audit`." }];
+    const docs = [{ path: "a.md", content: "Run `npx testbud audit`." }];
     const undoc = findUndocumentedVerbs(docs, ["audit", "lint"], []);
     expect(undoc).toEqual(["lint"]);
   });

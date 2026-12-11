@@ -1,9 +1,9 @@
 /**
- * The edit-time `untested-skill` nudge must obey the SAME `.vigilesrc.json` the
+ * The edit-time `untested-skill` nudge must obey the SAME `.testbudrc.json` the
  * linter obeys — driven through the REAL built CLI, because the defect was in
  * the wiring and nowhere else.
  *
- * Reproduced 2026-08-12 on the fixtures below (`vigiles hook-runtime
+ * Reproduced 2026-08-12 on the fixtures below (`testbud hook-runtime
  * eval-lock-nudge`, the PostToolUse entry point):
  *
  *   rules: { "untested-skill": false }
@@ -33,7 +33,7 @@ import { makeTmpDir, cleanupTmpDir } from "./core/test-utils.js";
 // __dirname is src/ when vitest resolves the .ts source → ".." is the repo root.
 const CLI = resolve(import.meta.dirname, "..", "dist", "cli.js");
 const SKILL = ".claude/skills/demo/SKILL.md";
-/** How `vigiles lint` prints an untested skill on stdout (the finding + fix). */
+/** How `testbud lint` prints an untested skill on stdout (the finding + fix). */
 /** The skill's folder, as an `overrides` glob. */
 const SKILL_FOLDER = `${SKILL.slice(0, SKILL.lastIndexOf("/"))}/**`;
 const UNTESTED_IN_LINT = /skill \.claude\/skills\/demo\/SKILL\.md — add e\.g\./;
@@ -46,7 +46,7 @@ function write(rel: string, body: string): void {
   writeFileSync(abs, body);
 }
 
-/** `vigiles lint`'s stdout — the command exits non-zero on findings. */
+/** `testbud lint`'s stdout — the command exits non-zero on findings. */
 function lint(): string {
   try {
     return execFileSync("node", [CLI, "lint"], {
@@ -95,7 +95,7 @@ test("the control: with no config, lint and the nudge both say untested", () => 
 
 test("a DISABLED untested-skill rule silences the nudge, as it silences lint", () => {
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({ rules: { "untested-skill": false } }),
   );
   assert.doesNotMatch(lint(), UNTESTED_IN_LINT);
@@ -110,7 +110,7 @@ test("…and disabling it for SKILLS only still leaves the other rules alone", (
   // The scoping half: `untested-hook` is untouched, so the nudge must not be
   // silenced by a blanket "any rule off" reading — it is silent for THIS edit
   // because the SKILL kind is off.
-  const program = ".vigiles/hooks/a.hook.mjs";
+  const program = ".testbud/hooks/a.hook.mjs";
   write(program, "");
   write(
     ".claude/settings.json",
@@ -131,12 +131,12 @@ test("…and disabling it for SKILLS only still leaves the other rules alone", (
     }),
   );
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({ rules: { "untested-skill": false } }),
   );
   assert.match(
     lint(),
-    /hook \.vigiles\/hooks\/a\.hook\.mjs — add/,
+    /hook \.testbud\/hooks\/a\.hook\.mjs — add/,
     "the hook rule still reports",
   );
   assert.equal(nudge(), "", "but an edited SKILL.md is not nudged");
@@ -147,7 +147,7 @@ test("a configured testGlob counts as coverage for the nudge too", () => {
   // must see the SAME covering file lint sees, and move on to the eval gap.
   write(".claude/skills/demo/demo.check.mjs", "// covers demo\n");
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: { "untested-skill": ["warn", { include: ["**/*.check.mjs"] }] },
     }),
@@ -168,7 +168,7 @@ test("a configured testGlob counts as coverage for the nudge too", () => {
 
 test("an `overrides` entry turning the rule OFF for the skill's folder silences both", () => {
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       overrides: [
         {
@@ -186,7 +186,7 @@ test("…and one turning it ON for that folder, with the rule off, makes both re
   // The inverse direction, so the test cannot pass by reading overrides in only
   // one direction: here the config ADDS the finding the rule alone would not.
   write(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: { "untested-skill": false },
       overrides: [
@@ -206,7 +206,7 @@ test("…and one turning it ON for that folder, with the rule off, makes both re
 // 🔴 Reproduced 2026-08-12. `skillTestNudge` was called with `basePath` alone, so
 // `test-coverage.ts` fell back to `claudeCodeLayout`. In a Codex repo whose only
 // surface is the harness's skills dir, discovery returned ZERO surfaces, the
-// edited skill matched nothing, and the hook said nothing at all — while `vigiles
+// edited skill matched nothing, and the hook said nothing at all — while `testbud
 // lint`, which threads `adapter.layout` into the very same function, reported that
 // skill as untested. Silence is the worst failure mode a nudge has: nobody goes
 // looking for a message that never arrives.
@@ -255,14 +255,14 @@ test("…and the Claude Code repo it used to assume is completely unaffected", (
 //
 // Measured on 2c0ada7: with a harness beside the ROOT `skills/x` and nothing
 // beside `plugins/p/skills/x`, editing the nested one returned
-//   "vigiles: you edited skills/x/SKILL.md. A deterministic test covers it…"
+//   "testbud: you edited skills/x/SKILL.md. A deterministic test covers it…"
 // — the root skill's coverage, reported as the edited skill's. The match was a
 // suffix (`target.endsWith("/" + s.path)`), and only the root bundle was scanned.
 // ---------------------------------------------------------------------------
 const NESTED = "plugins/p/skills/x/SKILL.md";
 
 function twoBundles(config: object): void {
-  write(".vigilesrc.json", JSON.stringify(config));
+  write(".testbudrc.json", JSON.stringify(config));
   write(
     "skills/x/SKILL.md",
     "---\nname: x\ndescription: root x\n---\n\nBody.\n",

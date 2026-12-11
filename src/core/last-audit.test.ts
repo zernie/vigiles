@@ -1,6 +1,6 @@
 /**
  * The "last audit N days ago" record (#475): `audit` stamps a local file under
- * `.vigiles/`, and `lint --summary` (the session-start path) turns it into one
+ * `.testbud/`, and `lint --summary` (the session-start path) turns it into one
  * line when it is old or missing. Pure over (record text, now); the CLI's read
  * and write are covered in `src/cli-audit-summary.test.ts`.
  */
@@ -27,13 +27,13 @@ describe("lastAuditLine", () => {
 
   it("names the age once the last audit is older than the limit", () => {
     expect(lastAuditLine({ kind: "at", at: ago(9) }, NOW)).toBe(
-      "vigiles: last audit 9 days ago — run npx vigiles audit",
+      "testbud: last audit 9 days ago — run npx testbud audit",
     );
   });
 
   it("says no audit has run here yet when there is no record", () => {
     expect(lastAuditLine({ kind: "never" }, NOW)).toBe(
-      "vigiles: no local audit yet — run npx vigiles audit",
+      "testbud: no local audit yet — run npx testbud audit",
     );
   });
 
@@ -41,7 +41,7 @@ describe("lastAuditLine", () => {
     const line = lastAuditLine({ kind: "unreadable" }, NOW);
     expect(line).not.toBeNull();
     expect(line).not.toContain("no local audit yet");
-    expect(line).toContain("npx vigiles audit");
+    expect(line).toContain("npx testbud audit");
   });
 
   it("a record from the future (a skewed clock) counts as recent", () => {
@@ -51,7 +51,7 @@ describe("lastAuditLine", () => {
 
 describe("lastAuditRecord / parseLastAudit", () => {
   // The record sits in the user's tree, where `prettier --check .` reads it
-  // (prettier ignores the nested `.vigiles/.gitignore`): it must already be in
+  // (prettier ignores the nested `.testbud/.gitignore`): it must already be in
   // prettier's shape, or a local audit turns the user's format check red.
   it("is written exactly as prettier formats it", async () => {
     const text = lastAuditRecord(ago(2));

@@ -25,7 +25,7 @@ const facts = (over: Partial<ManagerFacts>): ManagerFacts => ({
 describe("installStep", () => {
   const known = { spec: "^1", workspaceRoot: false };
 
-  test("adds an undeclared vigiles, installs a declared one, keeps an installed one", () => {
+  test("adds an undeclared testbud, installs a declared one, keeps an installed one", () => {
     // Guards: #750 (a declared version rewritten) and a needless install.
     expect(
       installStep({ ...known, declared: false, installed: false }),
@@ -74,7 +74,7 @@ describe("Yarn Plug'n'Play is refused before any write", () => {
 
 describe("atWorkspaceRoot", () => {
   test("pnpm and Yarn 1 at a workspace root need the flag; npm never gets it", () => {
-    // Guards: npm's --workspaces adding vigiles to every member.
+    // Guards: npm's --workspaces adding testbud to every member.
     expect(atWorkspaceRoot(facts({ name: "pnpm", pnpmWorkspace: true }))).toBe(
       true,
     );
@@ -89,11 +89,11 @@ describe("atWorkspaceRoot", () => {
 });
 
 describe("the files init creates", () => {
-  test("a private package.json declaring only vigiles", () => {
+  test("a private package.json declaring only testbud", () => {
     // Guards: a created package.json that could be published, or declares more.
     expect(JSON.parse(privatePackageJson("^2"))).toEqual({
       private: true,
-      devDependencies: { vigiles: "^2" },
+      devDependencies: { testbud: "^2" },
     });
   });
 

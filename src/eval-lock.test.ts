@@ -315,16 +315,16 @@ test("formatLockUpdate: new vs unchanged vs moved", () => {
   assert.match(moved, /quality gate/);
 });
 
-test("lockModeFromEnv reads VIGILES_EVAL_LOCK; anything else → off", () => {
-  assert.equal(lockModeFromEnv({ VIGILES_EVAL_LOCK: "check" }), "check");
-  assert.equal(lockModeFromEnv({ VIGILES_EVAL_LOCK: "update" }), "update");
-  assert.equal(lockModeFromEnv({ VIGILES_EVAL_LOCK: "garbage" }), "off");
+test("lockModeFromEnv reads TESTBUD_EVAL_LOCK; anything else → off", () => {
+  assert.equal(lockModeFromEnv({ TESTBUD_EVAL_LOCK: "check" }), "check");
+  assert.equal(lockModeFromEnv({ TESTBUD_EVAL_LOCK: "update" }), "update");
+  assert.equal(lockModeFromEnv({ TESTBUD_EVAL_LOCK: "garbage" }), "off");
   assert.equal(lockModeFromEnv({}), "off");
 });
 
 test("evalApiVersionFromEnv defaults to 1; tolerates a bad value", () => {
   assert.equal(evalApiVersionFromEnv({}), 1);
-  assert.equal(evalApiVersionFromEnv({ VIGILES_EVAL_API_VERSION: "3" }), 3);
-  assert.equal(evalApiVersionFromEnv({ VIGILES_EVAL_API_VERSION: "nope" }), 1);
-  assert.equal(evalApiVersionFromEnv({ VIGILES_EVAL_API_VERSION: "-2" }), 1);
+  assert.equal(evalApiVersionFromEnv({ TESTBUD_EVAL_API_VERSION: "3" }), 3);
+  assert.equal(evalApiVersionFromEnv({ TESTBUD_EVAL_API_VERSION: "nope" }), 1);
+  assert.equal(evalApiVersionFromEnv({ TESTBUD_EVAL_API_VERSION: "-2" }), 1);
 });

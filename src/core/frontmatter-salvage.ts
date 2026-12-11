@@ -1,6 +1,6 @@
 /**
  * The salvage behind `./frontmatter-read.ts`: when a `---` block is not valid
- * YAML (or holds no mapping), the few scalar and list fields vigiles needs are
+ * YAML (or holds no mapping), the few scalar and list fields testbud needs are
  * read from the raw text, so one bad line never blanks out a file's metadata.
  * Line-based on purpose: its input is a block the YAML parser has refused.
  *

@@ -1,13 +1,13 @@
 /**
- * `vigiles test --changed=<ref>` — run only the harness files a change can reach.
+ * `testbud test --changed=<ref>` — run only the harness files a change can reach.
  *
  * A harness file is SELECTED when any of these holds, checked in this order and
  * reported with the first that matched:
  *
  * 1. `self`    — the harness file itself changed.
  * 2. `run-all` — a file every harness depends on changed (`package.json`, a
- *                lockfile, `.vigilesrc.json`, a CI workflow, or a glob listed in
- *                `.vigilesrc.json` `test.runAllOn`). Every file is selected.
+ *                lockfile, `.testbudrc.json`, a CI workflow, or a glob listed in
+ *                `.testbudrc.json` `test.runAllOn`). Every file is selected.
  * 3. `folder`  — a changed file sits in the harness's own directory or below it.
  * 4. `import`  — a changed file is in the harness's static import closure
  *                (relative specifiers only, resolved, followed transitively;
@@ -88,7 +88,7 @@ export const DEFAULT_RUN_ALL_ON: readonly string[] = [
   "pnpm-lock.yaml",
   "bun.lock",
   "bun.lockb",
-  ".vigilesrc.json",
+  ".testbudrc.json",
 ];
 
 export interface SelectInput {

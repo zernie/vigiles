@@ -36,7 +36,7 @@ afterAll(() => {
 
 /** A HOME whose user settings switch `Everywhere` on for every project. */
 function homeWithUserStyle(): string {
-  const home = scratch("vigiles-user-style-home-");
+  const home = scratch("testbud-user-style-home-");
   mkdirSync(join(home, ".claude", rules.dir), { recursive: true });
   writeFileSync(join(home, ".claude", rules.dir, "everywhere.md"), STYLE_TEXT);
   writeFileSync(
@@ -70,7 +70,7 @@ async function runAgainst(
   requests: readonly ModelRequest[],
   projectSettings: Readonly<Record<string, unknown>> | null,
 ): Promise<readonly ModelRequest[]> {
-  const work = scratch("vigiles-user-style-work-");
+  const work = scratch("testbud-user-style-work-");
   if (projectSettings !== null) {
     mkdirSync(join(work, ".claude"), { recursive: true });
     writeFileSync(

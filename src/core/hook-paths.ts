@@ -5,7 +5,7 @@
  */
 
 /** The directory `compile` reads hook sources from, repo-relative. */
-export const HOOKS_DIR = ".vigiles/hooks";
+export const HOOKS_DIR = ".testbud/hooks";
 
 /** A hook source in {@link HOOKS_DIR}, by its file name, as a repo-relative reference. */
 export const hookRef = (name: string): string => `${HOOKS_DIR}/${name}`;
@@ -25,7 +25,7 @@ export function hookDirEntry(ref: string): string | undefined {
 
 /**
  * The stamp sidecar a hook's compile writes, as a repo-relative reference
- * (`.vigiles/hooks/<basename>.json`). `hookStampPath` resolves it; the hook-line
+ * (`.testbud/hooks/<basename>.json`). `hookStampPath` resolves it; the hook-line
  * plan names it.
  */
 export function hookStampRef(hookFile: string): string {

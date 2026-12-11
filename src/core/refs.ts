@@ -1,5 +1,5 @@
 /**
- * vigiles — file-qualified symbol reference verification (variant A).
+ * testbud — file-qualified symbol reference verification (variant A).
  *
  * A reference names both the file and the symbol, as an inline code span:
  *
@@ -10,8 +10,8 @@
  * project-wide index, no cross-file resolution, no autoloader chasing, no
  * ambiguity (the file disambiguates). Because the `path.ext#symbol` shape is
  * unmistakable and deliberately written, it is a *declared* reference — like
- * `vigiles:file` / `vigiles:cmd` — so a broken one is an **error**, not an
- * inferred-prose warning. The author names the file; vigiles proves the symbol.
+ * `testbud:file` / `testbud:cmd` — so a broken one is an **error**, not an
+ * inferred-prose warning. The author names the file; testbud proves the symbol.
  *
  * R1 (cross-compat): only inline code spans are read. Fenced code blocks are
  * never touched, so rustdoc doctests / typescript-docs-verifier keep working.
@@ -50,13 +50,13 @@ export function inlineSpans(markdown: string): Span[] {
 
 // A file-qualified symbol reference: `<path>.<ext>` then `#`/`::` then a symbol.
 // Requires a real file extension before the separator, so a bare scoped symbol
-// An explicit `vigiles:symbol <path>.<ext>#<symbol>` directive inside a code
-// span. The literal `vigiles:symbol` prefix means zero detection heuristic — a
-// span either carries it or it does not — consistent with the rest of vigiles'
+// An explicit `testbud:symbol <path>.<ext>#<symbol>` directive inside a code
+// span. The literal `testbud:symbol` prefix means zero detection heuristic — a
+// span either carries it or it does not — consistent with the rest of testbud'
 // markers. The mark is self-contained (file + symbol in one inline token), so
 // it binds unambiguously even in a long line with several references.
 const SYMBOL_MARK =
-  /^vigiles:symbol\s+([\w@./-]+\.[A-Za-z0-9]+)(?:#|::)([A-Za-z_]\w*[?!]?)$/;
+  /^testbud:symbol\s+([\w@./-]+\.[A-Za-z0-9]+)(?:#|::)([A-Za-z_]\w*[?!]?)$/;
 
 /** A parsed file-qualified reference. */
 export interface SymbolRef {
@@ -70,7 +70,7 @@ export interface SymbolRefError extends SymbolRef {
   readonly reason: string;
 }
 
-/** Extract the `vigiles:symbol` references from a markdown file. */
+/** Extract the `testbud:symbol` references from a markdown file. */
 export function symbolRefs(markdown: string): SymbolRef[] {
   const refs: SymbolRef[] = [];
   for (const span of inlineSpans(markdown)) {
@@ -124,18 +124,18 @@ const HAS_EXT = /\.[A-Za-z0-9]+$/; // a file extension → a path/filename, not 
 // `boundaries/dependencies`. Deliberately NOT a path (`src/x.ts`) or a bare
 // identifier (`runHook`): those are excluded.
 const RULE_SHAPED = /^@?[a-z][\w-]*(?:\/[\w-]+)+$/;
-const IGNORE_FILE = /<!--\s*vigiles:ignore-file\s*-->/;
-const IGNORE_LINE = /<!--\s*vigiles:ignore\s*-->/;
+const IGNORE_FILE = /<!--\s*testbud:ignore-file\s*-->/;
+const IGNORE_LINE = /<!--\s*testbud:ignore\s*-->/;
 
 /**
  * Whether a span is a **linter-rule reference** that ought to be marked
- * (`enforce()` / inline `<!-- vigiles:enforce -->`) so the lint can verify the
+ * (`enforce()` / inline `<!-- testbud:enforce -->`) so the lint can verify the
  * rule exists AND is enabled. High-signal only: a slash-scoped name with no file
  * extension. A function-call form `` `foo(args)` `` is reduced to its callee.
  *
  * Deliberately NOT flagged (too noisy / undecidable): bare identifiers
  * (`runHook`, `MAX_RETRIES` — usually API prose, mark opt-in via an explicit
- * `vigiles:symbol`) and file paths (`src/x.ts`, `docs/y.md` — file refs).
+ * `testbud:symbol`) and file paths (`src/x.ts`, `docs/y.md` — file refs).
  */
 export function isCodeShaped(text: string): boolean {
   const callee = text.replace(/\s*\([^)]*\)\s*$/, ""); // `foo(args)` → `foo`
@@ -144,24 +144,24 @@ export function isCodeShaped(text: string): boolean {
 
 /**
  * Unmarked linter-rule references — the spans the refs-hook nudges the agent to
- * mark with `enforce()` / `<!-- vigiles:enforce ... -->` (or opt out of with
- * `<!-- vigiles:ignore -->` / `<!-- vigiles:ignore-file -->`).
+ * mark with `enforce()` / `<!-- testbud:enforce ... -->` (or opt out of with
+ * `<!-- testbud:ignore -->` / `<!-- testbud:ignore-file -->`).
  */
 export function unmarkedCodeRefs(markdown: string): Span[] {
   if (IGNORE_FILE.test(markdown)) return [];
   const lines = markdown.split("\n");
   return inlineSpans(markdown).filter((span) => {
     if (IGNORE_LINE.test(lines[span.line - 1] ?? "")) return false;
-    if (SYMBOL_MARK.test(span.text)) return false; // already a vigiles:symbol mark
+    if (SYMBOL_MARK.test(span.text)) return false; // already a testbud:symbol mark
     return isCodeShaped(span.text);
   });
 }
 
 /**
  * The reference issues in an instruction file, as one human-readable line each:
- * a `vigiles:symbol` mark whose symbol is missing, plus every unmarked
+ * a `testbud:symbol` mark whose symbol is missing, plus every unmarked
  * code-shaped span that ought to be a mark. The shared detector behind both the
- * `vigiles refs` CLI and the PostToolUse refs-hook.
+ * `testbud refs` CLI and the PostToolUse refs-hook.
  */
 export async function collectRefIssues(
   markdown: string,
@@ -175,8 +175,8 @@ export async function collectRefIssues(
     out.push(
       `line ${String(u.line)}: \`${u.text}\` is an unmarked linter-rule ` +
         `reference — mark it as \`enforce("${u.text}")\` (typed spec) or ` +
-        `\`<!-- vigiles:enforce ${u.text} -->\` (markdown) so lint can verify ` +
-        `it exists and is enabled, or add <!-- vigiles:ignore --> if it is prose`,
+        `\`<!-- testbud:enforce ${u.text} -->\` (markdown) so lint can verify ` +
+        `it exists and is enabled, or add <!-- testbud:ignore --> if it is prose`,
     );
   }
   return out;

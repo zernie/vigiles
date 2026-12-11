@@ -1,10 +1,10 @@
 /**
- * `hook-script-exists` for the case that hid a dead hook in the vigiles
+ * `hook-script-exists` for the case that hid a dead hook in the testbud
  * repository itself for three weeks (measured 2026-10-11): a compiled hook whose
  * RUNTIME does not exist.
  *
- *   node "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" hook-runtime \
- *     run-program "$CLAUDE_PROJECT_DIR/.vigiles/hooks/x.hook.mjs"
+ *   node "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" hook-runtime \
+ *     run-program "$CLAUDE_PROJECT_DIR/.testbud/hooks/x.hook.mjs"
  *
  * A reminder fails open by design (then: a `|| exit 0` ending; now: Claude
  * Code's `onFailure: "continue"`), so the session goes on as if the reminder
@@ -18,7 +18,7 @@
  *    it is NOT, so there it must read `not-observable`, never `missing`.
  * 2. A repo that is a plugin (hooks in its manifest) AND has project settings:
  *    the loader reads only the manifest's hooks, so the project's own wiring was
- *    never path-checked at all. The vigiles repository is exactly this shape.
+ *    never path-checked at all. The testbud repository is exactly this shape.
  *
  * Claude-Code-shaped fixtures (plugin manifest + `.claude/settings.json`), so
  * this lives in the adapter. The Codex half — relative runner, TOML hooks — is
@@ -42,10 +42,10 @@ import {
 import { diskView } from "../../host/disk-view.io.js";
 
 const CLI = resolve(process.cwd(), "dist", "cli.js");
-const RUNNER = "node_modules/vigiles/dist/cli.js";
+const RUNNER = "node_modules/testbud/dist/cli.js";
 // The line `compile` writes for a react hook — byte for byte, since a wired
 // line is recognised by identity with that plan (#362).
-const WIRED = `node "\${CLAUDE_PROJECT_DIR}/${RUNNER}" hook-runtime run-program "\${CLAUDE_PROJECT_DIR}/.vigiles/hooks/x.hook.mjs"`;
+const WIRED = `node "\${CLAUDE_PROJECT_DIR}/${RUNNER}" hook-runtime run-program "\${CLAUDE_PROJECT_DIR}/.testbud/hooks/x.hook.mjs"`;
 
 function write(dir: string, rel: string, content: string): void {
   const abs = join(dir, rel);
@@ -69,12 +69,12 @@ function settingsWith(command: string): string {
 
 /** A hook program and the stamp its compile recorded (role: react). */
 function compiledHook(dir: string): void {
-  write(dir, ".vigiles/hooks/x.hook.mjs", "export default {};\n");
+  write(dir, ".testbud/hooks/x.hook.mjs", "export default {};\n");
   write(
     dir,
-    ".vigiles/hooks/x.hook.mjs.json",
+    ".testbud/hooks/x.hook.mjs.json",
     JSON.stringify({
-      file: ".vigiles/hooks/x.hook.mjs",
+      file: ".testbud/hooks/x.hook.mjs",
       stamp: "s",
       role: "react",
     }),
@@ -133,7 +133,7 @@ test("a compiled hook whose RUNNER is not installed is `missing` on disk; instal
     let r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(statusOf(r.hooks, RUNNER), "missing");
     // The hook program itself is there — the finding is the runner, not it.
-    assert.equal(statusOf(r.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
+    assert.equal(statusOf(r.hooks, ".testbud/hooks/x.hook.mjs"), "ok");
 
     write(dir, RUNNER, "// cli\n");
     r = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
@@ -152,14 +152,14 @@ test("the file-map twin cannot see node_modules, so the runner is `not-observabl
     // A browser audit of a GitHub repo would otherwise accuse EVERY consumer
     // of a dead hook, because the fetch never includes node_modules.
     assert.equal(statusOf(r.hooks, RUNNER), "not-observable");
-    assert.equal(statusOf(r.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
+    assert.equal(statusOf(r.hooks, ".testbud/hooks/x.hook.mjs"), "ok");
   } finally {
     cleanupTmpDir(dir);
   }
 });
 
 test("a PLUGIN repo's own project settings are path-checked too, in both twins", () => {
-  // The vigiles repository's shape: hooks in `.claude-plugin/plugin.json` for
+  // The testbud repository's shape: hooks in `.claude-plugin/plugin.json` for
   // the people who install the plugin, and a `.claude/settings.json` for the
   // people who work on it. Only the first used to be checked.
   const dir = makeTmpDir("runner-shadowed");
@@ -169,10 +169,10 @@ test("a PLUGIN repo's own project settings are path-checked too, in both twins",
     write(dir, ".claude/settings.json", settingsWith(WIRED));
     const disk = scanPlugin(diskView(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(statusOf(disk.hooks, RUNNER), "missing");
-    assert.equal(statusOf(disk.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
+    assert.equal(statusOf(disk.hooks, ".testbud/hooks/x.hook.mjs"), "ok");
     const map = scanFiles(fileMap(dir), claudeCodeLayout, claudeCodeDialect);
     assert.equal(statusOf(map.hooks, RUNNER), "not-observable");
-    assert.equal(statusOf(map.hooks, ".vigiles/hooks/x.hook.mjs"), "ok");
+    assert.equal(statusOf(map.hooks, ".testbud/hooks/x.hook.mjs"), "ok");
     // The manifest's hand-written `post.sh` line is not read for a script.
     assert.equal(statusOf(disk.hooks, "hooks/post.sh"), undefined);
     // Existence only: the shadowed settings do not join the other hook
@@ -193,7 +193,7 @@ test("`lint`: a fail-open compiled hook whose runner is not installed is an ERRO
     write(dir, ".claude/settings.json", settingsWith(WIRED));
     write(
       dir,
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({
         rules: { "hook-script-exists": "error", "hand-written-hook": "warn" },
       }),
@@ -207,7 +207,7 @@ test("`lint`: a fail-open compiled hook whose runner is not installed is an ERRO
     assert.match(r.stdout, /Hook-script existence check:/);
     assert.match(
       r.stdout,
-      /node_modules\/vigiles\/dist\/cli\.js" is referenced but not installed/,
+      /node_modules\/testbud\/dist\/cli\.js" is referenced but not installed/,
     );
     // The message names the reason it went unnoticed, not just the path.
     assert.match(r.stdout, /nothing to say/);
@@ -226,7 +226,7 @@ test("`lint`: a fail-open compiled hook whose runner is not installed is an ERRO
     assert.equal(
       ok.stdout
         .split("\n")
-        .filter((l) => /vigiles did not write this line/.test(l)).length,
+        .filter((l) => /testbud did not write this line/.test(l)).length,
       1,
       ok.stdout,
     );

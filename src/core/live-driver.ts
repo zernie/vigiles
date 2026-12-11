@@ -1,5 +1,5 @@
 /**
- * HarnessLiveDriver — how vigiles drives THIS harness against a REAL model on
+ * HarnessLiveDriver — how testbud drives THIS harness against a REAL model on
  * the user's own credentials, as `HarnessTestDriver` (`./harness-driver.js`) is
  * the same seam for the MOCK tiers.
  *

@@ -56,7 +56,7 @@ describe("excludeSet — spellings", () => {
       "node_modules/x/y.js",
       "dist/cli.js",
       ".git/HEAD",
-      ".vigiles/state.json",
+      ".testbud/state.json",
     ])
       assert.equal(ex.matches(p), true, p);
     for (const p of EXCLUDE_FLOOR)
@@ -127,7 +127,7 @@ describe("excludeSet — the glob function face", () => {
     }
   });
 
-  it("stays correct for a glob rooted BELOW the root (`vigiles lint some/dir`)", () => {
+  it("stays correct for a glob rooted BELOW the root (`testbud lint some/dir`)", () => {
     // The string face cannot do this: relative to `some/dir`, a root-relative
     // `some/dir/vendored/**` matches nothing. The function face keys on the
     // path's position relative to the REPO root.

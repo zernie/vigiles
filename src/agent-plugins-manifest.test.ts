@@ -1,7 +1,7 @@
 /**
- * Dogfood — vigiles's OWN plugin conforms to the Agent Plugins standard.
+ * Dogfood — testbud's OWN plugin conforms to the Agent Plugins standard.
  *
- * vigiles ships as a plugin, so it holds itself to the vendor-neutral packaging
+ * testbud ships as a plugin, so it holds itself to the vendor-neutral packaging
  * standard it tells other people to verify: a root `plugin.json` per Agent
  * Plugins 1.0.0, with `skills/<name>/SKILL.md` where the spec says to look.
  *
@@ -151,7 +151,7 @@ test("agent-plugins: no manifest pins a version, so installs track commits (#581
 });
 
 test("agent-plugins: the root manifest ships in the npm package", () => {
-  // `files` is an allowlist: an omitted plugin.json means `npm i vigiles` gets a
+  // `files` is an allowlist: an omitted plugin.json means `npm i testbud` gets a
   // plugin that ISN'T conformant, even though the repo is.
   const pkg = readJson("package.json") as { files: string[] };
   assert.ok(

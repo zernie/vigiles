@@ -1,5 +1,5 @@
 /**
- * vigiles — the *unit* tier for agent hooks.
+ * testbud — the *unit* tier for agent hooks.
  *
  * A hook is just a process with a protocol on top: the harness pipes a JSON
  * event to its stdin and reads back an exit code (0 ok, 2 = block) and,
@@ -68,7 +68,7 @@ import {
 } from "./run-script.js";
 
 export type { EgressAttempt } from "./run-script.js";
-// The general runner this module specializes. Re-exported so the `vigiles` root's
+// The general runner this module specializes. Re-exported so the `testbud` root's
 // hook surface and the script surface stay one import away from each other.
 export { runScript, runScriptWith } from "./run-script.js";
 export type {
@@ -811,7 +811,7 @@ function skippedScriptResult(): ScriptRunResult {
  *
  * Testing a program that is NOT a hook? Use {@link runScript}.
  *
- * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * No warranty: testbud is provided as is (MIT). The sandbox is best effort,
  * not a security boundary; what it stops and what it does not is in
  * https://github.com/zernie/vigiles/blob/main/docs/safety.md
  *

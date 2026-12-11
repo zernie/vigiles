@@ -96,16 +96,16 @@ describe("adapter contract (run over the whole registry)", () => {
         },
       );
 
-      // The gap-catching test: vigiles SHIPS inject hooks (the SessionStart lint
+      // The gap-catching test: testbud SHIPS inject hooks (the SessionStart lint
       // summary; the PostToolUse refs + eval-lock nudges). For those to reach the
       // agent, the harness must honor `additionalContext` on those events. This
       // asserts it per-harness — so a harness that CAN'T deliver our hooks fails
       // the build, instead of the gap sitting unverified in prose (the exact
-      // miss that let Codex inject go unconfirmed). Events vigiles' shipped hooks
+      // miss that let Codex inject go unconfirmed). Events testbud' shipped hooks
       // use: PostToolUse (nudges) + SessionStart (summary).
       hooksTest(
         adapter.shellHooks
-          ? "honors additionalContext on the events vigiles' shipped hooks use"
+          ? "honors additionalContext on the events testbud' shipped hooks use"
           : "honors additionalContext — n/a (no shell hooks)",
         () => {
           // eslint-disable-next-line @typescript-eslint/no-deprecated -- reads the legacy field ON PURPOSE: this asserts the derived table reproduces it exactly, which is what makes them one source
@@ -113,7 +113,7 @@ describe("adapter contract (run over the whole registry)", () => {
           for (const ev of ["PostToolUse", "SessionStart"]) {
             expect(
               injectable,
-              `${adapter.name} does not declare inject support for ${ev} — vigiles' shipped hooks couldn't deliver`,
+              `${adapter.name} does not declare inject support for ${ev} — testbud' shipped hooks couldn't deliver`,
             ).toContain(ev);
           }
         },
@@ -218,7 +218,7 @@ describe("live driver contract (every implementation, shipped and prototype)", (
         if (!live) return;
 
         // ONE FACT, TWO PLACES — related here rather than deduplicated, because
-        // `EvalDriver.experimental` is a PUBLIC field (`vigiles/harness/codex` exports
+        // `EvalDriver.experimental` is a PUBLIC field (`testbud/harness/codex` exports
         // the driver, and a trigger-rate report copies the string onto itself),
         // so removing it is a major. The typed `firing` is what the measurement
         // tiers branch on; this asserts the copies cannot drift.
@@ -380,7 +380,7 @@ describe("adapter registry is complete", () => {
  * So the fact stays stated once, in the core, and this file — which is outside
  * the core and already imports the registry — is what stops it drifting. A
  * third adapter reading a filename neither of today's does fails HERE, with the
- * name in the message, instead of being silently unrecognised by `vigiles lint`
+ * name in the message, instead of being silently unrecognised by `testbud lint`
  * in a repository that uses it.
  */
 describe("the core's no-dialect instruction filenames track the registry", () => {
@@ -395,7 +395,7 @@ describe("the core's no-dialect instruction filenames track the registry", () =>
   it("puts the compile target FIRST, which is the contract `[0]` carries", () => {
     // `instructionTargets[0]` is documented as the default compile target, and
     // `core/compile.ts` derives `DEFAULT_TARGET` from this list's head. If the
-    // two ever disagreed, vigiles would recognize one set of filenames and emit
+    // two ever disagreed, testbud would recognize one set of filenames and emit
     // a file outside it — both halves looking correct on their own.
     expect(DEFAULT_INSTRUCTION_TARGETS[0]).toBe(
       defaultAdapter.dialect.instructionTargets[0],

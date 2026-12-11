@@ -20,7 +20,7 @@
  *
  * So: one function, called at BOTH doors. That is not two sources of truth — it
  * is one, used twice. Putting it in spec.ts would have meant either exporting it
- * from `vigiles/spec` (public surface for an internal concern) or duplicating it
+ * from `testbud/spec` (public surface for an internal concern) or duplicating it
  * in compile.ts (the thing being avoided). This module is imported by both and
  * re-exported by neither, so it stays off every api report.
  *

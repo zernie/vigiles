@@ -33,7 +33,7 @@ goal ceiling     ██████████           10
 
 `macos-unit` ran vitest for 900 s over 9,222 tests. `test` was 8 min 49 s on 2026-11-17. The umbrella issue is [#438](https://github.com/zernie/vigiles/issues/438).
 
-On 2026-12-10 the `e2e` job set `VIGILES_EGRESS_E2E_STRICT=1` ([#904](https://github.com/zernie/vigiles/issues/904)): the two egress allowlist tests in `src/run-hook.e2e.test.ts`, skipped on every run before, now run or fail. Locally, outside a container, they took 2.5 s together (vitest's `tests` time, one run), so the job stays within the goal.
+On 2026-12-10 the `e2e` job set `TESTBUD_EGRESS_E2E_STRICT=1` ([#904](https://github.com/zernie/vigiles/issues/904)): the two egress allowlist tests in `src/run-hook.e2e.test.ts`, skipped on every run before, now run or fail. Locally, outside a container, they took 2.5 s together (vitest's `tests` time, one run), so the job stays within the goal.
 
 Added after that run, not yet measured in CI: `src/quickstart.e2e.test.ts`, the README Quick start walked on the packed tarball. Locally (Linux container, 2026-12-10) the file took 58 to 72 s wall-clock: one `npm pack`, one `npm install` of the fixture, then six walks at once, each with its own npx install. It adds that to the `e2e` job, and it is the whole test step of the new `macos-quickstart` job (`platform.yml`), estimated at ~4.5 min with `npm ci` and the build.
 

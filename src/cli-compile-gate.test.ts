@@ -211,12 +211,12 @@ test("a CLEAN skill spec still compiles and writes", () => {
   assert.equal(existsSync(out), true);
   assert.match(
     readFileSync(out, "utf-8"),
-    /vigiles:sha256/,
+    /testbud:sha256/,
     "and it is stamped",
   );
 });
 
-// --- compile budgets: a warning by default, a gate under vigiles:recommended (#350)
+// --- compile budgets: a warning by default, a gate under testbud:recommended (#350)
 
 /**
  * A spec whose one commands entry is an essay rather than a pointer — written
@@ -252,11 +252,11 @@ test("by default an over-budget entry is a warning and the artifact is written",
   assert.equal(existsSync(join(dir, "CLAUDE.md")), true);
 });
 
-test("under vigiles:recommended the same entry fails compile and nothing is written", () => {
+test("under testbud:recommended the same entry fails compile and nothing is written", () => {
   writeOverBudgetSpec();
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
-    JSON.stringify({ extends: "vigiles:recommended" }),
+    join(dir, ".testbudrc.json"),
+    JSON.stringify({ extends: "testbud:recommended" }),
   );
   const compiled = run("compile", "CLAUDE.md.spec.ts");
   assert.notEqual(compiled.code, 0, compiled.out);
@@ -264,14 +264,14 @@ test("under vigiles:recommended the same entry fails compile and nothing is writ
   assert.equal(existsSync(join(dir, "CLAUDE.md")), false);
 });
 
-test("under vigiles:recommended lint gates an artifact compiled before the switch, naming compile-budget", () => {
+test("under testbud:recommended lint gates an artifact compiled before the switch, naming compile-budget", () => {
   writeOverBudgetSpec();
   assert.equal(run("compile", "CLAUDE.md.spec.ts").code, 0);
   assert.equal(run("lint", ".").code, 0, "default: lint stays as it was");
 
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
-    JSON.stringify({ extends: "vigiles:recommended" }),
+    join(dir, ".testbudrc.json"),
+    JSON.stringify({ extends: "testbud:recommended" }),
   );
   const linted = run("lint", ".");
   assert.notEqual(linted.code, 0, linted.out);

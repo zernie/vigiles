@@ -65,7 +65,7 @@ augmentToolPath();
 
 // ConfigEnabledStatus + DiscoveredRules live in the type-only linter-adapter
 // leaf (so linters.ts and generate-types.ts share them without a cycle);
-// re-exported here to keep the existing `vigiles/linting` surface unchanged.
+// re-exported here to keep the existing `testbud/linting` surface unchanged.
 export type {
   ConfigEnabledStatus,
   DiscoveredRules,
@@ -1083,7 +1083,7 @@ function makeResult(
 /**
  * Look up a built-in linter's adapter by an arbitrary reference name. The
  * dispatch keys on `capabilities.existenceCheck` so `LINTERS` is the single
- * source of per-linter behaviour; a name outside the registry (a `vigiles/…`
+ * source of per-linter behaviour; a name outside the registry (a `testbud/…`
  * internal rule, a scoped eslint plugin, a custom-rulesDir tool) returns
  * undefined and falls through to the non-registry branches.
  */
@@ -1378,31 +1378,31 @@ const enumerateGolangciRules = cachedByBasePath(
 }
 
 // ---------------------------------------------------------------------------
-// Vigiles-internal assertion catalog
+// Testbud-internal assertion catalog
 //
-// The `vigiles/<id>` namespace lets specs declare mechanical checks that
-// vigiles itself runs (orphan docs, integrity, etc.) without delegating to
+// The `testbud/<id>` namespace lets specs declare mechanical checks that
+// testbud itself runs (orphan docs, integrity, etc.) without delegating to
 // an external linter. Existence is verified at compile time against this
 // fixed catalog; the actual check runs at lint time.
 // ---------------------------------------------------------------------------
 
-const VIGILES_INTERNAL_RULES = new Set<string>(["orphan-docs"]);
+const TESTBUD_INTERNAL_RULES = new Set<string>(["orphan-docs"]);
 
-/** @internal */ function tryVigilesInternal(
+/** @internal */ function tryTestbudInternal(
   ctx: RuleContext,
 ): LinterCheckResult | null {
-  if (ctx.linterName !== "vigiles") return null;
-  if (!VIGILES_INTERNAL_RULES.has(ctx.ruleName)) {
-    const suggestions = closestRuleNames(ctx.ruleName, VIGILES_INTERNAL_RULES);
+  if (ctx.linterName !== "testbud") return null;
+  if (!TESTBUD_INTERNAL_RULES.has(ctx.ruleName)) {
+    const suggestions = closestRuleNames(ctx.ruleName, TESTBUD_INTERNAL_RULES);
     const hint =
       suggestions.length > 0
-        ? ` Did you mean: ${suggestions.map((s) => `"vigiles/${s}"`).join(", ")}?`
+        ? ` Did you mean: ${suggestions.map((s) => `"testbud/${s}"`).join(", ")}?`
         : "";
     return makeResult(
       ctx,
       false,
       "unknown",
-      `Vigiles-internal rule "${ctx.ruleName}" not in known catalog (${[...VIGILES_INTERNAL_RULES].join(", ")}).${hint}`,
+      `Testbud-internal rule "${ctx.ruleName}" not in known catalog (${[...TESTBUD_INTERNAL_RULES].join(", ")}).${hint}`,
     );
   }
   return makeResult(ctx, true, "enabled");
@@ -2097,7 +2097,7 @@ export function checkLinterRule(
   };
 
   return (
-    tryVigilesInternal(ctx) ??
+    tryTestbudInternal(ctx) ??
     tryNodeResolver(ctx) ??
     tryScopedPlugin(ctx) ??
     tryCliCheck(ctx) ??

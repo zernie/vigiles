@@ -1,5 +1,5 @@
 /**
- * vigiles — plugin manifest directory layout verification.
+ * testbud — plugin manifest directory layout verification.
  *
  * The #1 plugin-author mistake (OSS pain #E1): placing functional surface
  * directories (skills/, agents/, commands/, hooks/) INSIDE the `.claude-plugin/`
@@ -17,8 +17,8 @@
  *
  * Harness-agnostic: the surface directory names are INJECTED from the layout
  * (PluginLayout.skillDir / agentDir / commandDir / hookDir, or equivalent), never
- * hard-coded here. ONE detector reused by both `vigiles lint` (the
- * `plugin-dir-layout` rule) and `vigiles audit` (the read-only report) — one
+ * hard-coded here. ONE detector reused by both `testbud lint` (the
+ * `plugin-dir-layout` rule) and `testbud audit` (the read-only report) — one
  * detector, no drift.
  */
 import { basename, join } from "../posix-path.js";

@@ -1,6 +1,6 @@
 /**
  * The refusals an eval run that cannot start is stopped with before trial 1:
- * the error `vigiles eval` prints as a refusal rather than a stack, how they
+ * the error `testbud eval` prints as a refusal rather than a stack, how they
  * name the run's setting, and the macOS login refusal a container run and a
  * scrubbed host run share, and the `sandbox` values `inherit: "all"` refuses.
  * Pure.
@@ -11,7 +11,7 @@ import type { ParsedSandbox } from "./core/script-options.js";
 /**
  * A run that cannot start (a container run, or a host run whose sandbox or
  * login cannot work), refused before its first trial with one line naming the
- * cure. `vigiles eval` prints it as a refusal, not a stack.
+ * cure. `testbud eval` prints it as a refusal, not a stack.
  */
 export class ContainerRefusalError extends Error {
   override readonly name = "ContainerRefusalError";

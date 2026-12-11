@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import {
-  CONTAINER_VIGILES_CLI,
+  CONTAINER_TESTBUD_CLI,
   type ContainerHost,
   type ContainerPreflight,
   type HarnessImageRecipe,
@@ -108,7 +108,7 @@ const probeArgv = (m: Mount, nonce: string): readonly string[] =>
     : [
         "sh",
         "-c",
-        'p="$1/.vigiles-probe-$2" && printf "#!/bin/sh\\necho ok-$2\\n" > "$p" && chmod +x "$p" && "$p" > "$p.out"',
+        'p="$1/.testbud-probe-$2" && printf "#!/bin/sh\\necho ok-$2\\n" > "$p" && chmod +x "$p" && "$p" > "$p.out"',
         "probe",
         m.path,
         nonce,
@@ -116,7 +116,7 @@ const probeArgv = (m: Mount, nonce: string): readonly string[] =>
 
 /** Whether a rw mount's probe wrote back what it ran; removes both probe files. */
 const probeCameBack = (m: Mount, nonce: string): boolean => {
-  const p = `${m.path}/.vigiles-probe-${nonce}`;
+  const p = `${m.path}/.testbud-probe-${nonce}`;
   try {
     return (
       existsSync(`${p}.out`) &&
@@ -142,7 +142,7 @@ async function probeMount(c: Readonly<Started>, m: Mount): Promise<Finding> {
   };
 }
 
-/** The image holds the binary and vigiles's CLI where a run looks for them. */
+/** The image holds the binary and testbud's CLI where a run looks for them. */
 async function probeImage(
   c: Readonly<Started>,
   recipe: HarnessImageRecipe,
@@ -151,10 +151,10 @@ async function probeImage(
     "sh",
     "-c",
     'command -v "$1" >/dev/null || { echo "no $1 on PATH" >&2; exit 1; }; ' +
-      'test -f "$2" || { echo "no vigiles CLI at $2" >&2; exit 1; }',
+      'test -f "$2" || { echo "no testbud CLI at $2" >&2; exit 1; }',
     "probe",
     recipe.binary,
-    CONTAINER_VIGILES_CLI,
+    CONTAINER_TESTBUD_CLI,
   ]);
   return r.exitCode === 0
     ? undefined

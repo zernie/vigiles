@@ -1,5 +1,5 @@
 /**
- * The vigiles equivalent of a promptfoo skill test — run on your Claude
+ * The testbud equivalent of a promptfoo skill test — run on your Claude
  * subscription instead of the metered API. See docs/evals.md#coming-from-promptfoo.
  *
  * The promptfoo test this mirrors:
@@ -13,22 +13,22 @@
  *         - { type: llm-rubric, value: "A single, accurate one-sentence summary", threshold: 0.7 }
  *         - { type: cost,       threshold: 0.01 }
  *
- * Each assert becomes a vigiles check; the provider becomes `model` on the sub.
+ * Each assert becomes a testbud check; the provider becomes `model` on the sub.
  *
- *   npx vigiles eval examples/harness/from-promptfoo.mjs   # needs claude + model auth
+ *   npx testbud eval examples/harness/from-promptfoo.mjs   # needs claude + model auth
  *
  * Real model → real work (but $0 beyond your subscription, apiKeySource "none").
  * External users import from the package: `defineEval` + the free checks from
- * `"vigiles"`, and `paid_judged` from `"vigiles/eval"`.
+ * `"testbud"`, and `paid_judged` from `"testbud/eval"`.
  *
- *   npx vigiles eval examples/harness/from-promptfoo.eval.mjs
+ *   npx testbud eval examples/harness/from-promptfoo.eval.mjs
  */
 import { defineEval, check } from "../../dist/entries/index.js";
 import { assertRates } from "../../dist/entries/eval.js";
 import { judged } from "../../dist/check.js";
 
-// The vigiles counterpart of a promptfooconfig.yaml: this file DESCRIBES the
-// eval and `vigiles eval` runs it. Like the YAML — and unlike a script that
+// The testbud counterpart of a promptfooconfig.yaml: this file DESCRIBES the
+// eval and `testbud eval` runs it. Like the YAML — and unlike a script that
 // calls the runner at the top — reading this file cannot spend anything.
 export default defineEval({
   runEval: {
@@ -52,7 +52,7 @@ export default defineEval({
       check.cost({ maxUsd: 0.01 }), // promptfoo: cost threshold
     ],
   },
-  // promptfoo passes/fails a run; vigiles reports a RATE ± se across trials.
+  // promptfoo passes/fails a run; testbud reports a RATE ± se across trials.
   // assertRates gates each check's pass-rate (the scored equivalent of `assert`).
   assert: (report) => assertRates(report, { min: 0.8 }),
 });

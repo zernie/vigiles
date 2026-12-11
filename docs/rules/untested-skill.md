@@ -30,7 +30,7 @@ With options (ESLint-style tuple):
 
 | Value              | Behavior                                               |
 | ------------------ | ------------------------------------------------------ |
-| `"error"`          | `vigiles lint` exits non-zero when a skill is untested |
+| `"error"`          | `testbud lint` exits non-zero when a skill is untested |
 | `"warn"` (default) | Prints a warning, exits 0 — a nudge, not a gate        |
 | `false`            | Skip skill coverage entirely                           |
 
@@ -64,9 +64,9 @@ skills — not vendored, fixture, or nested copies).
 **Execution first, then the name, then nothing** — and the report says which of
 the two answered.
 
-### 1. A recorded run — `.vigiles/coverage.json`
+### 1. A recorded run — `.testbud/coverage.json`
 
-When `vigiles test` / `vigiles eval` runs a script that exercises a surface, the
+When `testbud test` / `testbud eval` runs a script that exercises a surface, the
 runner writes down which surface, which script, when, and the surface's content
 hash at that moment. Coverage prefers that record over any file name, and prints
 `MEASURED BY A RUN` instead of `colocated`.
@@ -75,7 +75,7 @@ The attribution is **derived, never declared**. `runScript` / `runHook` take it
 from the command line they executed; the model tiers take it from the run's
 transcript — the `Skill` call that actually resolved, not the set that happened
 to be installed. There is deliberately no field you can fill in: that was
-`vigiles:covers`, and it was removed for the reasons below.
+`testbud:covers`, and it was removed for the reasons below.
 
 Two things it will not do:
 
@@ -83,20 +83,20 @@ Two things it will not do:
   it and the record is reported as "measured, but not this version"; coverage
   falls back to the name until you re-run. A tick against a document somebody
   rewrote afterwards is not evidence.
-- **One tier cannot answer for the other.** A `vigiles test` run satisfies the
+- **One tier cannot answer for the other.** A `testbud test` run satisfies the
   deterministic tier only — "nothing has measured whether this fires" still
   stands until an eval runs.
 
 The file records one checkout at one moment, so **it is never committed** — and
-you do not have to remember that: when vigiles writes it, it also keeps
-`.vigiles/.gitignore` listing it (together with the other per-checkout files
-under `.vigiles/`), so git never offers it. A committed one would credit coverage
+you do not have to remember that: when testbud writes it, it also keeps
+`.testbud/.gitignore` listing it (together with the other per-checkout files
+under `.testbud/`), so git never offers it. A committed one would credit coverage
 on a machine where nothing ran, which is precisely the substitution this tier
 exists to remove.
 
 **Already committed one?** An ignore rule does not untrack a tracked file, so
-`vigiles test` prints a one-line warning naming it. Untrack it once with
-`git rm --cached .vigiles/coverage.json`; vigiles reports this but never touches
+`testbud test` prints a one-line warning naming it. Untrack it once with
+`git rm --cached .testbud/coverage.json`; testbud reports this but never touches
 your index itself.
 
 **No artifact = the rule below, unchanged.** A fresh clone, CI, and anybody
@@ -183,7 +183,7 @@ up by your ordinary test command, on every push, and can spend model budget
 nobody asked it to spend. `*.harness.mjs` and `*.eval.mjs` match **no**
 third-party default, which is the whole reason those names were chosen.
 
-`vigiles audit`/`lint` used to report such a file under its own finding
+`testbud audit`/`lint` used to report such a file under its own finding
 (`foreign-runner-test`), and **no longer does** — that check was removed on
 2026-08-12. It tried to decide from a file's TEXT whether it drives an agent, and
 over three corpora (4 554 js/ts files) it never once found a real one while
@@ -191,7 +191,7 @@ producing seven distinct false-positive shapes — each of which told an author 
 rename a working test. The last was an ordinary offline test that injects a fake:
 `function testDriver(runEval) { runEval(fake); }`.
 
-Nothing is at risk, because the protection was never the warning. `vigiles`
+Nothing is at risk, because the protection was never the warning. `testbud`
 refuses to spawn an agent at all when it detects it is running inside a foreign
 test runner — see `refuseUnderForeignRunner`, which guards every spawn door. A
 misnamed harness test cannot spend model budget under `npx vitest`/`npx jest`; it
@@ -205,13 +205,13 @@ Tested even under the old rule. Leave it where it is.
 
 ### Why only one (changed 2026-08-11)
 
-There used to be three — a `vigiles:covers` **declaration**, **colocation**, and a
+There used to be three — a `testbud:covers` **declaration**, **colocation**, and a
 **content-reference** that credited any test whose code named the surface. They
 were never three strengths of evidence; they were three naming conventions, all
 answering _"does this surface's name appear near a test?"_ and none answering
 _"did anything run against it?"_.
 
-Measured on vigiles's own repository before the change, the content-reference
+Measured on testbud's own repository before the change, the content-reference
 tier supplied **9 of 10** covered surfaces, and at least three of those were
 false — including two shipped hooks credited by the coverage detector's **own**
 test suite, which names them as fixtures. A declaration fared no better in
@@ -297,12 +297,12 @@ the order of your `include` array.
 command-only skill (`disable-model-invocation: true`) still _does_ something when
 invoked, and that behaviour is worth a test (a trigger eval is meaningless for it,
 but a behavioural/outcome test isn't). The only opt-out is an explicit
-`<!-- vigiles:ignore-test -->` marker in the `SKILL.md`, reported as `exempt` so
+`<!-- testbud:ignore-test -->` marker in the `SKILL.md`, reported as `exempt` so
 the skip is visible, never silent.
 
 ## Why
 
-vigiles's second layer is testing the harness as the assembled machine it ships
+testbud's second layer is testing the harness as the assembled machine it ships
 as. This rule closes the loop for skills: every activatable skill should have
 _something_ that measures it. Warning-by-default keeps adoption gradual; flip to
 `"error"` to gate CI.

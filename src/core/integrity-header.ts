@@ -1,5 +1,5 @@
 /**
- * Where the vigiles integrity header sits in a file, and whether an
+ * Where the testbud integrity header sits in a file, and whether an
  * instruction file is under a spec — the node-free half of `integrity.ts`.
  *
  * Split out (like `assert-never.ts` from `hash.ts`) so the browser scan twin
@@ -10,7 +10,7 @@
 import type { InstructionKind } from "./instruction-kind.js";
 
 const HASH_LINE_RE =
-  /^<!-- vigiles:sha256:([a-f0-9]+) compiled from (.+) -->\r?\n\r?\n?/;
+  /^<!-- testbud:sha256:([a-f0-9]+) compiled from (.+) -->\r?\n\r?\n?/;
 
 /**
  * A YAML frontmatter block at the very start of a file: `---\n … \n---\n`.
@@ -33,7 +33,7 @@ const FRONTMATTER_RE = /^---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n/;
 
 /** Same header, matched where it sits below a frontmatter block (blank line allowed). */
 const HASH_LINE_IN_BODY_RE =
-  /^\s*<!-- vigiles:sha256:([a-f0-9]+) compiled from (.+) -->\r?\n\r?\n?/;
+  /^\s*<!-- testbud:sha256:([a-f0-9]+) compiled from (.+) -->\r?\n\r?\n?/;
 
 /**
  * Split off a leading frontmatter block. `head` is `""` when the file has none, so a caller can
@@ -54,7 +54,7 @@ export function splitFrontmatter(content: string): Readonly<{
  * compiled before 2026-08-17) or after it (files compiled since). Returns the hash, the spec
  * path, and the content with the header removed and everything else intact.
  *
- * This is the ONLY place that knows where the header can be. Matching `/^<!-- vigiles:sha256/`
+ * This is the ONLY place that knows where the header can be. Matching `/^<!-- testbud:sha256/`
  * by hand elsewhere is the bug this function exists to make unnecessary.
  */
 export function findIntegrityHeader(content: string): Readonly<{
@@ -89,11 +89,11 @@ export function findIntegrityHeader(content: string): Readonly<{
 /** The marker that tells `require-instructions-spec` a file is intentionally
  * hand-owned (no `.spec.ts` expected). */
 export const REQUIRE_INSTRUCTIONS_SPEC_DISABLE =
-  "<!-- vigiles-disable require-instructions-spec -->";
+  "<!-- testbud-disable require-instructions-spec -->";
 
 /** The disable marker as written by hand: whitespace inside the comment varies. */
 const REQUIRE_INSTRUCTIONS_SPEC_DISABLE_RE =
-  /<!--\s*vigiles-disable\s+require-instructions-spec\s*-->/;
+  /<!--\s*testbud-disable\s+require-instructions-spec\s*-->/;
 
 /**
  * Whether an instruction file is under a spec, opted out of one, or neither.

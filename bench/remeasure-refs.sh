@@ -12,8 +12,8 @@ echo "arm,trial,marks,ignores,broken,names,catch_rename" > "$OUT"
 for d in "$WORK"/*/; do
   [ -f "$d/SKILL.md" ] || continue
   name=$(basename "$d"); arm=${name%%__*}; trial=${name##*__}
-  marks=$(grep -c "vigiles:symbol" "$d/SKILL.md")
-  ignores=$(grep -c "vigiles:ignore" "$d/SKILL.md")
+  marks=$(grep -c "testbud:symbol" "$d/SKILL.md")
+  ignores=$(grep -c "testbud:ignore" "$d/SKILL.md")
   names=$(grep -c "chargeCard" "$d/SKILL.md")
   broken=$( (cd "$d" && node "$CLI" refs SKILL.md 2>/dev/null | grep -c "^  - line") )
   # rename the documented function in this run's own source, see if audit flags

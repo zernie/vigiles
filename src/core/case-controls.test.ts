@@ -152,7 +152,7 @@ describe("controlVerdict on timeouts and faults", () => {
   });
 
   it("reports a control left out for integrity as a fault, never a verdict", () => {
-    // Guards: a vigiles-made tree that cannot be scored is a vigiles fault, not a case refusal.
+    // Guards: a testbud-made tree that cannot be scored is a testbud fault, not a case refusal.
     expect(
       controlVerdict(
         outcomes({ red: [{ kind: "integrity", why: "outside-link" }, RED] }),

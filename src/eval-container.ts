@@ -90,7 +90,7 @@ export type ExecutionPlan =
       /** The harness binary (`agentBinary`), named in the refusals. */
       readonly binary: string;
       readonly port: ContainerHost;
-      /** Which vigiles the image carries: the engine the build fingerprinted. */
+      /** Which testbud the image carries: the engine the build fingerprinted. */
       readonly engine: EngineFingerprint;
     };
 
@@ -109,7 +109,7 @@ export type TrialExecution =
       readonly kind: "container";
       readonly plan: ContainerPlan;
       readonly recipe: HarnessImageRecipe;
-      /** Where `ctx.sh` runs: the host, or nowhere under VIGILES_EXPECT_SANDBOX=1. */
+      /** Where `ctx.sh` runs: the host, or nowhere under TESTBUD_EXPECT_SANDBOX=1. */
       readonly checkShell: "host" | "refused";
     };
 
@@ -119,7 +119,7 @@ const noImage = (harness: string): string =>
 
 const NO_ADAPTER =
   `${CONTAINER} needs the container adapter, and this run was not given one. Run the eval ` +
-  "with `vigiles eval <file>` or `paid_runEval` from vigiles/eval.";
+  "with `testbud eval <file>` or `paid_runEval` from testbud/eval.";
 
 /**
  * Decide, at the spec boundary, where this run's agent process runs: on the
@@ -229,11 +229,11 @@ export function preflightRefusal(p: ContainerPreflight): string | undefined {
     case "node-too-old":
       return `${CONTAINER} needs Node ${p.need} or newer (testcontainers requires it), and this is Node ${p.have}. Upgrade Node, or use ${ON_HOST}, ${RERUN}`;
     case "ryuk-disabled":
-      return `${CONTAINER} needs Ryuk, the testcontainers reaper that removes a container vigiles could not, and TESTCONTAINERS_RYUK_DISABLED turns it off. Unset it, ${RERUN}`;
+      return `${CONTAINER} needs Ryuk, the testcontainers reaper that removes a container testbud could not, and TESTCONTAINERS_RYUK_DISABLED turns it off. Unset it, ${RERUN}`;
     case "mount-failed":
       return `${CONTAINER} could not mount ${p.path} into a container (${oneLine(p.detail)}). Share that directory with Docker (Docker Desktop: Settings → Resources → File sharing), ${RERUN}`;
     case "no-egress":
-      return `${CONTAINER}: a container could not reach ${p.url} (${oneLine(p.detail)}). Behind a proxy that decrypts HTTPS, point NODE_EXTRA_CA_CERTS at its CA file (the image vigiles builds trusts it; a named image must already); networkMode: "none" blocks the model API too, ${RERUN}`;
+      return `${CONTAINER}: a container could not reach ${p.url} (${oneLine(p.detail)}). Behind a proxy that decrypts HTTPS, point NODE_EXTRA_CA_CERTS at its CA file (the image testbud builds trusts it; a named image must already); networkMode: "none" blocks the model API too, ${RERUN}`;
     case "image-failed":
       return `${CONTAINER} could not build or pull its image (${oneLine(p.detail)}). Check the image name and the network, ${RERUN}`;
   }
@@ -244,7 +244,7 @@ export interface ReadyMachine {
   /**
    * Reads the raw `--version` output of the binary the runner drives ("unknown"
    * when that binary is absent). Undefined when the runner drives no binary
-   * vigiles knows: one passed in without a registered version.
+   * testbud knows: one passed in without a registered version.
    */
   readonly rawVersion: (() => string) | undefined;
   readonly platform: string;
@@ -259,7 +259,7 @@ export interface ReadyMachine {
   readonly budgetMs: number;
   /**
    * The sandbox the runner can put a host run in: the machine's port, none
-   * for a runner passed in (vigiles does not start that agent), or none for a
+   * for a runner passed in (testbud does not start that agent), or none for a
    * root that wired no port (routed as a machine without the sandbox).
    */
   readonly sandbox: MachineSandboxSlot;
@@ -329,8 +329,8 @@ function recipeOrRefuse(
   if (readVersion === undefined)
     throw new ContainerRefusalError(
       `${CONTAINER} builds its image with the version of the ${plan.binary} the run drives, and this ` +
-        `run's agent runner names no binary. Run the eval with \`vigiles eval <file>\` or \`paid_runEval\` ` +
-        `from vigiles/eval, ${RERUN}`,
+        `run's agent runner names no binary. Run the eval with \`testbud eval <file>\` or \`paid_runEval\` ` +
+        `from testbud/eval, ${RERUN}`,
     );
   const rawVersion = readVersion();
   const recipe = plan.image.recipe(rawVersion);

@@ -237,7 +237,7 @@ describe("runScoring", () => {
       code: 3,
     });
     // Guards: a missing binary is its own kind, never an exit code a test could also return.
-    expect(await runScoring(["vigiles-no-such-binary-x"], at)).toMatchObject({
+    expect(await runScoring(["testbud-no-such-binary-x"], at)).toMatchObject({
       kind: "not-started",
     });
     // Guards: a process killed by a signal is not "could not start".
@@ -249,16 +249,16 @@ describe("runScoring", () => {
   it("runs with a fresh HOME, CI=1 and without the caller's other variables", async () => {
     const cwd = tmp("case-run");
     const out = join(cwd, "env.json");
-    process.env.VIGILES_CASE_SECRET = "leak";
+    process.env.TESTBUD_CASE_SECRET = "leak";
     try {
       await runScoring(
         node(
-          `const e = process.env; require("fs").writeFileSync(${JSON.stringify(out)}, [e.HOME, e.CI, e.VIGILES_CASE_SECRET ?? "unset"].join("\\n"))`,
+          `const e = process.env; require("fs").writeFileSync(${JSON.stringify(out)}, [e.HOME, e.CI, e.TESTBUD_CASE_SECRET ?? "unset"].join("\\n"))`,
         ),
         { cwd, timeoutMs: 20_000 },
       );
     } finally {
-      delete process.env.VIGILES_CASE_SECRET;
+      delete process.env.TESTBUD_CASE_SECRET;
     }
     const [home = "", ci, secret] = readFileSync(out, "utf-8").split("\n");
     // Guards: a suite that passes only with the user's HOME or a secret in the env must not score as reproducible.

@@ -3,7 +3,7 @@ name: add-cart-discount
 description: Add per-item discount support to the cart total
 ---
 
-<!-- vigiles:result "npm test" -->
+<!-- testbud:result "npm test" -->
 
 # Add per-item discounts
 

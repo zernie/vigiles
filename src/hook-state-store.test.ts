@@ -15,7 +15,7 @@
  *      than agreeing with a second copy of the path rule.
  *
  * Harness scope (`test-both-harnesses`): the store is harness-NEUTRAL — the
- * directory is vigiles's own `.vigiles/state/`, and the gather + exit-2 decision
+ * directory is testbud's own `.testbud/state/`, and the gather + exit-2 decision
  * path this exercises is byte-identical on Claude Code and Codex — so one run
  * covers both rather than a redundant per-harness loop.
  */
@@ -44,7 +44,7 @@ describe("hookStateDir", () => {
   test("MIRRORS the hook's own directory when it lives under the root", () => {
     const cwd = "/proj";
     expect(hookStateDir("/proj/.claude/hooks/nag.hook.ts", cwd)).toBe(
-      resolve("/proj/.vigiles/state/.claude/hooks"),
+      resolve("/proj/.testbud/state/.claude/hooks"),
     );
     // The relative spelling of the same file lands in the same place — the
     // runtime and a test rarely spell a path the same way.
@@ -55,7 +55,7 @@ describe("hookStateDir", () => {
 
   test("falls back to a hashed, still-isolated dir for a hook OUTSIDE the root", () => {
     const outside = hookStateDir("/elsewhere/hooks/nag.mjs", "/proj");
-    expect(outside).toMatch(/\.vigiles[/\\]state[/\\]external-[0-9a-f]+$/);
+    expect(outside).toMatch(/\.testbud[/\\]state[/\\]external-[0-9a-f]+$/);
     // Stable across calls, and not the same bucket as another outside dir.
     expect(outside).toBe(hookStateDir("/elsewhere/hooks/other.mjs", "/proj"));
     expect(outside).not.toBe(hookStateDir("/somewhere/hooks/x.mjs", "/proj"));
@@ -63,7 +63,7 @@ describe("hookStateDir", () => {
 
   test("defaults the root to the process cwd", () => {
     expect(hookStateDir("a/b/h.mjs")).toBe(
-      resolve(process.cwd(), ".vigiles/state/a/b"),
+      resolve(process.cwd(), ".testbud/state/a/b"),
     );
   });
 });
@@ -365,7 +365,7 @@ describe("a throttled gate, seeded through the handle and run by the real runtim
           cwd: dir,
           sandbox: {
             dangerouslyUnsandboxed:
-              "vigiles's own compiled gate; the test reads its decision",
+              "testbud's own compiled gate; the test reads its decision",
           },
         },
       );

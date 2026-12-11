@@ -29,7 +29,7 @@ const REPO = resolve(import.meta.dirname, "..");
 const SCRIPT = join(REPO, "scripts", "check-doc-imports.mjs");
 const roots: string[] = [];
 
-/** A throwaway package that self-references through its own `exports` map, like vigiles does. */
+/** A throwaway package that self-references through its own `exports` map, like testbud does. */
 function fixture(docBody: string): string {
   const root = mkdtempSync(join(tmpdir(), "doc-import-check-"));
   roots.push(root);
@@ -153,7 +153,7 @@ describe("check-doc-imports", () => {
   it("is SILENT on a module augmentation naming a generated module", () => {
     // TS2664, which NAMES our package and so passes the own-package half — only the
     // diagnostic-code allowlist stops it. `docs/linter-support.md` documents exactly this
-    // augmentation against `vigiles/generated`, a module that exists only after codegen.
+    // augmentation against `testbud/generated`, a module that exists only after codegen.
     // Pins: the allowlist half. Dropping it turns that block into a finding.
     const { code, out } = run(
       fixture(
@@ -173,48 +173,48 @@ describe("check-doc-imports", () => {
 
   // ── the markers ──
 
-  it("`vigiles:check` OPTS IN to the full type-check, catching what gate 1 ignores", () => {
+  it("`testbud:check` OPTS IN to the full type-check, catching what gate 1 ignores", () => {
     const { code, out } = run(
       fixture(
         fence(
           `import { greet } from "demo-pkg/real";\ngreet(42);`,
-          "<!-- vigiles:check -->",
+          "<!-- testbud:check -->",
         ),
       ),
     );
     expect(out).toContain("TS2345"); // Argument of type 'number' is not assignable to 'string'
-    expect(out).toContain("[vigiles:check]");
+    expect(out).toContain("[testbud:check]");
     expect(code).toBe(1);
   });
 
-  it("`vigiles:ignore` exempts ONE block and nothing after it", () => {
+  it("`testbud:ignore` exempts ONE block and nothing after it", () => {
     const body =
       fence(
         `import { greet } from "demo-pkg/phantom";`,
-        "<!-- vigiles:ignore -->",
+        "<!-- testbud:ignore -->",
       ) + fence(`import { greet } from "demo-pkg/gone";`);
     const { out } = run(fixture(body));
     expect(out).not.toContain("demo-pkg/phantom");
     expect(out).toContain("demo-pkg/gone"); // the exemption did not leak to the next block
   });
 
-  it("`vigiles:ignore-imports` exempts the whole file", () => {
+  it("`testbud:ignore-imports` exempts the whole file", () => {
     const body =
-      "<!-- vigiles:ignore-imports -->\n" +
+      "<!-- testbud:ignore-imports -->\n" +
       fence(`import { greet } from "demo-pkg/phantom";`);
     expect(run(fixture(body)).code).toBe(0);
   });
 
-  // Two markers, two questions. `vigiles:ignore-file` tells the REFERENCE
-  // resolver to leave a doc's illustrative `vigiles:gate`/`file()` markers
+  // Two markers, two questions. `testbud:ignore-file` tells the REFERENCE
+  // resolver to leave a doc's illustrative `testbud:gate`/`file()` markers
   // alone; it says nothing about whether the doc's imports resolve. They shared
   // one marker until 2026-08-16, and the cost was concrete: `docs/skills.md`
   // carried `ignore-file` for its markers, so the single doc with two provably
   // broken subpaths was the one file this gate could not see. Deleting this
   // test's assertion re-blinds the gate to exactly that class of doc.
-  it("`vigiles:ignore-file` does NOT exempt it — that marker is the ref resolver's", () => {
+  it("`testbud:ignore-file` does NOT exempt it — that marker is the ref resolver's", () => {
     const body =
-      "<!-- vigiles:ignore-file -->\n" +
+      "<!-- testbud:ignore-file -->\n" +
       fence(`import { greet } from "demo-pkg/phantom";`);
     const { code, out } = run(fixture(body));
     expect(code).not.toBe(0);

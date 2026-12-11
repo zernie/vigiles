@@ -1,7 +1,7 @@
 /**
- * Renders the README's terminal sample, `vigiles-audit-terminal.png`, from a
- * real `vigiles audit` run, and writes the plain text it drew beside it
- * (`vigiles-audit-terminal.txt`). Human-run; never in CI. Its test reruns the
+ * Renders the README's terminal sample, `testbud-audit-terminal.png`, from a
+ * real `testbud audit` run, and writes the plain text it drew beside it
+ * (`testbud-audit-terminal.txt`). Human-run; never in CI. Its test reruns the
  * audit and fails when that text no longer matches, so a change to the
  * audit's output cannot leave the picture stale.
  *
@@ -33,9 +33,9 @@ import Convert from "ansi-to-html";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const FIXTURE = resolve(ROOT, "test/fixtures/lint-mixed-findings");
-const OUT = resolve(ROOT, "vigiles-audit-terminal.png");
+const OUT = resolve(ROOT, "testbud-audit-terminal.png");
 /** The text the picture shows, committed so a test can compare it. */
-export const DRAWN_TEXT = resolve(ROOT, "vigiles-audit-terminal.txt");
+export const DRAWN_TEXT = resolve(ROOT, "testbud-audit-terminal.txt");
 /** The command that brings the picture back in line, named in every error. */
 export const REGENERATE = "npm run build && node tools/render-audit-image.ts";
 
@@ -51,17 +51,17 @@ const PALETTE = {
 
 /**
  * The audit's coloured terminal output on the fixture. It runs on a throwaway
- * copy, because `audit` writes its report and state under `.vigiles/`.
+ * copy, because `audit` writes its report and state under `.testbud/`.
  */
 export function runAudit(): string {
   const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: "1" };
   delete env.NO_COLOR;
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-readme-picture-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-readme-picture-"));
   try {
     cpSync(FIXTURE, dir, {
       recursive: true,
       verbatimSymlinks: true,
-      filter: (src) => basename(src) !== ".vigiles",
+      filter: (src) => basename(src) !== ".testbud",
     });
     return execFileSync(
       process.execPath,
@@ -125,7 +125,7 @@ function page(body: string): string {
   return `<html><body style="margin:0;background:transparent">
 <div id="t" style="display:inline-block;background:${p.bg};border-radius:10px;padding:0 0 18px;font:14px/1.5 'DejaVu Sans Mono',Menlo,monospace;color:${p.fg}">
 <div style="padding:10px 14px">${dot("#ff5f56")} ${dot("#ffbd2e")} ${dot("#27c93f")}</div>
-<pre style="margin:0;padding:0 22px;font:inherit"><span style="color:${p.gray}">$</span> npx vigiles audit\n\n${body}</pre>
+<pre style="margin:0;padding:0 22px;font:inherit"><span style="color:${p.gray}">$</span> npx testbud audit\n\n${body}</pre>
 </div></body></html>`;
 }
 

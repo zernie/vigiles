@@ -37,7 +37,7 @@ export interface ExpectedInstruction {
 export type UnobservableWhy =
   /** The harness has a channel, but this run wrote no request body to read. */
   | "no-request-body"
-  /** The harness has no request-body channel vigiles can read. */
+  /** The harness has no request-body channel testbud can read. */
   | "harness-has-no-channel"
   /** The eval spec set `experimental_contextCheck: false`. */
   | "opted-out"

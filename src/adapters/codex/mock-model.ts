@@ -77,7 +77,7 @@ export interface CodexMockHandle {
    * Every scripted tool call codex answered, in the order served, with the
    * result it sent the model. A call it never answered did not happen and is
    * not listed. Internal: the codex driver reads it into the run's
-   * `toolCalls`, which is the public door; `ToolCall`'s one home is `vigiles`,
+   * `toolCalls`, which is the public door; `ToolCall`'s one home is `testbud`,
    * so this entry cannot name it.
    *
    * @internal

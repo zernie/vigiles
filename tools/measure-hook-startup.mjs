@@ -112,7 +112,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const ROOT = resolve(import.meta.dirname, "..");
-/** The built `vigiles/hook` entry, imported by absolute path so a fixture in
+/** The built `testbud/hook` entry, imported by absolute path so a fixture in
  *  a tmpdir resolves it without an install. */
 const HOOK_ENTRY = join(ROOT, "dist", "entries/hook.js");
 const RUNS = Number(
@@ -250,7 +250,7 @@ function row(label, ms) {
   console.log(`  ${String(Math.round(ms)).padStart(5)} ms   ${label}`);
 }
 
-const tmp = mkdtempSync(join(tmpdir(), "vigiles-startup-"));
+const tmp = mkdtempSync(join(tmpdir(), "testbud-startup-"));
 try {
   console.log(`\nnode ${process.version} · median of ${RUNS} spawns\n`);
 

@@ -1,6 +1,6 @@
 /**
  * Type-level constraint: the shapes `experimental_regressionCases` speaks are
- * reachable from the root `vigiles` entry, and they are the ones `EvalSpec`
+ * reachable from the root `testbud` entry, and they are the ones `EvalSpec`
  * and `EvalReport` use. A type-only export is no runtime key, so the
  * ship-check's import cannot see it; this compile can. Compiled with
  * `tsc --noEmit` (npm run test:types); nothing runs.

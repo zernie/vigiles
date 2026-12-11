@@ -63,12 +63,12 @@ describe("buildAuditReport", () => {
   it("stamps a versioned, self-describing meta (no clock in the pure builder)", () => {
     const r = buildAuditReport(makeReport(), {
       harness: "claude-code",
-      vigilesVersion: "9.9.9",
+      testbudVersion: "9.9.9",
     });
     expect(r.meta.schemaVersion).toBe(AUDIT_SCHEMA_VERSION);
-    expect(r.meta.tool).toBe("vigiles");
+    expect(r.meta.tool).toBe("testbud");
     expect(r.meta.harness).toBe("claude-code");
-    expect(r.meta.vigilesVersion).toBe("9.9.9");
+    expect(r.meta.testbudVersion).toBe("9.9.9");
     expect(r.meta.dir).toBe("/x/demo");
     expect(r.meta.generatedAt).toBeUndefined(); // CLI's job, not the builder's
   });
@@ -76,7 +76,7 @@ describe("buildAuditReport", () => {
   it("carries the category score + the inventory", () => {
     const r = buildAuditReport(
       makeReport({ untested: 3, commands: 2, mcp: true }),
-      { harness: "codex", vigilesVersion: "1.0.0" },
+      { harness: "codex", testbudVersion: "1.0.0" },
     );
     expect(r.score.categories.length).toBe(6); // + the Evaluated ring
     expect(typeof r.score.overall).toBe("number");
@@ -95,14 +95,14 @@ describe("buildAuditReport", () => {
     // able to tell "has harnesses, no evals" from "has neither".
     const r = buildAuditReport(
       makeReport({ untested: 1, untestedHarness: 1, unevaluated: 4 }),
-      { harness: "claude-code", vigilesVersion: "1.0.0" },
+      { harness: "claude-code", testbudVersion: "1.0.0" },
     );
     expect(r.inventory.untestedHarness).toBe(1);
     expect(r.inventory.unevaluated).toBe(4);
     // A producer predating the split omits them entirely (additive/optional).
     const legacy = buildAuditReport(makeReport({ untested: 1 }), {
       harness: "claude-code",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
     });
     expect(legacy.inventory.untestedHarness).toBeUndefined();
     expect(legacy.inventory.unevaluated).toBeUndefined();
@@ -110,7 +110,7 @@ describe("buildAuditReport", () => {
 
   it("🔴 the JSON distinguishes `not measured` from a measured 0 on Evaluated", () => {
     const report = makeReport({ evaluable: 4, unevaluated: 4 });
-    const opts = { harness: "claude-code", vigilesVersion: "1.0.0" };
+    const opts = { harness: "claude-code", testbudVersion: "1.0.0" };
     const evalRing = (firingMeasured: boolean) =>
       buildAuditReport(report, {
         ...opts,
@@ -146,7 +146,7 @@ describe("buildAuditReport", () => {
     });
     const r = buildAuditReport(report, {
       harness: "claude-code",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
     });
     expect(r.recommendations.length).toBeGreaterThan(0);
     expect(r.recommendations[0].surface).toBe("rev");
@@ -155,12 +155,12 @@ describe("buildAuditReport", () => {
   it("omits `adoptable` when there are no un-spec'd surfaces", () => {
     const r = buildAuditReport(makeReport(), {
       harness: "claude-code",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
     });
     expect(r.adoptable).toBeUndefined();
     const r2 = buildAuditReport(makeReport(), {
       harness: "claude-code",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
       adoptableSurfaces: [],
     });
     expect(r2.adoptable).toBeUndefined();
@@ -169,19 +169,19 @@ describe("buildAuditReport", () => {
   it("carries adoptable surfaces + the create-all + per-surface commands", () => {
     const r = buildAuditReport(makeReport(), {
       harness: "claude-code",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
       adoptableSurfaces: ["skills/foo/SKILL.md", "agents/bar.md"],
     });
     expect(r.adoptable).toBeDefined();
-    expect(r.adoptable?.createAllCommand).toBe("npx vigiles init");
+    expect(r.adoptable?.createAllCommand).toBe("npx testbud init");
     expect(r.adoptable?.surfaces).toEqual([
       {
         path: "skills/foo/SKILL.md",
-        command: "npx vigiles init --target=skills/foo/SKILL.md",
+        command: "npx testbud init --target=skills/foo/SKILL.md",
       },
       {
         path: "agents/bar.md",
-        command: "npx vigiles init --target=agents/bar.md",
+        command: "npx testbud init --target=agents/bar.md",
       },
     ]);
   });
@@ -189,7 +189,7 @@ describe("buildAuditReport", () => {
   it("is JSON-serializable round-trip (it IS the wire format)", () => {
     const r = buildAuditReport(makeReport(), {
       harness: "claude-code",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
     });
     expect(JSON.parse(JSON.stringify(r))).toEqual(r);
   });
@@ -211,7 +211,7 @@ describe("buildAuditReport", () => {
           },
         ] as unknown as ScanReport["agents"],
       }),
-      { harness: "claude-code", vigilesVersion: "1.0.0" },
+      { harness: "claude-code", testbudVersion: "1.0.0" },
     );
     expect(Object.keys(r).sort()).toEqual([
       "inventory",
@@ -236,7 +236,7 @@ describe("buildAuditReport", () => {
       "kind",
       "schemaVersion",
       "tool",
-      "vigilesVersion",
+      "testbudVersion",
     ]);
     // Guards: the report-view mirror missing a field the CLI now emits — the
     // fixture's dead tool binds the cap (`score.cap`) and marks its ring.
@@ -282,7 +282,7 @@ describe("buildAuditReport", () => {
     // and pinned here so the mirror is updated with them (never silently).
     const split = buildAuditReport(
       makeReport({ untestedHarness: 2, unevaluated: 5 }),
-      { harness: "claude-code", vigilesVersion: "1.0.0" },
+      { harness: "claude-code", testbudVersion: "1.0.0" },
     );
     expect(Object.keys(split.inventory).sort()).toEqual([
       "agents",
@@ -297,7 +297,7 @@ describe("buildAuditReport", () => {
     // …and the ring's third state adds exactly one key to a CategoryScore.
     const notMeasured = buildAuditReport(
       makeReport({ evaluable: 1, unevaluated: 1 }),
-      { harness: "claude-code", vigilesVersion: "1.0.0" },
+      { harness: "claude-code", testbudVersion: "1.0.0" },
     ).score.categories.find((c) => c.key === "Evaluated");
     expect(Object.keys(notMeasured ?? {}).sort()).toEqual([
       "advisory",
@@ -312,7 +312,7 @@ describe("buildAuditReport", () => {
   it("carries the observations summary when provided (additive/optional)", () => {
     const r = buildAuditReport(makeReport({}), {
       harness: "claude-code",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
       observations: {
         total: 2,
         counts: [{ kind: "hook", count: 2 }],
@@ -338,15 +338,15 @@ describe("buildLeaderboardReport / buildMarketplaceReport", () => {
 
   it("wraps leaderboard scores in a versioned, self-describing envelope (not a bare array)", () => {
     const r = buildLeaderboardReport([plugin("a", 100), plugin("b", 95)], {
-      vigilesVersion: "9.9.9",
+      testbudVersion: "9.9.9",
       dir: "/x/market",
     });
     // The fix: a multi-plugin `audit --json` is a versioned OBJECT, never a raw array.
     expect(Array.isArray(r)).toBe(false);
     expect(r.meta.schemaVersion).toBe(AUDIT_SCHEMA_VERSION);
-    expect(r.meta.tool).toBe("vigiles");
+    expect(r.meta.tool).toBe("testbud");
     expect(r.meta.kind).toBe("leaderboard");
-    expect(r.meta.vigilesVersion).toBe("9.9.9");
+    expect(r.meta.testbudVersion).toBe("9.9.9");
     expect(r.meta.dir).toBe("/x/market");
     expect(r.meta.generatedAt).toBeUndefined(); // pure builder, no clock
     expect(r.plugins.map((p) => p.name)).toEqual(["a", "b"]);
@@ -360,7 +360,7 @@ describe("buildLeaderboardReport / buildMarketplaceReport", () => {
       total: 2,
     };
     const r = buildMarketplaceReport(mp, {
-      vigilesVersion: "9.9.9",
+      testbudVersion: "9.9.9",
       dir: "/x/curated",
     });
     expect(r.meta.kind).toBe("marketplace");
@@ -374,7 +374,7 @@ describe("the inventory's output styles", () => {
   const inventory = (outputStyles: ScanReport["outputStyles"]) =>
     buildAuditReport(makeReport({ outputStyles }), {
       harness: "acme",
-      vigilesVersion: "9.9.9",
+      testbudVersion: "9.9.9",
     }).inventory;
 
   it("carries the count", () => {
@@ -415,7 +415,7 @@ describe("buildAuditReport — ungraded group findings", () => {
   });
   const groups = { shown: { graded: false, label: "Shown", blurb: "Never." } };
   const scan = makeReport();
-  const opts = { harness: "h", vigilesVersion: "1.0.0" };
+  const opts = { harness: "h", testbudVersion: "1.0.0" };
   const sw = (on: boolean) => ({ mayFire: () => on, firesAt: () => on });
 
   it("is absent when no rule of the group is on", () => {
@@ -495,7 +495,7 @@ describe("buildAuditReport — contextCost", () => {
           skillListingLimit: { kind: "not-modelled" },
         },
       }),
-      { harness: "h", vigilesVersion: "1.0.0" },
+      { harness: "h", testbudVersion: "1.0.0" },
     );
     expect(r.meta.schemaVersion).toBe(AUDIT_SCHEMA_VERSION);
     expect(r.contextCost).toEqual({
@@ -534,7 +534,7 @@ describe("buildAuditReport — contextCost", () => {
           skillListingLimit: { kind: "not-modelled" },
         },
       }),
-      { harness: "h", vigilesVersion: "1.0.0" },
+      { harness: "h", testbudVersion: "1.0.0" },
     );
     expect(r.contextCost?.alwaysLoaded.parts.slice(1)).toEqual([
       { part: "output-style", kind: "unresolved", name: "Terse" },
@@ -542,7 +542,7 @@ describe("buildAuditReport — contextCost", () => {
     ]);
     const none = buildAuditReport(makeReport(), {
       harness: "h",
-      vigilesVersion: "1.0.0",
+      testbudVersion: "1.0.0",
     });
     expect("contextCost" in none).toBe(false);
   });

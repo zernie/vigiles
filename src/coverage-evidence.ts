@@ -15,14 +15,14 @@
  * — a COMMENT, not a test, moved the untested count 33 → 32. The metric was
  * trivially gameable, and the gaming was indistinguishable from real work.
  *
- * This is the exact substitution vigiles names in other people's repos —
+ * This is the exact substitution testbud names in other people's repos —
  * *presence of a surface taken for presence of the property*, the way
  * `noExplicitAny` sitting in a config is taken for the rule being enforced. The
  * tool was committing it in its own scoring.
  *
  * ## One kind of evidence, and why the other two were removed (2026-08-11)
  *
- * There were three: `declared` (a `vigiles:covers` marker), `colocated`, and
+ * There were three: `declared` (a `testbud:covers` marker), `colocated`, and
  * `mention` (the surface's name appearing in a test's code). They were never
  * three STRENGTHS of evidence — they were three NAMING CONVENTIONS, all
  * answering "does this surface's name appear near a test?" and none answering
@@ -60,7 +60,7 @@
  * FALLBACK, not the answer.
  *
  * `executed` is evidence of a different kind from all four naming conventions:
- * it comes from a run that happened, recorded in `.vigiles/coverage.json` by the
+ * it comes from a run that happened, recorded in `.testbud/coverage.json` by the
  * runner and attributed by the tiers themselves (`coverage-probe.ts`). This is
  * how every mature coverage tool answers the question — `go test -cover`,
  * coverage.py, nyc, tarpaulin — with the name used only to FIND the file to run.
@@ -162,7 +162,7 @@ export interface PreparedTest {
  *
  * That third caller is why this became shared rather than merely deduplicated.
  * Colocation and execution were answering the same question — *which surface is
- * this test about?* — with two different pieces of code, so a script vigiles had
+ * this test about?* — with two different pieces of code, so a script testbud had
  * just RUN could not be attributed by the very rule that was already willing to
  * credit it for existing.
  *
@@ -216,7 +216,7 @@ export { isEvalScript } from "./source-kinds.js";
  * parsing the hook scan had removed), missed a plugin's hook-convention file
  * (#283), and read a TOML settings file as nothing. The inventory is what the
  * loader read, line by line, by identity. A hand-written line yields no
- * surface: vigiles does not read what it runs, so its coverage is not measured
+ * surface: testbud does not read what it runs, so its coverage is not measured
  * (reported as a count, never as untested).
  */
 export function hookSurfaces(
@@ -255,7 +255,7 @@ export function unmeasuredHooksNote(n: number): readonly string[] {
   return n === 0
     ? []
     : [
-        `  ${String(n)} hand-written hook line(s): coverage not measured — vigiles does not read what they run; \`<!-- vigiles:file <path> -->\` beside a rule keeps its script checked`,
+        `  ${String(n)} hand-written hook line(s): coverage not measured — testbud does not read what they run; \`<!-- testbud:file <path> -->\` beside a rule keeps its script checked`,
       ];
 }
 
@@ -375,7 +375,7 @@ export function formatEvidence(counts: EvidenceCounts): string {
   if (counts.executed > 0) {
     parts.push(
       `${String(counts.executed)} MEASURED BY A RUN — a recorded run exercised ` +
-        `the surface and reported checks (.vigiles/coverage.json)`,
+        `the surface and reported checks (.testbud/coverage.json)`,
     );
   }
   if (counts.colocated > 0) {
@@ -453,14 +453,14 @@ export function outputStyleSurface(
     path,
     name: basename(path).replace(/\.[^.]+$/, ""),
     tokens: [path],
-    ignored: content.includes("vigiles:ignore-test"),
+    ignored: content.includes("testbud:ignore-test"),
   };
 }
 
 /**
  * How many output styles a scan found, or that the harness has none. Shared by
  * the disk and browser scan engines, so the inventory reads the one discovery
- * pass both already ran. Exempt styles (`vigiles:ignore-test`) are counted: the
+ * pass both already ran. Exempt styles (`testbud:ignore-test`) are counted: the
  * marker waives the test, not the style, and a style-only repository with an
  * exempt style is not an empty machine.
  */

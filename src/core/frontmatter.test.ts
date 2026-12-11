@@ -11,7 +11,7 @@ describe("parseFrontmatterRules", () => {
   it("parses a single enforce rule", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
       why: Use the logger
@@ -30,7 +30,7 @@ vigiles:
   it("parses multiple rules and tracks line numbers in order", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - rule: "@typescript-eslint/no-explicit-any"
       why: Use unknown
@@ -51,8 +51,8 @@ vigiles:
   it("ignores a yaml-language-server modeline inside the block", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-# yaml-language-server: $schema=./.vigiles/schema.json
-vigiles:
+# yaml-language-server: $schema=./.testbud/schema.json
+testbud:
   enforce:
     - rule: eslint/no-eval
       why: Never eval
@@ -67,7 +67,7 @@ vigiles:
   it("supports a `...` closing delimiter", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
       why: logger
@@ -87,7 +87,7 @@ body
     assert.equal(errors.length, 0);
   });
 
-  it("returns empty results when frontmatter has no vigiles key", () => {
+  it("returns empty results when frontmatter has no testbud key", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
 title: My Doc
@@ -101,10 +101,10 @@ body
     assert.equal(errors.length, 0);
   });
 
-  it("returns empty results when vigiles has no enforce key", () => {
+  it("returns empty results when testbud has no enforce key", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles: {}
+testbud: {}
 ---
 `,
     );
@@ -115,7 +115,7 @@ vigiles: {}
   it("reports malformed YAML without throwing", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
        why: bad indent here :
@@ -131,7 +131,7 @@ vigiles:
   it("reports when enforce is not a list", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce: "eslint/no-console"
 ---
 `,
@@ -144,7 +144,7 @@ vigiles:
   it("reports an entry missing `rule`", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - why: orphaned why
 ---
@@ -158,7 +158,7 @@ vigiles:
   it("reports an entry missing `why`", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
 ---
@@ -172,7 +172,7 @@ vigiles:
   it("reports an entry that is not a mapping", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - "eslint/no-console | Use logger"
 ---
@@ -186,7 +186,7 @@ vigiles:
   it("keeps valid rules and reports invalid ones in the same block", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
       why: logger
@@ -200,10 +200,10 @@ vigiles:
     assert.match(errors[0].message, /missing a string `why`/);
   });
 
-  it("reports when vigiles is not a mapping", () => {
+  it("reports when testbud is not a mapping", () => {
     const { rules, errors } = parseFrontmatterRules(
       `---
-vigiles: "oops"
+testbud: "oops"
 ---
 `,
     );
@@ -218,7 +218,7 @@ describe("hasFrontmatterRules", () => {
     assert.equal(
       hasFrontmatterRules(
         `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
       why: logger
@@ -233,7 +233,7 @@ vigiles:
     assert.equal(hasFrontmatterRules(`# Title\n\nparagraph\n`), false);
   });
 
-  it("returns false when frontmatter has no vigiles block", () => {
+  it("returns false when frontmatter has no testbud block", () => {
     assert.equal(hasFrontmatterRules(`---\ntitle: x\n---\n`), false);
   });
 
@@ -241,7 +241,7 @@ vigiles:
     assert.equal(
       hasFrontmatterRules(
         `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
 ---
@@ -253,10 +253,10 @@ vigiles:
 });
 
 describe("parseFrontmatterRules: file/cmd lists", () => {
-  it("parses vigiles.files and vigiles.commands string lists", () => {
+  it("parses testbud.files and testbud.commands string lists", () => {
     const { files, commands } = parseFrontmatterRules(
       `---
-vigiles:
+testbud:
   files:
     - src/a.ts
     - src/b.ts
@@ -281,7 +281,7 @@ vigiles:
     assert.equal(
       hasFrontmatterRules(
         `---
-vigiles:
+testbud:
   files:
     - src/only.ts
 ---

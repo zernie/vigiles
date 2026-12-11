@@ -174,7 +174,7 @@ function filesDirectlyIn(view: FileView, base: string): readonly string[] {
  * `packages/` and `node_modules/` are never entered — which is exactly what the
  * thing this replaced did do: `scan.ts:readAlwaysLoaded` expanded an ADAPTER's
  * `"**\/AGENTS.md"` by recursing through the whole tree, so registering an
- * adapter widened what vigiles read in everyone's repository.
+ * adapter widened what testbud read in everyone's repository.
  *
  * The one read outside that bound is the IMPORT PASS below, and the difference
  * is who chose the path.
@@ -261,7 +261,7 @@ function sessionSkillFiles(
   home: string,
   discovery: SkillDiscovery,
 ): readonly string[] {
-  // A linked skill folder is entered — `vigiles init` links shipped skills in
+  // A linked skill folder is entered — `testbud init` links shipped skills in
   // as directories, and the harness lists them — through the SAME classifier
   // the loader's skills walk uses (`skillTreeEntryOfIn`), so the audit's skill
   // count and this listing cannot disagree about which folders exist. One
@@ -301,7 +301,7 @@ function sessionSkillFiles(
  * Two NAMED directories, not a walk of the repository: the layout says where
  * both are and how deep the harness looks under each, and nothing else is
  * read. `exclude` does not apply, for the reason it does not apply to the
- * instruction weight: the harness loads these whatever vigiles lints, and the
+ * instruction weight: the harness loads these whatever testbud lints, and the
  * number is a committed baseline that one more `exclude` line would otherwise
  * lower.
  */

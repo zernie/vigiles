@@ -200,7 +200,7 @@ const SPEC_ENTRY = resolve(
   "spec.js",
 );
 
-/** `vigiles compile <spec>` in `cwd`: its exit code and output. */
+/** `testbud compile <spec>` in `cwd`: its exit code and output. */
 function compileCli(
   cwd: string,
   spec: string,
@@ -231,7 +231,7 @@ function writeSpec(dir: string, rel: string, call: string): void {
   );
 }
 
-test("`vigiles compile` exits 1 on a skill or agent spec without `purity`", () => {
+test("`testbud compile` exits 1 on a skill or agent spec without `purity`", () => {
   const dir = makeTmpDir("purity-required-cli");
   writeSpec(
     dir,

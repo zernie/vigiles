@@ -8,7 +8,7 @@
  *           named import the built package does not export. Free variables,
  *           partial snippets and deliberate type errors are invisible to it, so
  *           an illustrative fragment cannot make it fire.
- *   GATE 2 (opt-in, block marked `<!-- vigiles:check -->`): full tsc diagnostics.
+ *   GATE 2 (opt-in, block marked `<!-- testbud:check -->`): full tsc diagnostics.
  *
  * 🔴 RECONSIDERED AND REFUTED BY MEASUREMENT, 2026-08-21 — recorded so it is not
  * proposed again. A review round found two doc blocks calling this package's own
@@ -28,13 +28,13 @@
  * is the founding decision above, re-derived the hard way.
  *
  * What was done instead: the two blocks in question are COMPLETE programs, so
- * they now carry `<!-- vigiles:check -->` and get real tsc diagnostics forever.
+ * they now carry `<!-- testbud:check -->` and get real tsc diagnostics forever.
  * That is Gate 2 used as intended — per-block opt-in where completeness is a
  * property of the block, rather than a corpus-wide rule that cannot be true of a
  * corpus mostly made of fragments.
  *
  * No network. No new CLI verb. Resolution is TypeScript's own package
- * self-reference: `import ... from "vigiles/eval"` resolves through this
+ * self-reference: `import ... from "testbud/eval"` resolves through this
  * package.json's `exports` map to the local ./dist.
  */
 import {
@@ -57,16 +57,16 @@ const PKG = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).name;
 
 const LANGS = new Set(["ts", "typescript", "tsx"]);
 // This check owns its own file-level opt-out. It must NOT reuse
-// `vigiles:ignore-file`, which answers a different question — that marker tells
-// the REFERENCE resolver to leave a doc's `vigiles:gate`/`file()` markers alone,
+// `testbud:ignore-file`, which answers a different question — that marker tells
+// the REFERENCE resolver to leave a doc's `testbud:gate`/`file()` markers alone,
 // and docs full of illustrative markers carry it for that reason. Sharing one
 // marker made opting out of ref-resolution silently opt out of import-checking
 // too: `docs/skills.md` carried it, so the one doc with provably broken imports
-// (`vigiles/skill`, `vigiles/skill-test` — neither subpath exists) was the one
+// (`testbud/skill`, `testbud/skill-test` — neither subpath exists) was the one
 // file this gate could not see. Measured 2026-08-16, the day after it shipped.
-const IGNORE_FILE = /<!--\s*vigiles:ignore-imports\s*-->/;
-const IGNORE = /<!--\s*vigiles:ignore\s*-->/;
-const CHECK = /<!--\s*vigiles:check\s*-->/;
+const IGNORE_FILE = /<!--\s*testbud:ignore-imports\s*-->/;
+const IGNORE = /<!--\s*testbud:ignore\s*-->/;
+const CHECK = /<!--\s*testbud:check\s*-->/;
 
 function mdFiles(dir, out = []) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -159,7 +159,7 @@ for (const b of blocks) {
     console.log(
       `${b.doc}:${b.line} (block line ${line + 1}:${character + 1}) TS${d.code}: ` +
         ts.flattenDiagnosticMessageText(d.messageText, " ") +
-        (b.full ? "  [vigiles:check]" : ""),
+        (b.full ? "  [testbud:check]" : ""),
     );
     findings++;
   }

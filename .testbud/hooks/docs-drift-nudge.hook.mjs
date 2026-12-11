@@ -11,7 +11,7 @@
  *   · An exclusivity claim outlived the measurement that withdrew it.
  *   · `deep-research` routed findings to a `startup/` vault deleted in #68.
  *
- * None was caught by a check. `self-command-refs` resolves `vigiles <cmd>`;
+ * None was caught by a check. `self-command-refs` resolves `testbud <cmd>`;
  * `doc-refs` resolves marks inside fenced ts blocks; `orphan-docs` finds
  * unreferenced files. A capability whose BEHAVIOUR changed while its prose
  * stayed put is invisible to all three, because nothing about the prose is
@@ -57,7 +57,7 @@ import {
   record,
   notice,
   nothing,
-} from "vigiles/hook";
+} from "testbud/hook";
 
 /** A doc edit — the thing whose absence this hook is watching for. */
 function isDoc(path) {
@@ -83,7 +83,7 @@ function isProduct(path) {
 }
 
 const REMINDER =
-  "vigiles: product code changed and no doc has been touched this session.\n" +
+  "testbud: product code changed and no doc has been touched this session.\n" +
   "  · public — does a USER need this to act? `docs/**` + README\n" +
   "  · internal — does a CONTRIBUTOR need it to change the code safely? `CLAUDE.md`,\n" +
   "    edited through its `.spec.ts` (the `edit-spec` skill), never by hand\n" +

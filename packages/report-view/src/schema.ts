@@ -66,7 +66,7 @@ export function findingCount(c: CategoryScore): number {
 /**
  * The headline and its rings, in two shapes told apart by `grade` (v6): a
  * scored audit carries a number and a letter; an unscored one carries `null`
- * for both, because there was nothing vigiles checks.
+ * for both, because there was nothing testbud checks.
  */
 export type AuditScore = ScoredAudit | UnscoredAudit;
 
@@ -95,7 +95,7 @@ export interface ScoredAudit extends AuditScoreRings {
 }
 
 /**
- * Nothing vigiles checks: every ring n/a, and no headline. One variant per
+ * Nothing testbud checks: every ring n/a, and no headline. One variant per
  * reason: nothing loads at all (`empty`), or only LSP servers load.
  */
 export type UnscoredAudit =
@@ -306,9 +306,9 @@ export interface AuditReport {
     schemaVersion: number;
     tool: string;
     kind: "audit";
-    vigilesVersion: string;
+    testbudVersion: string;
     harness: string;
-    /** Why that harness: `--harness=`, `.vigilesrc.json`, or the file that is its own evidence. */
+    /** Why that harness: `--harness=`, `.testbudrc.json`, or the file that is its own evidence. */
     harnessBasis?: string;
     dir: string;
     generatedAt?: string;
@@ -346,7 +346,7 @@ export interface AuditReport {
    */
   adoptable?: Adoptable;
   /**
-   * The flight-recorder summary from the local ledger (`.vigiles/runs.jsonl`) —
+   * The flight-recorder summary from the local ledger (`.testbud/runs.jsonl`) —
    * counts + recent denials of what the harness actually did. Present only when
    * something is recorded.
    */

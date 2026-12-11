@@ -7,7 +7,7 @@
  * a name the harness cannot resolve, falls back to an agent with every tool,
  * silently. A promise like `purity: "pure"` therefore cannot live in the
  * skill file alone; it needs a companion agent whose tool list IS the promise.
- * vigiles writes both files, so the two cannot drift apart by hand.
+ * testbud writes both files, so the two cannot drift apart by hand.
  *
  * WHAT LIVES WHERE. This module knows no harness: it holds the refusal rules
  * every harness shares (a top-level key it does not know, fields that would
@@ -184,7 +184,7 @@ export function planSkillFence(
     return {
       kind: "refused",
       messages: [
-        "This compile path cannot write a fenced skill (no harness context was supplied); compile it with `vigiles compile`.",
+        "This compile path cannot write a fenced skill (no harness context was supplied); compile it with `testbud compile`.",
       ],
     };
   }
@@ -247,7 +247,7 @@ function lowerOne(
   return port === undefined
     ? {
         kind: "refused",
-        message: `"${target.harness}" has no fence mechanism in vigiles, so \`purity: "pure"\` cannot be kept there.`,
+        message: `"${target.harness}" has no fence mechanism in testbud, so \`purity: "pure"\` cannot be kept there.`,
       }
     : port.lower(request);
 }
@@ -286,7 +286,7 @@ function companionClashes(
       return stampedFrom(a.content) === context.specFile
         ? []
         : [
-            `${a.path} exists and was not written from ${context.specFile}; vigiles will not overwrite it. Rename that agent or this skill.`,
+            `${a.path} exists and was not written from ${context.specFile}; testbud will not overwrite it. Rename that agent or this skill.`,
           ];
     }
     const answers = a.name === name || basename(a.path, ".md") === name;

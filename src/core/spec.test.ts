@@ -228,7 +228,7 @@ describe("compileInstructionFile()", () => {
       basePath,
     });
     cleanupTmpDir(basePath);
-    assert.ok(markdown.includes("<!-- vigiles:sha256:"));
+    assert.ok(markdown.includes("<!-- testbud:sha256:"));
     assert.ok(markdown.includes("# CLAUDE.md"));
     assert.ok(markdown.includes("### No Console"));
     assert.ok(markdown.includes("**Enforced by:** `eslint/no-console`"));
@@ -299,7 +299,7 @@ describe("compileInstructionFile()", () => {
     assert.equal(okRes.errors.length, 0);
     assert.match(
       okRes.markdown,
-      /`vigiles:symbol src\/core\/symbols\.ts#definedSymbols`/,
+      /`testbud:symbol src\/core\/symbols\.ts#definedSymbols`/,
     );
 
     const bad = instructionFile({
@@ -371,7 +371,7 @@ describe("compileSkill()", () => {
       body: "Do the thing.\n\n## Step 1\nDo step 1.",
     });
     const { markdown, errors } = await compileSkill(spec, atRoot);
-    assert.ok(markdown.includes("<!-- vigiles:sha256:"));
+    assert.ok(markdown.includes("<!-- testbud:sha256:"));
     assert.ok(markdown.includes("name: test-skill\n"));
     assert.ok(markdown.includes("description: A test skill"));
     assert.ok(markdown.includes("Do the thing."));
@@ -408,7 +408,7 @@ describe("compileSkill()", () => {
     assert.equal(errors.length, 0);
     assert.ok(markdown.includes("context: fork"));
     assert.ok(markdown.includes("## Output contract"));
-    assert.ok(markdown.includes("```vigiles:ok"));
+    assert.ok(markdown.includes("```testbud:ok"));
     assert.ok(markdown.includes('"defects": string[]'));
   });
 
@@ -601,7 +601,7 @@ describe("hash utilities", () => {
   });
 
   it("checkFileHash works on real files", () => {
-    const tmpDir = join(process.cwd(), ".vigiles-test-tmp");
+    const tmpDir = join(process.cwd(), ".testbud-test-tmp");
     mkdirSync(tmpDir, { recursive: true });
     try {
       const content = "# Test\n";
@@ -619,7 +619,7 @@ describe("hash utilities", () => {
   });
 
   it("checkFileHash returns hasHash=false for nonexistent files", () => {
-    const result = checkFileHash("/tmp/vigiles-nonexistent-file.md");
+    const result = checkFileHash("/tmp/testbud-nonexistent-file.md");
     assert.equal(result.hasHash, false);
     assert.equal(result.valid, false);
   });
@@ -949,16 +949,16 @@ describe("generateTypes()", () => {
 
   it("generates valid .d.ts content", () => {
     const result = generateTypes({ basePath: process.cwd() });
-    assert.ok(result.dts.includes('declare module "vigiles/generated"'));
+    assert.ok(result.dts.includes('declare module "testbud/generated"'));
     assert.ok(result.dts.includes("export type EslintRule"));
     assert.ok(result.dts.includes("export type NpmScript"));
   });
 
-  it("generates vigiles/spec augmentation for KnownLinterRules", () => {
+  it("generates testbud/spec augmentation for KnownLinterRules", () => {
     const result = generateTypes({ basePath: process.cwd() });
     assert.ok(
-      result.dts.includes('declare module "vigiles/spec"'),
-      "Should augment vigiles/spec",
+      result.dts.includes('declare module "testbud/spec"'),
+      "Should augment testbud/spec",
     );
     assert.ok(
       result.dts.includes("interface KnownLinterRules"),
@@ -971,7 +971,7 @@ describe("generateTypes()", () => {
   });
 
   it("emits no project-file list, so adding a file changes nothing (#784)", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-784-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-784-"));
     writeFileSync(
       join(dir, "package.json"),
       JSON.stringify({ name: "x", scripts: { build: "tsc" } }),
@@ -1002,7 +1002,7 @@ describe("generateTypes()", () => {
     // repo and never written there. `types: []` keeps the ~200 ambient @types
     // files out: the output must load in a project that has none of them.
     const ts = require("typescript") as typeof import("typescript");
-    const file = join(process.cwd(), ".vigiles-test-types", "generated.d.ts");
+    const file = join(process.cwd(), ".testbud-test-types", "generated.d.ts");
     const options = { strict: true, noEmit: true, types: [] };
     const host = ts.createCompilerHost(options);
     const read = host.getSourceFile.bind(host);
@@ -1036,7 +1036,7 @@ const LINTER_CLI = {
 /**
  * Skip the running test BY NAME when its linter CLI is not on PATH, naming the
  * install command: a missing tool is NOT MEASURED, never a failure that reads as
- * a vigiles bug and never a silent green. CI installs every one of them first.
+ * a testbud bug and never a silent green. CI installs every one of them first.
  */
 function needsCli(
   ctx: { readonly skip: (note?: string) => void },
@@ -1148,7 +1148,7 @@ describe("checkLinterRule()", () => {
   });
 
   it("checks custom rulesDir", () => {
-    const tmpDir = join(process.cwd(), ".vigiles-test-linter-tmp");
+    const tmpDir = join(process.cwd(), ".testbud-test-linter-tmp");
     const rulesDir = join(tmpDir, "my-rules");
     mkdirSync(rulesDir, { recursive: true });
     try {
@@ -1347,7 +1347,7 @@ describe("adoptDiff()", () => {
     const spec = instructionFile({
       rules: { test: guidance("Hello.") },
     });
-    const tmpDir = join(process.cwd(), ".vigiles-test-adopt-tmp");
+    const tmpDir = join(process.cwd(), ".testbud-test-adopt-tmp");
     mkdirSync(tmpDir, { recursive: true });
     try {
       const { markdown } = await compileInstructionFile(spec, {
@@ -1374,7 +1374,7 @@ describe("adoptDiff()", () => {
     const spec = instructionFile({
       rules: { test: guidance("Hello.") },
     });
-    const tmpDir = join(process.cwd(), ".vigiles-test-adopt-edit-tmp");
+    const tmpDir = join(process.cwd(), ".testbud-test-adopt-edit-tmp");
     mkdirSync(tmpDir, { recursive: true });
     try {
       const { markdown } = await compileInstructionFile(spec, {
@@ -1403,7 +1403,7 @@ describe("adoptDiff()", () => {
 
   it("handles file without hash", async () => {
     const spec = instructionFile({ rules: {} });
-    const tmpDir = join(process.cwd(), ".vigiles-test-adopt-nohash-tmp");
+    const tmpDir = join(process.cwd(), ".testbud-test-adopt-nohash-tmp");
     mkdirSync(tmpDir, { recursive: true });
     try {
       writeFileSync(join(tmpDir, "CLAUDE.md"), "# Hand-written\n");
@@ -1696,7 +1696,7 @@ describe("edge cases", () => {
   });
 
   it("verifyHash with malformed hash line returns null", () => {
-    const result = verifyHash("<!-- vigiles:sha256:tooshort -->\n# Content\n");
+    const result = verifyHash("<!-- testbud:sha256:tooshort -->\n# Content\n");
     // Hash must match the full regex pattern
     assert.equal(result, null);
   });

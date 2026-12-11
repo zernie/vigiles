@@ -1,5 +1,5 @@
 /**
- * scan-core — the PURE, NODE-FREE detector runtime behind `vigiles audit`.
+ * scan-core — the PURE, NODE-FREE detector runtime behind `testbud audit`.
  *
  * These are the deterministic surface detectors `scanPlugin` (disk, src/scan.ts)
  * and `scanFiles` (browser, src/scan-files.ts) BOTH run — one detector, no drift.
@@ -430,10 +430,10 @@ export interface SkillScanContext {
    * uses the true dir from here rather than reverse-guessing from the key.
    */
   readonly sources?: Record<string, string>;
-  /** OPT-IN top-level shared-resource dirs (`.vigilesrc.json` `sharedDirs`). */
+  /** OPT-IN top-level shared-resource dirs (`.testbudrc.json` `sharedDirs`). */
   readonly sharedDirs?: readonly string[];
   /**
-   * The REPO root the `sharedDirs` are declared relative to (where `.vigilesrc.json`
+   * The REPO root the `sharedDirs` are declared relative to (where `.testbudrc.json`
    * lives) — distinct from the scan `root`, which may be a scoped SUBDIR (e.g.
    * `lint packages/foo`). A shared-dir ref resolves against THIS, not the subdir,
    * so a scoped scan doesn't false-flag the top-level shared tree. Defaults to
@@ -461,7 +461,7 @@ export interface SkillScanContext {
    */
   readonly installedFrom?: (skillDir: string) => string | undefined;
   /**
-   * How to judge vigiles's own stamp on a compiled file. The disk scan injects
+   * How to judge testbud's own stamp on a compiled file. The disk scan injects
    * `sha256short` and `existsSync`; left off (the browser twin has no hash),
    * no stamp is read, so no opt-out is honoured — it fails closed.
    */
@@ -469,7 +469,7 @@ export interface SkillScanContext {
 }
 
 /**
- * The stamp reading a unit carries: only for a file vigiles stamped, and only
+ * The stamp reading a unit carries: only for a file testbud stamped, and only
  * when the host can hash. An unstamped file reads the same with or without a
  * hash, so the field is left off and the two engines agree on it.
  */
@@ -625,7 +625,7 @@ export function remapFindingPaths<
 /**
  * Does the repo already ship its OWN test setup — a real `package.json` `test`
  * script, or a conventional test dir? Used by `audit` to credit an existing
- * testing story as OPTIONAL (a repo isn't scolded for surfaces with no vigiles
+ * testing story as OPTIONAL (a repo isn't scolded for surfaces with no testbud
  * test when it clearly tests some other way). Node-free + injectable so the same
  * detector runs on disk (`node:fs`) AND in the browser (map-backed), keeping the
  * disk report and the demo report byte-identical (the OUTPUT-PARITY the
@@ -721,7 +721,7 @@ export function scanSkills(
       ? dirname(onDiskDir)
       : resolve(root, dirname(onDiskPath(path, materializeRoot)));
     // Bundled refs resolve against the skill's OWN dir. A repo that shares a
-    // top-level tree across skills (`sharedDirs` in .vigilesrc.json) ALSO resolves
+    // top-level tree across skills (`sharedDirs` in .testbudrc.json) ALSO resolves
     // a ref under one of those declared dirs against the repo root — OPT-IN, so a
     // repo that doesn't set it is byte-identical to before (no masking of a real
     // missing bundled resource). See feedback P1-4.
@@ -871,7 +871,7 @@ export function scanAgents(
   // key → real on-disk path map, so a materialized agent reports its REAL path
   // instead of the synthetic `.claude/agents/…` key. Optional so a caller that
   // doesn't materialize (no sources) is unchanged — the canonical key is used.
-  // `stamp`: how to judge vigiles's stamp on a compiled agent (see
+  // `stamp`: how to judge testbud's stamp on a compiled agent (see
   // `SkillScanContext.stamp`); left off, no stamp is read.
   ctx?: {
     root: string;
@@ -917,7 +917,7 @@ export function scanAgents(
       // `toolNotes` — surfaced, never graded. See core/vocabulary.ts.
       toolIssues: tools ? scoredIssues(vocabIssues) : [],
       // Advisory: a real tool the platform withholds only under a condition
-      // vigiles cannot see (`Agent` at the depth limit), and a name that is
+      // testbud cannot see (`Agent` at the depth limit), and a name that is
       // simply not in our capture — which may mean the catalog is stale, not
       // that the contract is wrong.
       toolNotes: tools ? advisoryIssues(vocabIssues) : [],
@@ -980,10 +980,10 @@ function hookFilePath(file: string, root: string, roots: RootTokens): string {
  * What one hook line is, read by identity — never by parsing it.
  *
  * - `compiled`: the line `compile` writes; `files` are what it needs on disk
- *   and `runs` what it runs (an author's program, or vigiles's own wiring).
+ *   and `runs` what it runs (an author's program, or testbud's own wiring).
  * - `stale`: `compile`'s merge key assigns it to `ref`, but it is not the line
  *   `compile` writes for it.
- * - `hand-written`: anything else. vigiles cannot tell what it runs.
+ * - `hand-written`: anything else. testbud cannot tell what it runs.
  */
 export type HookLine =
   | {
@@ -1108,7 +1108,7 @@ export function hookInventory(
  * hook surfaces coverage holds to a test. A compiled line's is the plan's; a
  * stale line's is the source `compile`'s merge key assigns it to (edited, but
  * still the author's program). A hand-written line contributes nothing:
- * vigiles does not read what it runs, so its coverage is not measured.
+ * testbud does not read what it runs, so its coverage is not measured.
  */
 export function hookPrograms(inventory: HookInventory): readonly string[] {
   return pipe(
@@ -1119,7 +1119,7 @@ export function hookPrograms(inventory: HookInventory): readonly string[] {
   );
 }
 
-/** The program one line runs, when vigiles knows it — never a hand-written line's. */
+/** The program one line runs, when testbud knows it — never a hand-written line's. */
 function programOf(line: HookLine): readonly string[] {
   switch (line.kind) {
     case "compiled":
@@ -1131,12 +1131,12 @@ function programOf(line: HookLine): readonly string[] {
   }
 }
 
-/** An author's program, or nothing for vigiles's own wiring. */
+/** An author's program, or nothing for testbud's own wiring. */
 function programRun(runs: HookLineRuns): readonly string[] {
   switch (runs.kind) {
     case "program":
       return [runs.ref];
-    case "vigiles-wiring":
+    case "testbud-wiring":
       return [];
   }
 }
@@ -1167,7 +1167,7 @@ export function hookScriptMissingMessage(script: string): string {
 }
 
 /**
- * A hook line vigiles did not write: no line `compile` would write, so vigiles
+ * A hook line testbud did not write: no line `compile` would write, so testbud
  * cannot tell what it runs or whether it swallows its own failure.
  */
 export interface HandWrittenHook {
@@ -1176,10 +1176,10 @@ export interface HandWrittenHook {
 }
 
 /**
- * A line vigiles DID write that is now wrong: `compile`'s merge key says it
+ * A line testbud DID write that is now wrong: `compile`'s merge key says it
  * wires one of this repo's hook sources, but it is not the line `compile`
  * writes for it — edited by hand, or compiled by another version. A defect in
- * vigiles's own wiring, so `hook-script-exists` reports it, and the cure is
+ * testbud's own wiring, so `hook-script-exists` reports it, and the cure is
  * stable: recompile.
  */
 export interface StaleHook {
@@ -1192,11 +1192,11 @@ export interface StaleHook {
 /** The `hand-written-hook` finding for one line. */
 export function handWrittenHookMessage(hook: HandWrittenHook): string {
   return (
-    `${hook.event} hook \`${hook.command}\`: vigiles did not write this line, ` +
+    `${hook.event} hook \`${hook.command}\`: testbud did not write this line, ` +
     "so it cannot check what it runs or whether it swallows its own failure. " +
-    "Compile it with `vigiles/hook` (docs/compiled-hooks.md); until then, " +
-    "`vigiles test` (`runHook`) checks it by running it, and " +
-    "`<!-- vigiles:file <path> -->` beside a rule that relies on its script " +
+    "Compile it with `testbud/hook` (docs/compiled-hooks.md); until then, " +
+    "`testbud test` (`runHook`) checks it by running it, and " +
+    "`<!-- testbud:file <path> -->` beside a rule that relies on its script " +
     "fails `lint` when the script is gone."
   );
 }
@@ -1205,8 +1205,8 @@ export function handWrittenHookMessage(hook: HandWrittenHook): string {
 export function staleHookMessage(hook: StaleHook): string {
   return (
     `${hook.event} hook \`${hook.command}\` wires ${hook.ref} but is not the ` +
-    "line `vigiles compile` writes for it — its command or its failure policy " +
-    "(`onFailure`): edited or stale — recompile (`vigiles compile`)."
+    "line `testbud compile` writes for it — its command or its failure policy " +
+    "(`onFailure`): edited or stale — recompile (`testbud compile`)."
   );
 }
 
@@ -1217,7 +1217,7 @@ export interface HookScriptScan {
   /** The harness whose lines this scan reads, and whose plan it holds. */
   readonly layout: HookHarness;
   readonly exists: (path: string) => boolean;
-  /** The lines vigiles would write here; see {@link HookLinePlan}. */
+  /** The lines testbud would write here; see {@link HookLinePlan}. */
   readonly plan: HookLinePlan;
   /**
    * Whether this engine can see the file at all. The disk scan sees
@@ -1227,7 +1227,7 @@ export interface HookScriptScan {
   readonly observable: (absPath: string) => boolean;
 }
 
-/** What the inventory says about lines vigiles wrote, and lines it did not. */
+/** What the inventory says about lines testbud wrote, and lines it did not. */
 export interface HookLineFindings {
   /** The files compiled lines need, and whether each is on disk. */
   readonly hooks: readonly ScanHook[];
@@ -1239,16 +1239,16 @@ export interface HookLineFindings {
  * The existence check and the two line lists, read off the inventory.
  *
  * 🔴 WHY THE RUNNER IS ON THE LIST. A compiled hook is
- * `node "$CLAUDE_PROJECT_DIR/node_modules/vigiles/dist/cli.js" …`, and a reminder
+ * `node "$CLAUDE_PROJECT_DIR/node_modules/testbud/dist/cli.js" …`, and a reminder
  * fails open by design (`|| exit 0`, or `onFailure: "continue"`). So when the
  * runner is missing, MODULE_NOT_FOUND lets the session go on as if the reminder
  * had nothing to say, and only a path check catches it before a session does.
- * Measured 2026-10-11 on the vigiles repository itself: both of its nudges
+ * Measured 2026-10-11 on the testbud repository itself: both of its nudges
  * dead since #260, three weeks, every gate green — the runner was never checked
  * and the file it was wired in was never read (the repo is a plugin, and the
  * loader reads the manifest's hooks instead).
  *
- * Files and stale lines are about lines vigiles wrote, so they come from every
+ * Files and stale lines are about lines testbud wrote, so they come from every
  * registration. The hand-written list feeds `hand-written-hook`, and it stays
  * on the blocks each declared harness reads as its own: in a plugin repo the
  * hand-written hooks of the shadowed project settings are counted in the
@@ -1287,7 +1287,7 @@ export function scanHookScripts(
     handWritten: inventory.flatMap((e): readonly HandWrittenHook[] =>
       e.source === "loaded" && e.line.kind === "hand-written" ? [at(e)] : [],
     ),
-    // vigiles's own wiring, wherever it sits — like the files above.
+    // testbud's own wiring, wherever it sits — like the files above.
     stale: inventory.flatMap((e): readonly StaleHook[] =>
       e.line.kind === "stale" ? [{ ...at(e), ref: e.line.ref }] : [],
     ),
@@ -1626,7 +1626,7 @@ export function collectDelegationTrifecta(
  * Build `hookBlockIssues` entries PER REGISTRATION — so a hook registered under
  * several events is inspected under EACH. A compiled line's planned files that
  * are on disk are inspected; any other line is inspected as its command text
- * (scriptPath null): vigiles does not read a hand-written line to find a script.
+ * (scriptPath null): testbud does not read a hand-written line to find a script.
  */
 export function collectHookBlockEntries(
   regs: readonly HookRegistration[],
@@ -1733,7 +1733,7 @@ function groupAgentToolNotes(agent: ScanAgent): VocabularyNote[] {
       message:
         `${tools.join(", ")} ${tools.length === 1 ? "is a real tool" : "are real tools"}, ` +
         `but the platform removes ${tools.length === 1 ? "it" : "them"} ${condition}. ` +
-        `vigiles cannot see that condition from the file, so this is a note, not a defect.`,
+        `testbud cannot see that condition from the file, so this is a note, not a defect.`,
     });
   return out;
 }

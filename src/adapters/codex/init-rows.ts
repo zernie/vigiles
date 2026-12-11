@@ -1,5 +1,5 @@
 /**
- * The hook row `vigiles init` writes into `.codex/config.toml` (#751), as pure
+ * The hook row `testbud init` writes into `.codex/config.toml` (#751), as pure
  * data: the protocol spreads it in, and the layout carries it, so the scan
  * recognises a row where the protocol (which merges settings files) cannot be
  * loaded.
@@ -25,6 +25,6 @@ export const codexInitRows: InitRowFacts = {
   legacyInitHooks: [
     INIT_NUDGE_COMMANDS.evalLock,
     INIT_NUDGE_COMMANDS.refs,
-    "npx vigiles hook-runtime refs",
+    "npx testbud hook-runtime refs",
   ],
 };

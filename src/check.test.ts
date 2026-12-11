@@ -1,5 +1,5 @@
 /**
- * `vigiles/check` vocabulary test suite (Phase 0).
+ * `testbud/check` vocabulary test suite (Phase 0).
  *
  * Pure, model-free: build a fake `Trace` / `HookRunResult` and assert each
  * check's pass/fail, its 0–1 score, that the FAILURE MESSAGE is actionable (not
@@ -552,7 +552,7 @@ function unlaunchedCommands(dir: string): readonly string[] {
   return [
     `"${join(dir, "missing.sh")}"`,
     `"${noexec}"`,
-    "nosuchprogram-vigiles-780 --flag",
+    "nosuchprogram-testbud-780 --flag",
   ];
 }
 
@@ -574,7 +574,7 @@ function assertNoDecision(r: HookRunResult, what: string): void {
 }
 
 test("check.hook over runHook: 126/127 fail both directions under every adapter's protocol, 0/2 unchanged", () => {
-  const dir = makeTmpDir("vigiles-check-unlaunched-");
+  const dir = makeTmpDir("testbud-check-unlaunched-");
   try {
     const commands = unlaunchedCommands(dir);
     for (const adapter of ADAPTERS) {
@@ -657,15 +657,15 @@ test("subagent(): matches a --plugin-dir namespaced subagent_type by bare name",
       {
         name: "reviewer-spec:code-reviewer",
         toolCalls: [toolCall("Read")],
-        // the sub's RETURN carries its result() block (where vigiles:ok lands)
-        output: "```vigiles:ok\n{ defects: [], summary: 'ok' }\n```",
+        // the sub's RETURN carries its result() block (where testbud:ok lands)
+        output: "```testbud:ok\n{ defects: [], summary: 'ok' }\n```",
       },
     ],
   });
   // bare name matches the namespaced subagent_type, and a nested output() check
   // reads the sub's RETURN — the payoff a result() contract makes measurable.
   assert.equal(
-    subagent("code-reviewer", [tool("Read"), output(/vigiles:ok/)]).eval(t)
+    subagent("code-reviewer", [tool("Read"), output(/testbud:ok/)]).eval(t)
       .verdict,
     "pass",
   );

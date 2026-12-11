@@ -332,7 +332,7 @@ describe("routeRules", () => {
       "",
       "### Recompile On Spec Change",
       "",
-      "**Guard:** `*.spec.ts` → `npx vigiles compile`",
+      "**Guard:** `*.spec.ts` → `npx testbud compile`",
       "**Why:** Recompile when a spec changes.",
       "",
       "### Format Before Commit",
