@@ -42,7 +42,7 @@ type Ref = { ref: string; line: number; file: string };
 function refsIn(text: string, file: string): Ref[] {
   const out: Ref[] = [];
   text.split("\n").forEach((line, i) => {
-    for (const m of line.matchAll(/zernie\/testbud@([A-Za-z0-9][\w.-]*)/g))
+    for (const m of line.matchAll(/zernie\/vigiles@([A-Za-z0-9][\w.-]*)/g))
       out.push({ ref: m[1], line: i + 1, file });
   });
   return out;

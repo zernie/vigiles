@@ -1615,7 +1615,7 @@ describe("CLI: testbud init — both pillars + workflow", () => {
       const wf = join(dir, ".github/workflows/testbud.yml");
       assert.ok(existsSync(wf), "workflow");
       const yaml = readFileSync(wf, "utf-8");
-      assert.match(yaml, /uses: zernie\/testbud@v1/);
+      assert.match(yaml, /uses: zernie\/vigiles@v1/);
       assert.match(yaml, /npx testbud test/); // the harness job
       // The harness test job installs the CC binary (the detected default).
       assert.match(yaml, /npm i -g @anthropic-ai\/claude-code/);

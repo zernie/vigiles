@@ -65,7 +65,7 @@ test.skipIf(!skillsOk)(
     // comma list would be one literal skill name that matches nothing → exit 1.
     assert.match(
       cmd,
-      /^npx --yes skills add zernie\/testbud -a codex -s (?:[\w][\w-]* )+-g -y$/,
+      /^npx --yes skills add zernie\/vigiles -a codex -s (?:[\w][\w-]* )+-g -y$/,
     );
     // Isolated HOME + cwd so the global install can't touch the real machine.
     const home = mkdtempSync(join(tmpdir(), "testbud-codex-home-"));

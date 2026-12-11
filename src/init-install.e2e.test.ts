@@ -534,7 +534,7 @@ const declaresPlugin = (dir: string): boolean =>
 function pluginEraRepo(): Scratch {
   const s = scratch("plugin-era");
   writePackage(s.dir, {});
-  const old = `testbud@${PLUGIN_ERA_RELEASE}`;
+  const old = PLUGIN_ERA_RELEASE;
   ok(run(s, ["npx", "--yes", old, "init", HARNESS_ARG]), old);
   // The old release wrote the old names; `migrate` is the documented way onto
   // the new ones, and what `init` below upgrades from.
