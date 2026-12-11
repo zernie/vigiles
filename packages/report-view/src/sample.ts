@@ -3,7 +3,7 @@ import type { AuditReport } from "./schema";
 /** Dev/fallback fixture — shown by `npm run dev` and if the CLI hasn't injected data. */
 export const SAMPLE: AuditReport = {
   meta: {
-    schemaVersion: 6,
+    schemaVersion: 7,
     tool: "testbud",
     kind: "audit",
     testbudVersion: "0.0.0",

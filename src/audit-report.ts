@@ -58,8 +58,11 @@ import {
  * only LSP servers is not empty and not scored. The leaderboard's `score` and
  * `grade` are `null` in the same case. A v5 consumer would read the null as a
  * number.
+ * v7 (2026-12-11): the tool is renamed to testbud, so `meta.vigilesVersion` is
+ * now `meta.testbudVersion`. A v6 consumer reading the old field gets
+ * `undefined`.
  */
-export const AUDIT_SCHEMA_VERSION = 6;
+export const AUDIT_SCHEMA_VERSION = 7;
 
 export interface AuditReportMeta {
   /** Wire-format version — consumers gate on this. */

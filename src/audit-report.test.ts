@@ -235,8 +235,8 @@ describe("buildAuditReport", () => {
       "harness",
       "kind",
       "schemaVersion",
-      "tool",
       "testbudVersion",
+      "tool",
     ]);
     // Guards: the report-view mirror missing a field the CLI now emits — the
     // fixture's dead tool binds the cap (`score.cap`) and marks its ring.
