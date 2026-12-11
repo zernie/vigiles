@@ -634,15 +634,67 @@ export function shouldRunGlobalInstall(
 }
 
 /**
+ * The top-level `.vigilesrc.json` keys that hold only a REMEMBERED ANSWER, never
+ * a setup: `audit` (a declined consent, `audit.measure: false`), `nudge` (a
+ * dismissed adoption nudge) and `$schema` (an editor pointer, never read).
+ */
+const REMEMBERED_ANSWER_KEYS: ReadonlySet<string> = new Set([
+  "audit",
+  "nudge",
+  "$schema",
+]);
+
+/**
+ * `.vigilesrc.json` as `init` reads it, parsed ONCE into what it says about
+ * adoption (#1159).
+ *
+ * 🔴 PRESENCE IS NOT ADOPTION. `audit` remembers a declined consent by writing
+ * `{"audit":{"measure":false}}`, so a file that exists can hold nothing but an
+ * answer; reading "the file exists" as "set up" turned the README's first two
+ * steps (audit, Enter, init) into a minimal re-run with no CI check.
+ * `unreadable` is kept apart from `set-up` so the evidence stays honest, and
+ * both count as adopted: a malformed file is the owner's and is never rewritten.
+ */
+export type ProjectConfigState =
+  | { readonly kind: "absent" }
+  | { readonly kind: "answers-only" }
+  | { readonly kind: "set-up" }
+  | { readonly kind: "unreadable" };
+
+const isJsonObject = (v: unknown): v is Readonly<Record<string, unknown>> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** {@link ProjectConfigState} from the file's text, `null` when there is no file. */
+export function projectConfigState(text: string | null): ProjectConfigState {
+  if (text === null) return { kind: "absent" };
+  const raw = parsedJson(text);
+  if (!isJsonObject(raw)) return { kind: "unreadable" };
+  return Object.keys(raw).every((k) => REMEMBERED_ANSWER_KEYS.has(k))
+    ? { kind: "answers-only" }
+    : { kind: "set-up" };
+}
+
+/** JSON text parsed, or `undefined` when it is not JSON. */
+function parsedJson(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Whether this repo already uses vigiles, decided from what is ON DISK.
  *
- * 🔴 THE SIGNAL IS `.vigilesrc.json` OR A SPEC NEXT TO AN INSTRUCTION FILE, and
- * deliberately NOT a `vigiles` devDependency: the documented first step on a new
- * repo can be `npm i -D vigiles` followed by `npx vigiles init`, and that run
- * must still be the full setup. Every `init` writes `.vigilesrc.json` (it records
- * the harnesses even on a test-only run), and a hand-written one means the owner
- * has already configured vigiles. A spec beside `CLAUDE.md`/`AGENTS.md` covers a
- * repo adopted before the config file existed.
+ * 🔴 THE SIGNAL IS A SET-UP `.vigilesrc.json` OR A SPEC NEXT TO AN INSTRUCTION
+ * FILE, and deliberately NOT a `vigiles` devDependency: the documented first step
+ * on a new repo can be `npm i -D vigiles` followed by `npx vigiles init`, and
+ * that run must still be the full setup. Every `init` writes `.vigilesrc.json`
+ * (it records the harnesses even on a test-only run), and a hand-written one
+ * means the owner has already configured vigiles; one holding only remembered
+ * answers ({@link ProjectConfigState}) does not. A spec beside
+ * `CLAUDE.md`/`AGENTS.md` covers a repo adopted before the config file existed.
  */
 export type AdoptionState =
   | { readonly kind: "fresh" }
@@ -650,13 +702,20 @@ export type AdoptionState =
 
 /** {@link AdoptionState} from the two disk facts that decide it. */
 export function adoptionState(
-  facts: Readonly<{ hasConfig: boolean; specs: readonly string[] }>,
+  facts: Readonly<{ config: ProjectConfigState; specs: readonly string[] }>,
 ): AdoptionState {
-  if (facts.hasConfig) return { kind: "adopted", evidence: ".vigilesrc.json" };
-  const [spec] = facts.specs;
-  return spec === undefined
-    ? { kind: "fresh" }
-    : { kind: "adopted", evidence: spec };
+  switch (facts.config.kind) {
+    case "set-up":
+    case "unreadable":
+      return { kind: "adopted", evidence: ".vigilesrc.json" };
+    case "absent":
+    case "answers-only": {
+      const [spec] = facts.specs;
+      return spec === undefined
+        ? { kind: "fresh" }
+        : { kind: "adopted", evidence: spec };
+    }
+  }
 }
 
 /**
@@ -774,8 +833,6 @@ export interface FullSetupGap {
   readonly generated: boolean;
   /** The global plugin install / hook wiring a full setup would run, one line each. */
   readonly installs: readonly string[];
-  /** The devDependency rewrite a full setup would make, if any. */
-  readonly devDep: Readonly<{ from: string; to: string }> | null;
 }
 
 /**
@@ -826,9 +883,6 @@ function fullSetupItems(gap: FullSetupGap, preset: string): readonly string[] {
       ? "generate .vigiles/generated.d.ts and .vigiles/schema.json"
       : null,
     ...gap.installs,
-    gap.devDep === null
-      ? null
-      : `set the vigiles devDependency to ${gap.devDep.to} (yours: ${gap.devDep.from})`,
   ].filter((l): l is string => l !== null);
 }
 

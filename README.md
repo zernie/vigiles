@@ -317,4 +317,4 @@ Start with the **[docs index](docs/README.md)**, grouped by what you're doing:
 
 [^name]: **vigiles**: the watchmen of ancient Rome, who guarded the city (and fought its fires) by night. _Quis custodiet ipsos custodes?_, "who watches the watchmen?" (Juvenal, _Satire VI_).
 
-[^audit]: `audit` changes nothing you commit: it writes only its own files under `.vigiles/`, which git ignores. Two deeper checks are optional and ask before they run: whether your MCP servers (which give the agent extra tools) really have the tools your files name, and whether your skills fire.
+[^audit]: `audit` changes none of your files: it writes its report under `.vigiles/`, which git ignores. Two deeper checks are optional and ask before they run: whether your MCP servers (which give the agent extra tools) really have the tools your files name, and whether your skills fire. A no is remembered in `.vigilesrc.json` (`"audit": { "measure": false }`), the one file `audit` may add for you to commit; `init` then still runs the full setup.

@@ -15,6 +15,7 @@ import {
   gateOnlyInvitation,
   SHIPPED_SKILLS,
   adoptionState,
+  projectConfigState,
   rerunScope,
   dryRunReport,
   missingVigilesDevDep,
@@ -128,7 +129,6 @@ const EMPTY_GAP = {
   unspecced: [],
   generated: false,
   installs: [],
-  devDep: null,
 } as const;
 
 const DRY_FACTS = {
@@ -760,18 +760,62 @@ test("collectSetupAnswers: declining CI / plugin / strict is honored", async () 
 
 // --- re-running init on an adopted repo (#338) ---
 
-test("adoptionState: .vigilesrc.json or a spec beside an instruction file means adopted", () => {
-  assert.deepEqual(adoptionState({ hasConfig: false, specs: [] }), {
+test("adoptionState: a set-up .vigilesrc.json or a spec beside an instruction file means adopted", () => {
+  const absent = projectConfigState(null);
+  assert.deepEqual(adoptionState({ config: absent, specs: [] }), {
     kind: "fresh",
   });
-  assert.deepEqual(adoptionState({ hasConfig: true, specs: [] }), {
-    kind: "adopted",
-    evidence: ".vigilesrc.json",
-  });
   assert.deepEqual(
-    adoptionState({ hasConfig: false, specs: ["CLAUDE.md.spec.ts"] }),
+    adoptionState({
+      config: projectConfigState('{"maxRules":200}'),
+      specs: [],
+    }),
+    { kind: "adopted", evidence: ".vigilesrc.json" },
+  );
+  assert.deepEqual(
+    adoptionState({ config: absent, specs: ["CLAUDE.md.spec.ts"] }),
     { kind: "adopted", evidence: "CLAUDE.md.spec.ts" },
   );
+});
+
+test("adoptionState: a .vigilesrc.json of remembered answers only is not a setup (#1159)", () => {
+  // Guards: #1159 audit's remembered no (`audit.measure: false`) turning init minimal.
+  for (const text of [
+    '{"audit":{"measure":false}}',
+    '{"nudge":"dismissed"}',
+    '{"$schema":"x","audit":{"measure":false},"nudge":"dismissed"}',
+    "{}",
+  ]) {
+    const config = projectConfigState(text);
+    assert.deepEqual(config, { kind: "answers-only" }, text);
+    assert.deepEqual(adoptionState({ config, specs: [] }), { kind: "fresh" });
+  }
+  // A spec still decides, whatever the config holds.
+  assert.deepEqual(
+    adoptionState({
+      config: projectConfigState('{"audit":{"measure":false}}'),
+      specs: ["CLAUDE.md.spec.ts"],
+    }),
+    { kind: "adopted", evidence: "CLAUDE.md.spec.ts" },
+  );
+});
+
+test("projectConfigState: any other key is a setup; a file that is not a JSON object is unreadable and adopted", () => {
+  assert.deepEqual(
+    projectConfigState(
+      '{"audit":{"measure":false},"extends":"vigiles:recommended"}',
+    ),
+    { kind: "set-up" },
+  );
+  for (const text of ["", "{", "[]", "null", '"x"']) {
+    const config = projectConfigState(text);
+    assert.deepEqual(config, { kind: "unreadable" }, text);
+    // Guards: a malformed user config read as fresh, so init's full path would rewrite it.
+    assert.deepEqual(adoptionState({ config, specs: [] }), {
+      kind: "adopted",
+      evidence: ".vigilesrc.json",
+    });
+  }
 });
 
 test("rerunScope: a fresh repo is always the full setup", () => {
@@ -854,7 +898,6 @@ const NO_GAP = {
   unspecced: [],
   generated: false,
   installs: [],
-  devDep: null,
 } as const;
 
 test("fullSetupFollowUps: nothing missing prints nothing", () => {
@@ -867,13 +910,11 @@ test("fullSetupFollowUps: names each missing piece, then the flag", () => {
     workflow: true,
     config: "no-preset",
     unspecced: ["CLAUDE.md"],
-    devDep: { from: "^33.3.0", to: "^33" },
   });
   assert.equal(lines[0], "A full setup would also:");
   assert.ok(lines.some((l) => l.includes(".github/workflows/vigiles.yml")));
   assert.ok(lines.some((l) => l.includes('"extends": "vigiles:recommended"')));
   assert.ok(lines.some((l) => l.includes("1 hand-written file(s): CLAUDE.md")));
-  assert.ok(lines.some((l) => l.includes("(yours: ^33.3.0)")));
   assert.match(lines.at(-1) ?? "", /npx vigiles init --full/);
 });
 

@@ -156,8 +156,9 @@ If the install itself fails, everything else is still written, and `init` prints
 ## Re-running `init` on a repo that already uses vigiles
 
 Run `npx vigiles init` again to pick up something a newer vigiles ships, such as
-a new skill. On a repo that **already uses vigiles** (it has a `.vigilesrc.json`,
-or a spec next to `CLAUDE.md` / `AGENTS.md`) the re-run is **minimal**:
+a new skill. On a repo that **already uses vigiles** (it has a `.vigilesrc.json`
+that sets something up, or a spec next to `CLAUDE.md` / `AGENTS.md`) the re-run
+is **minimal**:
 
 - ✅ it links any shipped skill that is not linked yet;
 - ✅ it writes the hook rows that are missing (and removes the plugin declaration an earlier version wrote);
@@ -170,7 +171,9 @@ It then lists what a full setup would add in this repo, and the flag that does
 it: **`npx vigiles init --full`**. A flag that asks for more (`--full`,
 `--strict`, `--ci-only`, `--warn-only`, `--force`, `--target=`, `--lint`,
 `--test`) runs the full setup as before. A brand-new repo always gets the full
-setup.
+setup, and so does a repo whose `.vigilesrc.json` holds only answers `audit`
+remembered (`"audit": { "measure": false }`, `"nudge": "dismissed"`): the full
+setup keeps those keys.
 
 To see what any of these would write first, add `--dry-run`: it prints the
 planned files and writes nothing.

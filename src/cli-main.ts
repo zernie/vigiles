@@ -156,6 +156,7 @@ import {
   collectHarnessAnswer,
   gateOnlyInvitation,
   adoptionState,
+  projectConfigState,
   rerunScope,
   missingVigilesDevDep,
   keptVigilesSpecNote,
@@ -7229,8 +7230,13 @@ async function setupDevDep(
 
 /** Whether this repo already uses vigiles, read from disk (#338). */
 function currentAdoptionState(): AdoptionState {
+  const configPath = resolve(process.cwd(), VIGILESRC);
   return adoptionState({
-    hasConfig: existsSync(resolve(process.cwd(), VIGILESRC)),
+    // A file that exists but cannot be read (a directory, no permission) is
+    // passed as "", which parses as `unreadable`, never as `absent`.
+    config: projectConfigState(
+      existsSync(configPath) ? (readTextOrUndefined(configPath) ?? "") : null,
+    ),
     specs: detectProject()
       .instructionFiles.filter((f) => f.hasSpec)
       .map((f) => `${f.path}.spec.ts`),
@@ -7781,12 +7787,6 @@ function fullSetupGap(
         ...adoptableSurfaces(cwd, notLoadedAt(cwd, harnesses)),
       ].filter((t, i, all) => all.indexOf(t) === i && !has(`${t}.spec.ts`))
     : [];
-  const pkg = has(PACKAGE_JSON)
-    ? readPackageJson(resolve(cwd, PACKAGE_JSON))
-    : null;
-  const declared =
-    pkg?.devDependencies?.vigiles ?? pkg?.dependencies?.vigiles ?? null;
-  const spec = vigilesDepSpec();
   return {
     workflow: plan.gha && !has(".github/workflows/vigiles.yml"),
     config: configGap(config, plan.lint),
@@ -7800,10 +7800,6 @@ function fullSetupGap(
     unspecced,
     generated: pillar1 && !(has(GENERATED_TYPES) && has(GENERATED_SCHEMA)),
     installs: plan.plugin ? fullInstallLines(harnesses) : [],
-    devDep:
-      declared !== null && declared !== spec && pkg?.name !== "vigiles"
-        ? { from: declared, to: spec }
-        : null,
   };
 }
 
