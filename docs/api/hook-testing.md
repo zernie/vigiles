@@ -556,11 +556,11 @@ caveats: [Testing a hook that remembers](../compiled-hooks.md#testing-a-hook-tha
 | `GuardrailCases`      | Either case set: `DisasterCases` or `CrossRepoCases`.                                                                                                                                                             |
 | `RunGuardrailOptions` | How to run (never which cases): `protocol`, `condition`, `env`, `cwd`, `unconfinedBattery` (the battery's one bypass of its sandbox), and `ctx` for a compiled gate.                                              |
 | `BatteryBypassOption` | The bypass and what it cannot stand beside: `unconfinedBattery` absent, or given with no `sandbox: "strict"`, `recordEgress`, `egress` or `writable`. Part of `RunGuardrailOptions` and `RunPluginGuardsOptions`. |
-| `GuardrailRunResult`  | `{ kind, hook, rows, confinement }`; `kind` says which set ran, so `rows` narrow to it; `confinement` says how the hook ran.                                                                                      |
+| `GuardrailRunResult`  | `{ kind, hook, rows, confinement }`. `kind` says which set ran, so `rows` narrow to it. `confinement` says how the hook ran.                                                                                      |
 | `GuardrailRow`        | One case and what the guard did: `expect`, `blocked`, `run`.                                                                                                                                                      |
 | `GuardrailRun`        | Whether a case ran: `ran`, `not-selected`, `never-launched`, `crashed`, `unproven`, `control-failed`.                                                                                                             |
 | `DisasterRow`         | A row of the disaster set.                                                                                                                                                                                        |
-| `ConfinementFact`     | The `confinement` field a run result carries; `GuardrailRunResult` extends it.                                                                                                                                    |
+| `ConfinementFact`     | The `confinement` field a run result carries. `GuardrailRunResult` extends it.                                                                                                                                    |
 | `CrossRepoRow`        | A row of the cross-repository set.                                                                                                                                                                                |
 
 ### Types: the cross-repository set
