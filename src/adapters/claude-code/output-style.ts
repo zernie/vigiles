@@ -8,6 +8,7 @@ import { basename } from "node:path";
 // hook path, so a top-level `js-yaml` import would load into every hook decision.
 import {
   frontmatterBody,
+  loadYaml,
   readFrontmatter,
   yaml,
 } from "../../core/frontmatter-read.js";
@@ -27,8 +28,8 @@ const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
 /** YAML as Claude Code reads it: the core schema, and a repeated key keeps the last value. */
 const parse = (block: string): Readonly<Record<string, unknown>> | null => {
   try {
-    const { CORE_SCHEMA, load } = yaml();
-    const value: unknown = load(block, { schema: CORE_SCHEMA, json: true });
+    const { CORE_SCHEMA } = yaml();
+    const value = loadYaml(block, { schema: CORE_SCHEMA, json: true });
     if (value === null || value === undefined) return {};
     return isRecord(value) ? value : null;
   } catch (e) {

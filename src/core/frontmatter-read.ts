@@ -1,6 +1,8 @@
 import { createRequire } from "node:module";
+import type { LoadOptions } from "js-yaml";
 import { assertNever } from "./assert-never.js";
 import { salvageField, salvageList, splitList } from "./frontmatter-salvage.js";
+import { type ParseEvent, valueLineMappingLine } from "./yaml-events.js";
 // ES module: `require` does not exist; this one keeps the lazy, synchronous loads.
 const require = createRequire(import.meta.url); /**
  * Lenient frontmatter reader — ONE reader for the SKILL.md / subagent `---` block,
@@ -92,10 +94,61 @@ export type YamlBlock =
   | { readonly kind: "not-a-mapping" }
   | { readonly kind: "rejected"; readonly reason: string };
 
+/**
+ * js-yaml's `load`, refusing the one shape js-yaml 4.3 began to load that 4.1
+ * and Bun.YAML refuse (#1182): a node property (an anchor or a tag) opening a
+ * block mapping on the line of the key whose value it is, as in
+ * `description: &x a: b` or `description: !!str a: b`. 4.3 reads that as the
+ * mapping `{a: b}`; taking it would turn a block a harness parsing with Bun
+ * drops into one vigiles calls loaded. The same property at the top level, on
+ * a sequence item or after an explicit `:` stays loaded, as do a flow mapping
+ * on the line and a block mapping on the next one.
+ * `frontmatter-read.differential.test.ts` holds the cases, each with Bun's
+ * recorded outcome.
+ *
+ * This is an approximation, not the harness's parser: Claude Code parses
+ * frontmatter with Bun.YAML, and js-yaml is a different implementation. The
+ * differential test pins every difference measured so far; a shape outside it
+ * may still be read differently. TODO(#1186): close the gap so a drift cannot
+ * pass silently.
+ *
+ * Found from js-yaml's own parse events, never a pattern over the text; the
+ * refusal is a `YAMLException` with 4.1's reason and line.
+ */
+export function loadYaml(
+  block: string,
+  options: Readonly<LoadOptions>,
+): unknown {
+  const events = new Array<ParseEvent>();
+  const parsed = yaml().load(block, {
+    ...options,
+    listener: (type, state) => {
+      // eslint-disable-next-line functional/immutable-data -- js-yaml reports parse events only through this callback; the log lives for one load.
+      events.push({
+        type,
+        line: state.line,
+        position: state.position,
+        kind: state.kind,
+        input: state.input,
+      });
+    },
+  });
+  const line = valueLineMappingLine(events);
+  if (line === null) return parsed;
+  return refuseBadIndentation(block, line);
+}
+
+/** Throw the refusal js-yaml 4.1 gave the shape, at the same 0-based line. */
+function refuseBadIndentation(block: string, line: number): never {
+  const mark = { name: "", buffer: block, position: 0, line, column: 0 };
+  const reason = "bad indentation of a mapping entry";
+  throw new (yaml().YAMLException)(reason, { ...mark, snippet: "" });
+}
+
 /** Parse `block` with js-yaml, never throwing on bad YAML; `json` lets a later duplicate key win. */
 export function parseYamlBlock(block: string, json = false): YamlBlock {
   try {
-    const parsed = yaml().load(block, { json });
+    const parsed = loadYaml(block, { json });
     return parsed !== null &&
       typeof parsed === "object" &&
       !Array.isArray(parsed)
