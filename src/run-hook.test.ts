@@ -1069,13 +1069,14 @@ test("…and 126/127 is distinguished from an ordinary failing exit code", () =>
   // non-zero HAS executed. Every code the hook tier actually deals in — 1
   // (failure), 2 (Claude Code's BLOCK) — must still attribute, and so must a
   // signal death (status null), which is a process that certainly started.
-  const spawning = (status: number | null): RunScriptDeps =>
-    seams({
-      usable: true,
-      direct: () => spawnRes({ status, signal: status === null ? "SIGKILL" : null }), // prettier-ignore
-      sandboxed: () => spawnRes({ status }),
-      egress: () => spawnRes({ status }),
-    });
+  // A null status always comes with the signal that ended the process, on
+  // every seam: a spawn result with neither is refused as a command that
+  // never ran (#743), which is not the case this test is about.
+  const spawning = (status: number | null): RunScriptDeps => {
+    const end = () =>
+      spawnRes({ status, signal: status === null ? "SIGKILL" : null });
+    return seams({ usable: true, direct: end, sandboxed: end, egress: end });
+  };
 
   for (const status of [0, 1, 2, 3, 125, 128, 255, null]) {
     resetCheckCount();
