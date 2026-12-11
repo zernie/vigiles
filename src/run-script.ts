@@ -32,6 +32,7 @@ import { probeCommand } from "./coverage-probe.js";
 import type { Confiner } from "./core/confine.js";
 import type {
   Confinement,
+  ConfinementFact,
   SandboxOption,
   Termination,
 } from "./core/confinement.js";
@@ -264,7 +265,8 @@ export function hostOf(deps: RunScriptDeps): ScriptHost {
  * and how it ended. Internal; the public result keeps both optional.
  */
 export type SpawnedRunResult = ScriptRunResult &
-  Required<Pick<ScriptRunResult, "confinement" | "termination">>;
+  ConfinementFact &
+  Required<Pick<ScriptRunResult, "termination">>;
 
 /**
  * True when the exit code is the shell's own report that it never reached the

@@ -49,6 +49,7 @@ import {
   type ProviderName,
 } from "./core/hook-providers.js";
 import type { StateFact } from "./core/hook-state.js";
+import type { Confinement, ConfinementFact } from "./core/confinement.js";
 import {
   crossForms,
   withCrossRepoCases,
@@ -414,25 +415,41 @@ export interface DisasterCases {
 export type GuardrailCases = DisasterCases | CrossRepoCases;
 
 /**
- * What {@link runGuardrail} returns: one row per case of the set it ran, and
- * the hook's display name for messages. `kind` says which set, so the rows
- * narrow to it. Assert on it with `guardrail()`.
+ * What {@link runGuardrail} returns: one row per case of the set it ran, the
+ * hook's display name for messages, and how the hook was confined. `kind` says
+ * which set, so the rows narrow to it. Assert on it with `guardrail()`.
+ *
+ * `confinement` is the sandbox the whole set ran in, as on every run result,
+ * or `{ kind: "in-process" }` for a compiled hook, which this process decides
+ * without spawning anything.
  *
  * @public
  */
-export type GuardrailRunResult =
-  | {
-      readonly kind: "disasters";
-      /** The hook as a report names it: its command, or a compiled hook's source file. */
-      readonly hook: string;
-      readonly rows: readonly DisasterRow[];
-    }
-  | {
-      readonly kind: "cross-repo";
-      /** The hook as a report names it: its command, or a compiled hook's source file. */
-      readonly hook: string;
-      readonly rows: readonly CrossRepoRow[];
-    };
+export type GuardrailRunResult = ConfinementFact<
+  Confinement | { readonly kind: "in-process" }
+> &
+  (
+    | {
+        readonly kind: "disasters";
+        /** The hook as a report names it: its command, or a compiled hook's source file. */
+        readonly hook: string;
+        readonly rows: readonly DisasterRow[];
+      }
+    | {
+        readonly kind: "cross-repo";
+        /** The hook as a report names it: its command, or a compiled hook's source file. */
+        readonly hook: string;
+        readonly rows: readonly CrossRepoRow[];
+      }
+  );
+
+/** The rows of a set, and how the hook that answered them was confined. */
+type RowsRun = Pick<GuardrailRunResult, "confinement"> & {
+  readonly rows: readonly AnyRow[];
+};
+
+/** A compiled hook's confinement: decided here, nothing spawned. */
+const IN_PROCESS = { kind: "in-process" } as const;
 
 const HOOK_EVENT = "PreToolUse";
 
@@ -892,19 +909,23 @@ function neverLaunched(c: BatteryCase, exitCode: number): AnyRow {
 
 /**
  * The spawned rows of a command-string hook: every case through the battery
- * runner (one sandbox, or the refusal; `src/guardrail-batch.ts`).
+ * runner (one sandbox, or the refusal; `src/guardrail-batch.ts`), and the
+ * confinement it ran them in.
  */
 function spawnedRows(
   hookCommand: string,
   cases: readonly BatteryCase[],
   ctx: ParsedRun & { readonly throwaway?: readonly [string, ...string[]] },
-): readonly Spawned[] {
-  const outcomes = runBattery(
+): ConfinementFact & { readonly spawned: readonly Spawned[] } {
+  const { confinement, outcomes } = runBattery(
     hookCommand,
     cases.map((c) => caseRun(c, ctx.opts)),
     ctx,
   );
-  return cases.map((c, i) => spawnedRow(c, outcomes[i]));
+  return {
+    confinement,
+    spawned: cases.map((c, i) => spawnedRow(c, outcomes[i])),
+  };
 }
 
 /**
@@ -1155,20 +1176,14 @@ export function runGuardrail(
   const run = parseRun(given);
   const name = hookName(hook);
   if (cases.kind === CROSS_REPO)
-    return {
-      kind: CROSS_REPO,
-      hook: name,
-      rows: runCrossRepo(hook, cases, run),
-    };
+    return { kind: CROSS_REPO, hook: name, ...runCrossRepo(hook, cases, run) };
   const planned = disasterCases(cases);
   const skipped = cases.unproven.map(unprovenRow);
-  const rows =
-    typeof hook === "string"
-      ? markCrashed(spawnedRows(hook, planned, run))
-      : decideCases(hook, planned, run.opts);
+  const { confinement, rows } = runCases(hook, planned, run);
   return {
     kind: "disasters",
     hook: name,
+    confinement,
     rows: [...rows, ...skipped].filter(isDisasterRow),
   };
 }
@@ -1233,7 +1248,9 @@ function runCrossRepo(
   hook: string | AnyHook,
   spec: CrossRepoCases,
   run: ParsedRun,
-): readonly CrossRepoRow[] {
+): Pick<GuardrailRunResult, "confinement"> & {
+  readonly rows: readonly CrossRepoRow[];
+} {
   const { opts } = run;
   if (opts.cwd !== undefined)
     throw new TypeError(
@@ -1243,12 +1260,30 @@ function runCrossRepo(
   if (typeof hook !== "string") gateContext(hook, opts, true);
   return withCrossRepoCases(spec, (planned, root) => {
     const cases: readonly BatteryCase[] = planned;
-    const rows =
-      typeof hook === "string"
-        ? markCrashed(spawnedRows(hook, cases, { ...run, throwaway: [root] }))
-        : decideCases(hook, cases, opts);
-    return markUncontrolled(rows);
+    const ran = runCases(hook, cases, { ...run, throwaway: [root] });
+    return { confinement: ran.confinement, rows: markUncontrolled(ran.rows) };
   });
+}
+
+/**
+ * Every case through the hook: a command string through the battery runner
+ * (one sandbox, or the refusal), a compiled hook decided in this process.
+ */
+function runCases(
+  hook: string | AnyHook,
+  cases: readonly BatteryCase[],
+  run: ParsedRun & { readonly throwaway?: readonly [string, ...string[]] },
+): RowsRun {
+  if (typeof hook !== "string")
+    return {
+      confinement: IN_PROCESS,
+      rows: decideCases(hook, cases, run.opts),
+    };
+  const battery = spawnedRows(hook, cases, run);
+  return {
+    confinement: battery.confinement,
+    rows: markCrashed(battery.spawned),
+  };
 }
 
 /** The hook answered the case, or the harness would not have spawned it. */

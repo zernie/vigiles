@@ -19,6 +19,15 @@ export type BatteryBypassOption = {
     readonly writable?: undefined;
 };
 
+// Warning: (ae-forgotten-export) The symbol "Confinement" needs to be exported by the entry point testing.d.ts
+//
+// @public
+export interface ConfinementFact<C extends {
+    readonly kind: string;
+} = Confinement> {
+    readonly confinement: C;
+}
+
 // @beta
 export interface CrossRepoCases extends CrossRepoSetup {
     readonly forms: readonly CrossRepoForm[];
@@ -145,7 +154,9 @@ export interface GuardrailRow<E extends "block" | "allow", V extends DisasterEve
 export type GuardrailRun = "ran" | "not-selected" | "never-launched" | "crashed" | "timed-out" | "inconclusive" | "unproven" | "control-failed";
 
 // @public
-export type GuardrailRunResult = {
+export type GuardrailRunResult = ConfinementFact<Confinement | {
+    readonly kind: "in-process";
+}> & ({
     readonly kind: "disasters";
     readonly hook: string;
     readonly rows: readonly DisasterRow[];
@@ -153,7 +164,7 @@ export type GuardrailRunResult = {
     readonly kind: "cross-repo";
     readonly hook: string;
     readonly rows: readonly CrossRepoRow[];
-};
+});
 
 // @public
 export interface HarmlessEvent {
@@ -309,7 +320,7 @@ export type SweptHookOutcome = {
 // src/core/hook-program.ts:2949:34 - (ae-forgotten-export) The symbol "Decision" needs to be exported by the entry point testing.d.ts
 // src/core/hook-program.ts:2953:7 - (ae-forgotten-export) The symbol "StateWrite" needs to be exported by the entry point testing.d.ts
 // src/core/hook-program.ts:2955:34 - (ae-forgotten-export) The symbol "Reaction" needs to be exported by the entry point testing.d.ts
-// src/guardrail-check.ts:346:7 - (ae-forgotten-export) The symbol "RunHookOptions" needs to be exported by the entry point testing.d.ts
+// src/guardrail-check.ts:347:7 - (ae-forgotten-export) The symbol "RunHookOptions" needs to be exported by the entry point testing.d.ts
 // src/hook-state-store.ts:245:7 - (ae-forgotten-export) The symbol "Duration" needs to be exported by the entry point testing.d.ts
 // src/verify-plugin-guards.ts:263:3 - (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point testing.d.ts
 

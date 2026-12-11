@@ -22,7 +22,7 @@ import {
 } from "./core/battery-batch.js";
 import type { ConfineRequest, Confiner } from "./core/confine.js";
 import { killedStdins, replayConfiner } from "./battery-replay.js";
-import type { Confinement } from "./core/confinement.js";
+import type { Confinement, ConfinementFact } from "./core/confinement.js";
 import type { RouteFacts } from "./core/sandbox-route.js";
 import { canaryOf } from "./hook-answer.js";
 import {
@@ -66,18 +66,13 @@ export type BatteryRunOptions = RunHookOptions & BatteryRouteOptions;
  * Run `hook` over `cases` as the battery does: refused without a sandbox,
  * direct under `ctx.bypass` (the consent the public door minted from the
  * caller's `unconfinedBattery`), else in one sandbox. Its `sandbox` option,
- * an opt-out included, never moves the battery.
+ * an opt-out included, never moves the battery. The result says which.
  */
 export function runBattery(
   hook: string,
   cases: readonly BatteryCaseRun[],
-  ctx: {
-    readonly opts: BatteryRunOptions;
-    readonly deps: RunScriptDeps;
-    readonly throwaway?: readonly [string, ...string[]];
-    readonly bypass?: UnconfinedConsent;
-  },
-): readonly BatteryOutcome[] {
+  ctx: BatteryRunContext,
+): ConfinementFact & { readonly outcomes: readonly BatteryOutcome[] } {
   const host = hostOf(ctx.deps);
   const facts =
     ctx.deps.facts?.() ?? factsOfConfiner(ctx.deps.confiner(), host);
@@ -88,9 +83,19 @@ export function runBattery(
   });
   if (route.kind === "refuse") throw new Error(route.message);
   const c = route.confinement;
-  if (c.kind === "confined")
-    return batched(hook, cases, { ...ctx, confinement: c, facts });
-  return direct(hook, cases, { deps: ctx.deps, consent: ctx.bypass });
+  const outcomes =
+    c.kind === "confined"
+      ? batched(hook, cases, { ...ctx, confinement: c, facts })
+      : direct(hook, cases, { deps: ctx.deps, consent: ctx.bypass });
+  return { confinement: c, outcomes };
+}
+
+/** What `runBattery` runs with besides the hook and its cases. */
+interface BatteryRunContext {
+  readonly opts: BatteryRunOptions;
+  readonly deps: RunScriptDeps;
+  readonly throwaway?: readonly [string, ...string[]];
+  readonly bypass?: UnconfinedConsent;
 }
 
 /**

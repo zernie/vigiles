@@ -234,8 +234,8 @@ vigiles may also say `model-hosts-unknown`. No run produces it now.
 `writable` names the place the run was given (scratch, the `cwd` you named, a
 fresh or throwaway folder); folders you add with the `writable` option are not
 listed in it, though the run may write them. The guardrail battery's result
-carries no `confinement` yet: its rows say what the hook did, and the stderr
-line above is the only record that a battery ran without the sandbox.
+carries it too, for the whole set, and says `{ kind: "in-process" }` for a
+compiled hook, which spawns nothing.
 
 ### The guardrail battery always needs the sandbox
 

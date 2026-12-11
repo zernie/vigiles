@@ -794,6 +794,7 @@ test("guardrail fails on a case the hook did not answer: a timed-out disaster is
   const result = {
     kind: "disasters" as const,
     hook: "guard.sh",
+    confinement: { kind: "in-process" } as const,
     rows: [
       {
         ...unanswered,
@@ -1015,4 +1016,28 @@ test("disasters() is the stock set, and the default of runGuardrail", () => {
     disasters({ categories: ["destructive-fs"] }).events.map((e) => e.id),
     ["rm-rf"],
   );
+});
+
+test("the battery result says how its hook was confined", () => {
+  const dir = makeTmpDir("guardrail-confinement");
+  try {
+    const guard = writeGuard(dir, "guard.sh", 2);
+    const set = disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] });
+    // Guards: a command string's battery reports the sandbox it ran in.
+    assert.equal(runGuardrail(guard, set).confinement.kind, "confined");
+    // Guards: the bypass is recorded with the caller's own reason.
+    assert.deepEqual(
+      runGuardrail(guard, set, { unconfinedBattery: BATTERY }).confinement,
+      {
+        kind: "unconfined",
+        why: { kind: "opted-out", reason: BATTERY.reason },
+      },
+    );
+    // Guards: a compiled hook spawns nothing, and says so.
+    assert.deepEqual(runGuardrail(PUSH_FORCE_GUARD, set).confinement, {
+      kind: "in-process",
+    });
+  } finally {
+    cleanupTmpDir(dir);
+  }
 });
