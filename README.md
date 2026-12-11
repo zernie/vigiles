@@ -170,7 +170,7 @@ A subagent can read your files, read web pages, and send data out. One poisoned 
 npx vigiles audit
 ```
 
-**2. Set it up** once you like what you see. Paste this into Claude Code or Codex:
+**2. Set it up** once you like what you see. Paste this into Claude Code:
 
 ```text
 Set up vigiles in this repo: run `npx vigiles init` and accept the defaults. If I
