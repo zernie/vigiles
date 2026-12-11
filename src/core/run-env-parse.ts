@@ -18,6 +18,7 @@ import {
   foreignContainerKey,
   foreignKeyMessage,
 } from "./container-schema.js";
+import { ownFields } from "./own-fields.js";
 import { refuse } from "./eval-spec-parse.js";
 import {
   normalizeRunEnv,
@@ -160,17 +161,21 @@ export interface ParsedRunEnv {
 }
 
 /**
- * Parse an eval spec's `env`, including its seeded HOME: every seed path is
+ * Parse an eval spec's `env`, read from its own fields only, including its
+ * seeded HOME: every seed path is
  * HOME-relative, stays inside HOME, and does not overwrite one of the harness's
  * own auth files (`keepHomeFiles`). A container env takes only the
  * `ContainerOptions` fields. Throws before any trial on a bad value, naming
  * the field.
  */
 export function parseRunEnv(
-  raw: unknown,
+  given: unknown,
   caller: string,
   keepHomeFiles: readonly string[],
 ): ParsedRunEnv {
+  // First, before any rule reads a field: an `inherit` or `reason` a
+  // prototype carries is not the spec's choice.
+  const raw = ownFields(given);
   if (raw === undefined) throw new Error(envRequiredMessage(caller));
   const shape = shapeRefusal(raw, caller);
   if (shape !== undefined) throw new Error(shape);

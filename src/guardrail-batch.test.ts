@@ -31,7 +31,7 @@ import type { Confiner } from "./core/confine.js";
 import type { RunScriptDeps } from "./run-script.js";
 import type { RouteFacts } from "./core/sandbox-route.js";
 import { RECORD_PREFIX } from "./core/battery-batch.js";
-import { parseSandboxOption } from "./core/script-options.js";
+import { batteryConsent, parseSandboxOption } from "./core/script-options.js";
 
 const usable = hostSandbox().kind === "usable";
 
@@ -265,8 +265,9 @@ test("without a sandbox the battery refuses, whatever `sandbox` says", () => {
 
 test("unconfinedBattery runs the cases direct, with its reason on record", () => {
   const seen: string[] = [];
-  const out = runBattery("guard", [CASE], {
-    opts: { unconfinedBattery: { reason: "a throwaway VM" } },
+  const { outcomes: out } = runBattery("guard", [CASE], {
+    opts: {},
+    bypass: batteryConsent({ unconfinedBattery: { reason: "a throwaway VM" } }),
     deps: fakeDeps({
       direct: (_c, stdin) => {
         seen.push(stdin);
@@ -339,7 +340,7 @@ test("a case that kills the driver reads killed, and the rest run in a relaunch"
         : stdins.map((_, i) => done(i, 0)).join(""),
     launches,
   );
-  const out = runBattery("guard", cases, {
+  const { outcomes: out } = runBattery("guard", cases, {
     opts: {},
     deps: fakeDeps({ confiner: () => sandbox, facts: () => FACTS }),
   });
@@ -376,7 +377,7 @@ test("a case that smuggles a consent is still replayed from the sandbox, never r
     (stdins) => stdins.map((_, i) => done(i, 2)).join(""),
     [],
   );
-  const out = runBattery("guard", [smuggled], {
+  const { outcomes: out } = runBattery("guard", [smuggled], {
     opts: {},
     deps: fakeDeps({
       confiner: () => sandbox,

@@ -197,5 +197,44 @@ describe("budgetShrinkViolations", () => {
     it("passes when the base has no count yet (the PR that introduces it)", () => {
       expect(budgetShrinkViolations(base, withCount(9))).toEqual([]);
     });
+
+    const raised = (raise: { from: number; to: number }) => ({
+      entries: {
+        ...base.entries,
+        "./eval": {
+          ceiling: 12,
+          grandfathered: [],
+          unnameable: 6,
+          unnameableRaise: { ...raise, reason: "another entry owns the type" },
+        },
+      },
+    });
+
+    it("passes a rise recorded on the row with its exact from and to", () => {
+      // Guards: a type another entry owns can be named, with its reason in the diff.
+      expect(
+        budgetShrinkViolations(withCount(5), raised({ from: 5, to: 6 })),
+      ).toEqual([]);
+    });
+
+    it("fails a rise without a record, and names the record", () => {
+      // Guards: the refusal tells the author the one way through.
+      expect(budgetShrinkViolations(withCount(5), withCount(6))).toEqual([
+        expect.stringContaining(
+          '"unnameableRaise": { "from": 5, "to": 6, "reason": "..." }',
+        ),
+      ]);
+    });
+
+    it("fails a rise whose record has the wrong from or to", () => {
+      // Guards: a stale record from an earlier raise cannot excuse a new one.
+      for (const raise of [
+        { from: 4, to: 6 },
+        { from: 5, to: 7 },
+      ])
+        expect(budgetShrinkViolations(withCount(5), raised(raise))).toEqual([
+          expect.stringMatching(/^\.\/eval: unnameable/),
+        ]);
+    });
   });
 });

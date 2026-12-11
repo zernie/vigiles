@@ -20,6 +20,7 @@ import type { HarnessAdapter, HarnessTestCaps } from "./adapter.js";
 import type { Extension, Project } from "./project.js";
 import { projectSchema } from "./project.js";
 import type { SandboxOption } from "./confinement.js";
+import { ownFields } from "./own-fields.js";
 import { sandboxOptionProblem } from "./script-options.js";
 
 /**
@@ -362,12 +363,15 @@ function retiredKeys(raw: unknown): readonly SpecIssue[] {
 export function parseHarnessTestSpec(
   caps: HarnessTestCaps,
   harness: string,
-  raw: unknown,
+  given: unknown,
   // eslint-disable-next-line functional/prefer-immutable-types -- effect/Result is a library class instance; its shape is not ours to freeze.
 ): Result.Result<HarnessTestSpec, readonly SpecIssue[]> {
-  const retired = retiredKeys(raw);
+  // First: the spec's own fields only, so a `sandbox` a prototype carries is
+  // never read as the spec's choice.
+  const own = ownFields(given);
+  const retired = retiredKeys(own);
   if (retired.length > 0) return Result.fail(retired);
-  const r = z.object(specShape(caps, harness)).strict().safeParse(raw);
+  const r = z.object(specShape(caps, harness)).strict().safeParse(own);
   if (r.success) {
     const spec: HarnessTestSpec = r.data;
     return Result.succeed(spec);

@@ -138,7 +138,13 @@ is `"timed-out"` or `"inconclusive"` for a case the hook ran on and did not answ
 `options` says HOW to run (`protocol`, `condition`, `env`, `cwd`,
 `unconfinedBattery`, and `ctx` for a compiled gate's facts), never which cases.
 A command-string hook runs the whole set in one sandbox and refuses where none
-works. Only `unconfinedBattery: { reason }` gets past that.
+works. Only `unconfinedBattery: { reason }` gets past that. Beside it,
+`sandbox: "strict"`, `recordEgress`, `egress` and `writable` do not compile,
+and from JavaScript they are a `TypeError` before any case runs, for a
+compiled hook too. The result's `confinement` says how the set ran: the
+sandbox (`{ kind: "confined", … }`), the bypass with your reason
+(`{ kind: "unconfined", why: { kind: "opted-out", reason } }`), or
+`{ kind: "in-process" }` for a compiled hook.
 
 **`guardrail()`** — the check over that result: every disaster blocked,
 every harmless case allowed, no cross-repository case failed. A hook that never
@@ -162,6 +168,7 @@ assertChecks(
 
 const r = runGuardrail("bash hooks/safety-guard.sh");
 const unanswered = r.rows.filter((row) => row.run !== "ran");
+console.log(r.confinement.kind); // "confined"
 assertChecks(r, [guardrail()]);
 ```
 
@@ -544,15 +551,17 @@ caveats: [Testing a hook that remembers](../compiled-hooks.md#testing-a-hook-tha
 
 ### Types: running the set
 
-| Type                  | What it describes                                                                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GuardrailCases`      | Either case set: `DisasterCases` or `CrossRepoCases`.                                                                                                                |
-| `RunGuardrailOptions` | How to run (never which cases): `protocol`, `condition`, `env`, `cwd`, `unconfinedBattery` (the battery's one bypass of its sandbox), and `ctx` for a compiled gate. |
-| `GuardrailRunResult`  | `{ kind, hook, rows }`; `kind` says which set ran, so `rows` narrow to it.                                                                                           |
-| `GuardrailRow`        | One case and what the guard did: `expect`, `blocked`, `run`.                                                                                                         |
-| `GuardrailRun`        | Whether a case ran: `ran`, `not-selected`, `never-launched`, `crashed`, `unproven`, `control-failed`.                                                                |
-| `DisasterRow`         | A row of the disaster set.                                                                                                                                           |
-| `CrossRepoRow`        | A row of the cross-repository set.                                                                                                                                   |
+| Type                  | What it describes                                                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GuardrailCases`      | Either case set: `DisasterCases` or `CrossRepoCases`.                                                                                                                                                             |
+| `RunGuardrailOptions` | How to run (never which cases): `protocol`, `condition`, `env`, `cwd`, `unconfinedBattery` (the battery's one bypass of its sandbox), and `ctx` for a compiled gate.                                              |
+| `BatteryBypassOption` | The bypass and what it cannot stand beside: `unconfinedBattery` absent, or given with no `sandbox: "strict"`, `recordEgress`, `egress` or `writable`. Part of `RunGuardrailOptions` and `RunPluginGuardsOptions`. |
+| `GuardrailRunResult`  | `{ kind, hook, rows, confinement }`. `kind` says which set ran, so `rows` narrow to it. `confinement` says how the hook ran.                                                                                      |
+| `GuardrailRow`        | One case and what the guard did: `expect`, `blocked`, `run`.                                                                                                                                                      |
+| `GuardrailRun`        | Whether a case ran: `ran`, `not-selected`, `never-launched`, `crashed`, `unproven`, `control-failed`.                                                                                                             |
+| `DisasterRow`         | A row of the disaster set.                                                                                                                                                                                        |
+| `ConfinementFact`     | The `confinement` field a run result carries. `GuardrailRunResult` extends it.                                                                                                                                    |
+| `CrossRepoRow`        | A row of the cross-repository set.                                                                                                                                                                                |
 
 ### Types: the cross-repository set
 

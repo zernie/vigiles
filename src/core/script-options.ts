@@ -15,6 +15,7 @@ import type { Opaque } from "ts-essentials";
 import { z } from "zod";
 
 import type { ConfineNetwork } from "./confine.js";
+import { ownFields } from "./own-fields.js";
 import { SECRET_HOME_PATHS } from "./srt-policy.js";
 import type { EnvRouteFacts } from "./env-route-facts.js";
 import type { HarnessSecretFiles } from "./harness-secrets.js";
@@ -35,23 +36,12 @@ export interface ScriptSandboxPlan {
   readonly extraWritable: readonly string[];
 }
 
-/**
- * The input's OWN enumerable properties, read before an object schema: an
- * `off` or `reason` a prototype carries (a polluted `Object.prototype`, a class
- * default) is not the caller's answer, so it never reaches the schema.
- */
-function ownProperties(raw: unknown): unknown {
-  return typeof raw === "object" && raw !== null
-    ? Object.fromEntries(Object.entries(raw))
-    : raw;
-}
-
 /** A statement that says something: trimmed, never blank. */
 const STATEMENT = z.string().trim().min(1);
 
 /** The two opt-out members, each with its statement. */
 const OPT_OUT_SCHEMA = z.preprocess(
-  ownProperties,
+  ownFields,
   z.union([
     z.strictObject({ external: STATEMENT }),
     z.strictObject({ dangerouslyUnsandboxed: STATEMENT }),
@@ -148,7 +138,7 @@ function mint(statement: string): UnconfinedConsent {
 
 /** The battery's bypass: a reason that says something. */
 const BATTERY_BYPASS_SCHEMA = z.preprocess(
-  ownProperties,
+  ownFields,
   z.strictObject({ reason: z.string().trim().min(1) }),
 );
 
@@ -255,20 +245,46 @@ export function parseScriptSandbox(
  */
 export type UnconfinedConsent = Opaque<string, "UnconfinedConsent">;
 
-/**
- * The guardrail battery's consent, or none: its `unconfinedBattery`, parsed.
- * Call it only on options a caller handed to a public entry point. A blank
- * reason, or a shape that is not `{ reason }`, is a `TypeError`, never a
- * consent. `sandbox` never moves the battery, but a malformed or removed
- * spelling of it is refused here too, rather than ignored.
- */
-export function batteryConsent(input: {
+/** The options the guardrail battery parses at its door. */
+export interface BatteryOptionsInput extends ScriptSandboxInput {
   readonly unconfinedBattery?: unknown;
   readonly sandbox?: unknown;
-}): UnconfinedConsent | undefined {
-  parseSandboxOption(input.sandbox, "runGuardrail");
+}
+
+/** The option a battery bypass cannot stand beside, as the error says it, or undefined. */
+function batteryClash(
+  input: BatteryOptionsInput,
+  sandbox: ParsedSandbox,
+): string | undefined {
+  if (sandbox.kind === "strict")
+    return 'sandbox: "strict" refuses every unconfined run, and unconfinedBattery asks for one; drop one of them';
+  const proxied = proxyOption(input);
+  if (proxied !== undefined)
+    return `${proxied} needs the sandbox's proxy, so it cannot run with unconfinedBattery; drop ${proxied} or unconfinedBattery`;
+  if (input.writable !== undefined)
+    return "writable widens what the sandbox lets the battery write, so it means nothing with unconfinedBattery; drop writable or unconfinedBattery";
+  return undefined;
+}
+
+/**
+ * The guardrail battery's consent, or none: its `unconfinedBattery`, parsed
+ * once at the public door named by `caller`, for a compiled gate and a
+ * command string alike. A blank reason, or a shape that is not `{ reason }`,
+ * is a `TypeError`, never a consent; so is a bypass beside an option that
+ * needs the sandbox (`sandbox: "strict"`, `recordEgress`, `egress`,
+ * `writable`). `sandbox` never moves the battery, but a malformed or removed
+ * spelling of it is refused here too, rather than ignored.
+ */
+export function batteryConsent(
+  input: BatteryOptionsInput,
+  caller = "runGuardrail",
+): UnconfinedConsent | undefined {
+  const sandbox = parseSandboxOption(input.sandbox, caller);
   const reason = batteryBypass(input.unconfinedBattery);
-  return reason === undefined ? undefined : mint(reason);
+  if (reason === undefined) return undefined;
+  const clash = batteryClash(input, sandbox);
+  if (clash !== undefined) throw new TypeError(`${caller}: ${clash}.`);
+  return mint(reason);
 }
 
 /** The parts of the machine a route reads besides its sandbox. */

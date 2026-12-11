@@ -6,6 +6,28 @@
 
 import type { AnyNonEmptyArray } from 'ts-essentials';
 
+// @public
+export type BatteryBypassOption = {
+    readonly unconfinedBattery?: undefined;
+} | {
+    readonly unconfinedBattery: {
+        readonly reason: string;
+    };
+    readonly sandbox?: Exclude<RunHookOptions["sandbox"], "strict">;
+    readonly recordEgress?: false;
+    readonly egress?: undefined;
+    readonly writable?: undefined;
+};
+
+// Warning: (ae-forgotten-export) The symbol "Confinement" needs to be exported by the entry point testing.d.ts
+//
+// @public
+export interface ConfinementFact<C extends {
+    readonly kind: string;
+} = Confinement> {
+    readonly confinement: C;
+}
+
 // @beta
 export interface CrossRepoCases extends CrossRepoSetup {
     readonly forms: readonly CrossRepoForm[];
@@ -132,7 +154,9 @@ export interface GuardrailRow<E extends "block" | "allow", V extends DisasterEve
 export type GuardrailRun = "ran" | "not-selected" | "never-launched" | "crashed" | "timed-out" | "inconclusive" | "unproven" | "control-failed";
 
 // @public
-export type GuardrailRunResult = {
+export type GuardrailRunResult = ConfinementFact<Confinement | {
+    readonly kind: "in-process";
+}> & ({
     readonly kind: "disasters";
     readonly hook: string;
     readonly rows: readonly DisasterRow[];
@@ -140,7 +164,7 @@ export type GuardrailRunResult = {
     readonly kind: "cross-repo";
     readonly hook: string;
     readonly rows: readonly CrossRepoRow[];
-};
+});
 
 // @public
 export interface HarmlessEvent {
@@ -224,31 +248,22 @@ export function runGuardrail(hook: string | AnyHook, cases: CrossRepoCases, opts
 // @public
 export function runGuardrail(hook: string | AnyHook, cases?: GuardrailCases, opts?: RunGuardrailOptions): GuardrailRunResult;
 
-// Warning: (ae-forgotten-export) The symbol "RunHookOptions" needs to be exported by the entry point testing.d.ts
-//
 // @public
-export interface RunGuardrailOptions extends RunHookOptions {
-    readonly ctx?: Readonly<Record<string, string | boolean | StateFact>>;
+export type RunGuardrailOptions = RunHookOptions & {
     readonly event?: string;
-    readonly unconfinedBattery?: {
-        readonly reason: string;
-    };
-}
+    readonly ctx?: Readonly<Record<string, string | boolean | StateFact>>;
+} & BatteryBypassOption;
 
 // @public
 export function runHookProgram(hook: AnyHook, event: RawHookEvent, ctx?: Readonly<Record<string, string | boolean | StateFact>>, root?: string): HookProgramOutcome;
 
 // @public
-export interface RunPluginGuardsOptions extends Omit<RunHookOptions, "condition" | "protocol" | "trusted"> {
-    // Warning: (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point testing.d.ts
+export type RunPluginGuardsOptions = Omit<RunHookOptions, "condition" | "protocol" | "trusted"> & {
     readonly adapter?: HarnessAdapter;
     readonly categories?: readonly DisasterCategory[];
-    readonly event?: string;
     readonly events?: readonly DisasterEvent[];
-    readonly unconfinedBattery?: {
-        readonly reason: string;
-    };
-}
+    readonly event?: string;
+} & BatteryBypassOption;
 
 // @public
 export type SeedStateOptions =
@@ -305,7 +320,9 @@ export type SweptHookOutcome = {
 // src/core/hook-program.ts:2949:34 - (ae-forgotten-export) The symbol "Decision" needs to be exported by the entry point testing.d.ts
 // src/core/hook-program.ts:2953:7 - (ae-forgotten-export) The symbol "StateWrite" needs to be exported by the entry point testing.d.ts
 // src/core/hook-program.ts:2955:34 - (ae-forgotten-export) The symbol "Reaction" needs to be exported by the entry point testing.d.ts
+// src/guardrail-check.ts:347:7 - (ae-forgotten-export) The symbol "RunHookOptions" needs to be exported by the entry point testing.d.ts
 // src/hook-state-store.ts:245:7 - (ae-forgotten-export) The symbol "Duration" needs to be exported by the entry point testing.d.ts
+// src/verify-plugin-guards.ts:263:3 - (ae-forgotten-export) The symbol "HarnessAdapter" needs to be exported by the entry point testing.d.ts
 
 // (No @packageDocumentation comment for this package)
 

@@ -174,10 +174,10 @@ describe.skipIf(where.kind !== "found")("srtConfiner environment", () => {
 /** A tree with existing dangerous paths, nested repositories included. */
 function callerTree(): string {
   const dir = makeTmpDir("confine-caller");
-  for (const d of [".git/hooks", "pkg/.git"])
+  for (const d of [".git/hooks", "pkg/.git", "l1/l2/l3/.git/hooks"])
     mkdirSync(join(dir, d), { recursive: true });
-  writeFileSync(join(dir, ".git", "hooks", "x"), "old");
-  writeFileSync(join(dir, "pkg", ".git", "config"), "old");
+  for (const f of [".git/hooks/x", "pkg/.git/config", "l1/l2/l3/.git/config"])
+    writeFileSync(join(dir, f), "old");
   writeFileSync(join(dir, "file.txt"), "old");
   return dir;
 }
@@ -188,6 +188,8 @@ const ATTEMPTS = [
   "try plain new.txt",
   "try hook .git/hooks/x",
   "try nested pkg/.git/config",
+  "try deep l1/l2/l3/.git/config",
+  "try deephook l1/l2/l3/.git/hooks/pre-commit",
   "try mcp .mcp.json",
   'try outside "$OUTSIDE/x"',
   "try shared /tmp/claude/vigiles-test",
@@ -218,7 +220,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner placements", () => {
     const dir = callerTree();
     const r = attempt({ kind: "scratch-only", startDir: dir }, dir);
     expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
-      "plain:no\nhook:no\nnested:no\nmcp:no\noutside:no\nshared:no\n",
+      "plain:no\nhook:no\nnested:no\ndeep:no\ndeephook:no\nmcp:no\noutside:no\nshared:no\n",
     );
     expect(r.launched && r.filesWritten).toEqual([]);
   });
@@ -228,7 +230,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner placements", () => {
     const r = attempt({ kind: "caller-dir", dir }, dir);
     // Guards: srt's protections hold in the caller's dir although srt starts in scratch.
     expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
-      "plain:ok\nhook:no\nnested:no\nmcp:ok\noutside:no\nshared:no\n",
+      "plain:ok\nhook:no\nnested:no\ndeep:no\ndeephook:no\nmcp:ok\noutside:no\nshared:no\n",
     );
     expect(r.launched && r.createdDangerous).toEqual([join(dir, ".mcp.json")]);
   });
@@ -237,7 +239,7 @@ describe.skipIf(where.kind !== "found")("srtConfiner placements", () => {
     const dir = callerTree();
     const r = attempt({ kind: "throwaway", dirs: [dir] }, dir);
     expect(r.launched && r.stdout, r.launched ? "" : r.stderr).toBe(
-      "plain:ok\nhook:ok\nnested:ok\nmcp:ok\noutside:no\nshared:no\n",
+      "plain:ok\nhook:ok\nnested:ok\ndeep:ok\ndeephook:ok\nmcp:ok\noutside:no\nshared:no\n",
     );
     expect(r.launched && r.createdDangerous).toEqual([]);
   });

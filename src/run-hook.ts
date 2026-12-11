@@ -39,6 +39,7 @@
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { decideHookCondition } from "./core/hook-condition.js";
 import { verdictOf, type HookVerdict } from "./core/confinement.js";
+import { ownFields } from "./core/own-fields.js";
 import {
   parseSandboxOption,
   type ParsedSandbox,
@@ -572,9 +573,11 @@ export function stoppedAction(
 export function runHookWith(
   command: string,
   input: HookInput,
-  opts: RunHookOptions,
+  given: RunHookOptions,
   deps: RunScriptDeps,
 ): HookRunResult {
+  // First: the caller's own fields only (see `runScriptWith`).
+  const opts = ownFields(given);
   return runHookConsented(
     {
       command,

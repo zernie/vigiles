@@ -2,6 +2,22 @@
 
 The migration tables for names the testing API and the adapter kit renamed or moved, with what to write instead.
 
+## The battery's bypass refuses what it cannot honour
+
+`runGuardrail` and `experimental_runPluginGuards` parse `unconfinedBattery`
+once, before any case runs, for a compiled hook and a command string alike.
+Beside it, an option that needs the sandbox is a type error, and a
+`TypeError` naming both options in plain JavaScript. Each used to be dropped
+silently while every case ran unconfined.
+
+| Was                                                                                       | Write instead                                                                                                        |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `unconfinedBattery` beside `sandbox: "strict"`                                            | drop one: `"strict"` refuses every unconfined run                                                                    |
+| `unconfinedBattery` beside `recordEgress: true` or `egress`                               | drop one: both need the sandbox's proxy                                                                              |
+| `unconfinedBattery` beside `writable`                                                     | drop one: `writable` widens a sandbox the bypass turns off                                                           |
+| one options object shared by a confined run and an unconfined one (`writable` always set) | build each run's options on its own: the type is a union, `BatteryBypassOption`, so the bypass arm has no `writable` |
+| `interface X extends RunGuardrailOptions` (or `RunPluginGuardsOptions`)                   | `type X = RunGuardrailOptions & { … }`: both are type aliases now, and an interface cannot extend a union            |
+
 ## Migrating to v70: one `sandbox` option, `userSettings`
 
 Every runner (`runHook`, `runScript`, `runHarnessTest`, `runEval`,

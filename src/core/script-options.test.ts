@@ -8,6 +8,7 @@
 import { expect, test } from "vitest";
 
 import { harnessSecretFiles } from "./harness-secrets.js";
+import { whilePolluted } from "../polluted-prototype.test-support.js";
 import {
   batteryConsent,
   parseSandboxOption,
@@ -112,6 +113,18 @@ test("an opt-out inherited from a prototype is refused, never a consent", () => 
   ).toThrow(TypeError);
 });
 
+test("an opt-out every object inherits is refused, never a consent", async () => {
+  // Guards: a polluted Object.prototype answers for no caller (P1-2).
+  await whilePolluted("dangerouslyUnsandboxed", "polluted", () => {
+    expect(() => parseSandboxOption({}, "t")).toThrow(TypeError);
+  });
+  await whilePolluted("reason", "polluted", () => {
+    expect(() =>
+      Reflect.apply(batteryConsent, undefined, [{ unconfinedBattery: {} }]),
+    ).toThrow(TypeError);
+  });
+});
+
 test("the battery's bypass mints a consent only from a reason that says something", () => {
   expect(batteryConsent({})).toBeUndefined();
   expect(batteryConsent({ unconfinedBattery: { reason: "a CI VM" } })).toBe(
@@ -126,6 +139,25 @@ test("the battery's bypass mints a consent only from a reason that says somethin
   expect(() => batteryConsent({ sandbox: false })).toThrow(
     "runGuardrail: sandbox: false was removed",
   );
+});
+
+test("the battery's bypass beside an option that needs the sandbox is a TypeError naming both", () => {
+  const bypass = { unconfinedBattery: { reason: "a CI VM" } };
+  const clashes = [
+    [{ sandbox: "strict" }, /^door: sandbox: "strict" refuses/],
+    [{ recordEgress: true }, /^door: recordEgress needs the sandbox's proxy/],
+    [{ egress: { allow: ["a.example"] } }, /^door: egress needs/],
+    [{ writable: ["/tmp/x"] }, /^door: writable widens/],
+  ] as const;
+  for (const [clash, message] of clashes)
+    // Guards: no consent is minted beside an option the bypass cannot honour.
+    expect(() => batteryConsent({ ...bypass, ...clash }, "door")).toThrow(
+      message,
+    );
+  // Guards: the same options without the bypass, or a false recordEgress, stand.
+  for (const [clash] of clashes)
+    expect(batteryConsent(clash, "door")).toBeUndefined();
+  expect(batteryConsent({ ...bypass, recordEgress: false })).toBe("a CI VM");
 });
 
 test("the unconfined spawn needs a minted consent, not a bare value", () => {

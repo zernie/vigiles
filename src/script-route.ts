@@ -27,6 +27,7 @@ import {
   type ParsedSandbox,
   type ScriptHost,
   type ScriptSandboxPlan,
+  type UnconfinedConsent,
 } from "./core/script-options.js";
 import type { RunScriptOptions } from "./run-script.js";
 
@@ -65,7 +66,6 @@ export function planScriptRun(
 export interface BatteryRouteOptions {
   readonly cwd?: string;
   readonly trusted?: boolean;
-  readonly unconfinedBattery?: { readonly reason: string };
 }
 
 /**
@@ -73,7 +73,8 @@ export interface BatteryRouteOptions {
  * string: one guarded sandbox for the whole set (isolated for `trusted:
  * false`), the cross-repo set's repos as its throwaway dirs, and a refusal
  * where there is no sandbox. `sandbox` does not move it: `unconfinedBattery`
- * is its only bypass.
+ * is its only bypass, and it arrives here as `ctx.bypass`, the consent the
+ * public door minted from it, never as a key of the options.
  */
 export function planBatteryRun(
   opts: BatteryRouteOptions,
@@ -81,6 +82,7 @@ export function planBatteryRun(
   ctx: {
     readonly host: ScriptHost;
     readonly throwaway?: readonly [string, ...string[]];
+    readonly bypass?: UnconfinedConsent;
   },
 ): Route {
   const surface: RouteSurface = {
@@ -88,9 +90,7 @@ export function planBatteryRun(
     startDir: opts.cwd ?? ctx.host.cwd,
     trusted: opts.trusted !== false,
     ...(ctx.throwaway === undefined ? {} : { throwaway: ctx.throwaway }),
-    ...(opts.unconfinedBattery === undefined
-      ? {}
-      : { unconfinedBattery: opts.unconfinedBattery }),
+    ...(ctx.bypass === undefined ? {} : { bypass: ctx.bypass }),
   };
   return resolveRoute(surface, AUTO_SANDBOX, facts);
 }

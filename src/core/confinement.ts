@@ -133,6 +133,21 @@ export type Confinement =
   | { readonly kind: "unconfined"; readonly why: UnconfinedWhy };
 
 /**
+ * The fact a run result carries: how the run was confined, or why it was not.
+ * A run-result type extends it, so a result type without `confinement` does
+ * not compile. `C` widens it for a runner with a case `Confinement` has no
+ * member for (the battery's in-process hook).
+ *
+ * @public
+ */
+export interface ConfinementFact<
+  C extends { readonly kind: string } = Confinement,
+> {
+  /** How the run was confined, or why it was not. */
+  readonly confinement: C;
+}
+
+/**
  * How the process ended. Set by vigiles's own timer and the spawn result,
  * never inferred from the exit code: the sandbox exits 0 when it is stopped.
  *

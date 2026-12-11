@@ -23,7 +23,6 @@ import {
   runGuardrail,
   guardrail,
   unblockedDisasters,
-  type RunGuardrailOptions,
 } from "./guardrail-check.js";
 import { assertChecks } from "./check.js";
 import { runHook } from "./run-hook.js";
@@ -89,7 +88,10 @@ function shellGuard(dir: string, name: string, body: string): string {
   return `bash ${p}`;
 }
 
-const blockedIds = (cmd: string, opts: RunGuardrailOptions = {}): Set<string> =>
+const blockedIds = (
+  cmd: string,
+  opts: { readonly cwd?: string } = {},
+): Set<string> =>
   new Set(
     runGuardrail(cmd, SEEDS, { unconfinedBattery: BATTERY, ...opts })
       .rows.filter((r) => r.blocked)

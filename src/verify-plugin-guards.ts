@@ -117,8 +117,14 @@ import {
   type DisasterCategory,
   type DisasterEvent,
   type DisasterRow,
+  type BatteryBypassOption,
 } from "./guardrail-check.js";
 import type { RunHookOptions } from "./run-hook.js";
+import { ownFields } from "./core/own-fields.js";
+import {
+  batteryConsent,
+  type UnconfinedConsent,
+} from "./core/script-options.js";
 
 /**
  * The hook a sweep looked at, as its config declares it.
@@ -237,14 +243,18 @@ export interface PluginGuardReport {
 }
 
 /**
- * Options for `experimental_runPluginGuards`.
+ * Options for `experimental_runPluginGuards`. `unconfinedBattery` runs every
+ * swept hook WITHOUT a sandbox, and says why: the battery's only bypass, as
+ * on `runGuardrail`, with the same options it cannot stand beside
+ * ({@link BatteryBypassOption}). Without it a machine with no sandbox
+ * refuses the sweep.
  *
  * @public
  */
-export interface RunPluginGuardsOptions extends Omit<
+export type RunPluginGuardsOptions = Omit<
   RunHookOptions,
   "condition" | "protocol" | "trusted"
-> {
+> & {
   /**
    * The harness to read the repo as. Defaults to Claude Code, so an existing
    * Claude Code repo needs nothing. The condition grammar and the block protocol
@@ -257,15 +267,16 @@ export interface RunPluginGuardsOptions extends Omit<
   readonly events?: readonly DisasterEvent[];
   /** The event each disaster is delivered as (default `"PreToolUse"`). */
   readonly event?: string;
-  /**
-   * Run every swept hook WITHOUT a sandbox, and say why: the battery's only
-   * bypass, as on `runGuardrail`. Without it a machine with no sandbox
-   * refuses the sweep.
-   */
-  readonly unconfinedBattery?: { readonly reason: string };
-}
-/** The options a sweep runs with: the caller's, with every hook isolated. */
-type SweepOptions = RunPluginGuardsOptions & { readonly trusted: false };
+} & BatteryBypassOption;
+/**
+ * The options a sweep runs with: the caller's own fields, with every hook
+ * isolated and the bypass parsed at the door into the consent the battery's
+ * route reads.
+ */
+type SweepOptions = RunPluginGuardsOptions & {
+  readonly trusted: false;
+  readonly bypass: UnconfinedConsent | undefined;
+};
 
 // `trusted` is not accepted either: a sweep runs every declared hook isolated.
 // `condition` and `protocol` are deliberately NOT accepted: the condition is read
@@ -446,7 +457,7 @@ interface HookEnvironment {
  * the confined run it would have had.
  */
 function planned(opts: SweepOptions): { readonly buildsEnv: boolean } {
-  const c = plannedBatteryConfinement(opts);
+  const c = plannedBatteryConfinement(opts, opts.bypass);
   return { buildsEnv: c.kind === "confined" && c.env === "built" };
 }
 
@@ -811,8 +822,13 @@ export function runPluginGuards(
 ): PluginGuardReport {
   // Every hook the sweep finds is treated as someone else's code: the repo's
   // config, not the caller, chose what runs, so each case runs isolated. Set
-  // last, so a JS caller's `trusted: true` cannot move it.
-  const opts: SweepOptions = { ...given, trusted: false };
+  // last, so a JS caller's `trusted: true` or `bypass` cannot move it.
+  const own = ownFields(given);
+  const opts: SweepOptions = ownFields({
+    ...own,
+    trusted: false,
+    bypass: batteryConsent(own, "experimental_runPluginGuards"),
+  });
   const adapter = opts.adapter ?? claudeCodeAdapter;
   const { root } = view;
   const battery = selectEvents(opts);

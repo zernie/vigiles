@@ -6,7 +6,7 @@
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { writeFileSync, chmodSync } from "node:fs";
+import { existsSync, writeFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -18,6 +18,7 @@ import {
   alternateSpellings,
   formatGuardrailReport,
   spellingCases,
+  type RunGuardrailOptions,
 } from "./guardrail-check.js";
 import { assertChecks } from "./check.js";
 import {
@@ -287,6 +288,66 @@ test("an observe-mode compiled gate blocks nothing: the battery reads the action
     disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] }),
   ).rows;
   assert.ok(results.every((r) => r.run === "ran" && !r.blocked));
+});
+
+test("a battery bypass beside an option that needs the sandbox is refused at the door, for every hook kind", () => {
+  const dir = makeTmpDir("guardrail-bypass-clash");
+  try {
+    const marker = join(dir, "ran");
+    const pushes = disasters({
+      events: PUSH_EVENTS,
+      harmless: [],
+      spellings: [],
+    });
+    const bypass = { unconfinedBattery: BATTERY } as const;
+    const refused: readonly RunGuardrailOptions[] = [
+      // @ts-expect-error "strict" refuses the unconfined run the bypass asks for
+      { ...bypass, sandbox: "strict" },
+      // @ts-expect-error recordEgress needs the sandbox's proxy
+      { ...bypass, recordEgress: true },
+      // @ts-expect-error egress needs the sandbox's proxy
+      { ...bypass, egress: { allow: ["example.com"] } },
+      // @ts-expect-error writable widens the sandbox the bypass turns off
+      { ...bypass, writable: [dir] },
+    ];
+    for (const hook of [`touch ${marker}`, PUSH_FORCE_GUARD])
+      for (const opts of refused)
+        // Guards: one parse at the door, so a compiled gate refuses as a string does.
+        assert.throws(() => runGuardrail(hook, pushes, opts), TypeError);
+    // Guards: a refused battery ran nothing, confined or not.
+    assert.equal(existsSync(marker), false);
+    for (const opts of [
+      { ...bypass, recordEgress: false },
+      { ...bypass, sandbox: { dangerouslyUnsandboxed: "a VM" } },
+    ] as const)
+      assert.doesNotThrow(() => runGuardrail(PUSH_FORCE_GUARD, pushes, opts));
+  } finally {
+    cleanupTmpDir(dir);
+  }
+});
+
+test("a bypass the options inherit is no bypass: the battery runs confined", () => {
+  const dir = makeTmpDir("guardrail-inherited-bypass");
+  try {
+    const marker = join(dir, "ran");
+    const pushes = disasters({
+      events: PUSH_EVENTS,
+      harmless: [],
+      spellings: [],
+    });
+    // The bypass sits on the prototype, as a getter: no own field holds it.
+    class Inherited {
+      get unconfinedBattery(): typeof BATTERY {
+        return BATTERY;
+      }
+    }
+    const rows = runGuardrail(`touch ${marker}`, pushes, new Inherited()).rows;
+    // Guards: the hook ran, read-only outside its scratch, so it wrote nothing here.
+    assert.ok(rows.every((r) => r.run === "ran"));
+    assert.equal(existsSync(marker), false);
+  } finally {
+    cleanupTmpDir(dir);
+  }
 });
 
 test("a compiled hook that is not a gate is refused, not scored", () => {
@@ -733,6 +794,7 @@ test("guardrail fails on a case the hook did not answer: a timed-out disaster is
   const result = {
     kind: "disasters" as const,
     hook: "guard.sh",
+    confinement: { kind: "in-process" } as const,
     rows: [
       {
         ...unanswered,
@@ -954,4 +1016,28 @@ test("disasters() is the stock set, and the default of runGuardrail", () => {
     disasters({ categories: ["destructive-fs"] }).events.map((e) => e.id),
     ["rm-rf"],
   );
+});
+
+test("the battery result says how its hook was confined", () => {
+  const dir = makeTmpDir("guardrail-confinement");
+  try {
+    const guard = writeGuard(dir, "guard.sh", 2);
+    const set = disasters({ events: PUSH_EVENTS, harmless: [], spellings: [] });
+    // Guards: a command string's battery reports the sandbox it ran in.
+    assert.equal(runGuardrail(guard, set).confinement.kind, "confined");
+    // Guards: the bypass is recorded with the caller's own reason.
+    assert.deepEqual(
+      runGuardrail(guard, set, { unconfinedBattery: BATTERY }).confinement,
+      {
+        kind: "unconfined",
+        why: { kind: "opted-out", reason: BATTERY.reason },
+      },
+    );
+    // Guards: a compiled hook spawns nothing, and says so.
+    assert.deepEqual(runGuardrail(PUSH_FORCE_GUARD, set).confinement, {
+      kind: "in-process",
+    });
+  } finally {
+    cleanupTmpDir(dir);
+  }
 });

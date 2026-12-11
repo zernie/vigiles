@@ -1159,6 +1159,15 @@ describe("a relative hook path resolves against the SWEPT repo", () => {
     }
   });
 
+  it("refuses the bypass beside an option that needs the sandbox, before any hook runs", () => {
+    // A JavaScript caller's options, as they arrive: the type refuses them.
+    const opts = { writable: [tmpdir()], unconfinedBattery: { reason: "x" } };
+    const sweep = (): unknown =>
+      Reflect.apply(experimental_runPluginGuards, undefined, [swept, opts]);
+    // Guards: the sweep's door parses the bypass as runGuardrail's does.
+    expect(sweep).toThrow(/^experimental_runPluginGuards: writable /);
+  });
+
   it("scores the SWEPT repo's file, not a same-named one elsewhere", () => {
     // The two guards are byte-different on purpose (deny vs allow), so the
     // score itself says which file ran. Without that the assertion above would

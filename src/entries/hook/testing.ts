@@ -69,6 +69,7 @@ export {
   guardrail,
 } from "../../guardrail-check.js";
 export type {
+  BatteryBypassOption,
   DisasterCases,
   DisasterCasesOptions,
   DisasterEvent,
@@ -83,6 +84,8 @@ export type {
   HarmlessForm,
   RunGuardrailOptions,
 } from "../../guardrail-check.js";
+// Named in GuardrailRunResult: the fact every run result carries.
+export type { ConfinementFact } from "../../core/confinement.js";
 // The cross-repository set's shapes: what `experimental_crossRepo` takes and
 // returns, the repository handed to its setup callbacks, and each case's event.
 export type {

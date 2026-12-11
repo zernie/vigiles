@@ -16,9 +16,11 @@ export const RENAMED_ENTRIES = Object.freeze({
 });
 
 /**
- * A deliberate ceiling raise, recorded on its row so the reason is in the
- * diff. A move of exports between entries is the case it exists for: one
- * entry's ceiling falls while another's rises.
+ * A deliberate raise, recorded on its row so the reason is in the diff. For a
+ * ceiling (`raise`), a move of exports between entries is the case it exists
+ * for: one entry's ceiling falls while another's rises. For an unnameable
+ * count (`unnameableRaise`), a signature that must name a type another entry
+ * owns, since a name may be exported from one entry only.
  */
 const raiseSchema = z
   .object({
@@ -39,6 +41,7 @@ const rowSchema = z
      * name them. A count that may only fall.
      */
     unnameable: z.number().int().nonnegative().optional(),
+    unnameableRaise: raiseSchema.optional(),
   })
   .strict();
 
@@ -94,9 +97,16 @@ export function budgetShrinkViolations(baseInput, headInput) {
         out.push(
           `${entry}: "unnameable" was ${was} on the base; keep the count`,
         );
-      } else if (row.unnameable > before.unnameable) {
+      } else if (
+        row.unnameable > before.unnameable &&
+        !(
+          row.unnameableRaise?.from === before.unnameable &&
+          row.unnameableRaise.to === row.unnameable
+        )
+      ) {
+        const to = String(row.unnameable);
         out.push(
-          `${entry}: unnameable types rose from ${was} to ${String(row.unnameable)}; export the new type from the entry whose signature uses it`,
+          `${entry}: unnameable types rose from ${was} to ${to}; export the new type from the entry whose signature uses it, or, when another entry owns it, record it on the row as "unnameableRaise": { "from": ${was}, "to": ${to}, "reason": "..." }`,
         );
       }
     }

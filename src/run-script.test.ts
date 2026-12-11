@@ -18,8 +18,8 @@ import { mkdtempSync, writeFileSync, existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { registeredHarnessSecrets } from "./adapter-registry.js";
-
 import { runScript, runScriptWith, type RunScriptDeps } from "./run-script.js";
+import { whilePolluted } from "./polluted-prototype.test-support.js";
 import { planScriptRun, type RouteOptions } from "./script-route.js";
 import { parseSandboxOption } from "./core/script-options.js";
 import type { Confiner } from "./core/confine.js";
@@ -509,6 +509,19 @@ test("the battery's unconfinedBattery is no opt-out for runScript", () => {
       ]),
     /NO-SANDBOX/,
   );
+});
+
+test("a sandbox opt-out from the options' prototype is no opt-out", async () => {
+  const { deps } = fakeDeps("unusable");
+  const off = { dangerouslyUnsandboxed: "proto" };
+  // Guards: an inherited or polluted `sandbox` is no choice (P1-2).
+  const args = ["x", "", Object.create({ sandbox: off }), deps];
+  const inherited = (): unknown =>
+    Reflect.apply(runScriptWith, undefined, args);
+  assert.throws(inherited, /NO-SANDBOX/);
+  await whilePolluted("sandbox", off, () => {
+    assert.throws(() => runScriptWith("x", "", {}, deps), /NO-SANDBOX/);
+  });
 });
 
 test("a sandbox that never launches throws, never reads as the command's exit", () => {
