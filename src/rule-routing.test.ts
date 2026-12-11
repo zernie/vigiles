@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { routeRules, mergeRoutings } from "./rule-routing.js";
+import {
+  routeRules,
+  mergeRoutings,
+  documentedButOff,
+  shownLaneCounts,
+} from "./rule-routing.js";
 
 describe("routeRules", () => {
   it("routes an off-the-shelf rule mention to reuse (config-line)", () => {
@@ -593,5 +598,34 @@ describe("routeRules: the compiled Claimed (unverified) marker (#351)", () => {
     expect(r.rules[0].category).toBe("reuse");
     expect(r.rules[0].source).toBe("marker");
     expect(r.rules[0].rule).toBe("eslint/no-restricted-imports");
+  });
+});
+
+describe("a rule the instructions name but the config turns off (#1164)", () => {
+  const availableRules = {
+    linter: "eslint" as const,
+    available: 2,
+    enabled: 1,
+    rules: [
+      { id: "eqeqeq", linter: "eslint" as const, plugin: null, enabled: false },
+      { id: "no-var", linter: "eslint" as const, plugin: null, enabled: true },
+    ],
+  };
+  const routing = routeRules(
+    "## Rules\n\n- Always use `eqeqeq`.\n- Never use `no-var` style declarations.\n",
+    undefined,
+    { availableRules },
+  );
+
+  it("is a finding, not an enforceable rule", () => {
+    // Guards: #1164 a rule the config turns off counted as "✓ enforceable".
+    expect(documentedButOff(routing).map((r) => r.rule)).toEqual(["eqeqeq"]);
+    expect(shownLaneCounts(routing).reuse).toBe(routing.counts.reuse - 1);
+  });
+
+  it("leaves every other lane as routed", () => {
+    const shown = shownLaneCounts(routing);
+    for (const lane of ["hook", "meta", "semantic", "unrouted"] as const)
+      expect(shown[lane]).toBe(routing.counts[lane]);
   });
 });

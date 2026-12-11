@@ -152,7 +152,7 @@ Two skill descriptions say nearly the same thing, so the agent picks the wrong o
 
 ### A rule nothing enforces _(experimental)_
 
-Your CLAUDE.md says "always use `===`". Your ESLint config has `eqeqeq` turned off.
+Your CLAUDE.md says "always use `eqeqeq`". Your ESLint config has it turned off.
 
 ### A helper that can leak your secrets
 
@@ -170,7 +170,7 @@ A subagent can read your files, read web pages, and send data out. One poisoned 
 npx vigiles audit
 ```
 
-**2. Set it up** once you like what you see. Paste this into Claude Code or Codex:
+**2. Set it up** once you like what you see. Paste this into Claude Code:
 
 ```text
 Set up vigiles in this repo: run `npx vigiles init` and accept the defaults. If I
@@ -185,7 +185,9 @@ Or run it yourself:
 npx vigiles init
 ```
 
-It adds a CI check and vigiles's skills and hooks. It writes only inside this repo, and `npx vigiles eject` undoes it.
+It adds a CI check and vigiles's skills and hooks as plain files you commit, so `git revert` undoes them. If it turned your CLAUDE.md into a spec, `npx vigiles eject` hands the file back as you wrote it, plus one marker line.
+
+**Tests run in a sandbox.** macOS has one built in; on Linux, install `bubblewrap` and `socat` first, or `npx vigiles test` refuses your hook tests and prints the command. **[Set up the sandbox →](docs/safety.md#set-up-the-sandbox)**
 
 `init` asks questions in a terminal and never asks in CI or when an agent runs it (or pass `--yes`). Package managers, monorepos and Yarn PnP: **[how the install works →](docs/install.md)**.
 
@@ -196,7 +198,7 @@ It adds a CI check and vigiles's skills and hooks. It writes only inside this re
 ```bash
 npx vigiles audit --json --no-open   # the grade as JSON; exit 0 even on a bad grade, 2 if there is nothing to audit
 npx vigiles init --yes               # adds the package to devDependencies and installs it
-npx vigiles test                     # runs every *.harness.* file; exit 0 = all passed, 1 = a failure or no test found, 2 = a bad flag
+npx vigiles test                     # runs every *.harness.* file; exit 0 = all passed, 1 = a failure, no test found, or no sandbox (it prints the fix), 2 = a bad flag
 ```
 
 Ask the user before `npx vigiles eval`: it runs a real model on their Claude subscription (or their Codex login). **[The full agent path →](docs/README.md#for-ai-agents-install-vigiles-and-test-my-skills)**
@@ -217,7 +219,7 @@ The **hooks** remind the agent as it works: mark a linter rule it mentions so vi
 <summary>What <code>init</code> sets up</summary>
 
 - **Checks and tests** by default. Pick one with `--lint` or `--test`.
-- **Your existing CLAUDE.md, AGENTS.md, skills and subagents stay as they are.** `audit` and `lint` read them as they are. The few checks that need a typed spec get one set up next to your files, and `eject` removes it.
+- **Your existing CLAUDE.md, AGENTS.md, skills and subagents stay as they are.** `audit` and `lint` read them as they are. The few checks that need a typed spec get one set up next to your files. `compile` writes your CLAUDE.md back with one header line added, and `eject` hands back the file you wrote.
 - Adds `vigiles` to `devDependencies` and **links its skills into your repo**: one symlink per skill, from `.claude/skills/<name>` to `node_modules/vigiles/skills/<name>` (`.agents/skills/` for Codex). Commit them, so every clone has the skills after `npm install`. A skill of yours with the same name is never replaced, and `init` tells you which one you didn't get.
 - Adds **hook lines** to your harness's settings (`.claude/settings.json`, or `.codex/config.toml` for Codex, where Codex does not run them yet: [#1040](https://github.com/zernie/vigiles/issues/1040)). They sit next to your own hooks, never over them, and can't lock you out: if one fails, the command still ends with `|| true`. [Details →](docs/install.md#faq)
 - Adds a CI workflow (`zernie/vigiles@v1`). It needs read and PR-comment permissions, and posts one comment on each PR that it keeps up to date.
@@ -317,4 +319,4 @@ Start with the **[docs index](docs/README.md)**, grouped by what you're doing:
 
 [^name]: **vigiles**: the watchmen of ancient Rome, who guarded the city (and fought its fires) by night. _Quis custodiet ipsos custodes?_, "who watches the watchmen?" (Juvenal, _Satire VI_).
 
-[^audit]: `audit` changes nothing you commit: it writes only its own files under `.vigiles/`, which git ignores. Two deeper checks are optional and ask before they run: whether your MCP servers (which give the agent extra tools) really have the tools your files name, and whether your skills fire.
+[^audit]: `audit` changes none of your files: it writes its report under `.vigiles/`, which git ignores. Two deeper checks are optional and ask before they run: whether your MCP servers (which give the agent extra tools) really have the tools your files name, and whether your skills fire. A no is remembered in `.vigilesrc.json` (`"audit": { "measure": false }`), the one file `audit` may add for you to commit. `init` then still runs the full setup.

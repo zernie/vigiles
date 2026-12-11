@@ -231,6 +231,33 @@ test("brand-new repo: a bare init is still the full setup, extending the preset"
   });
 });
 
+test("#1159: a repo whose .vigilesrc.json holds only audit's remembered no gets the full setup, keeping the answer", () => {
+  withScratch((s) => {
+    mkdirSync(join(s.root, ".git"));
+    writeFileSync(
+      join(s.root, "package.json"),
+      JSON.stringify({ name: "fresh" }),
+    );
+    writeFileSync(
+      join(s.root, ".vigilesrc.json"),
+      `${JSON.stringify({ audit: { measure: false } }, null, 2)}\n`,
+    );
+    const out = init(s, ["--no-plugin"]);
+    // Guards: #1159 audit's remembered no read as "already set up", so init wired no CI.
+    assert.ok(
+      existsSync(join(s.root, ".github", "workflows", "vigiles.yml")),
+      `the full setup wires CI\n${out}`,
+    );
+    assert.equal(
+      jsonField(s.root, ".vigilesrc.json", "extends"),
+      "vigiles:recommended",
+    );
+    assert.deepEqual(jsonField(s.root, ".vigilesrc.json", "audit"), {
+      measure: false,
+    });
+  });
+});
+
 test("new repo: bare init adopts every hand-written instruction file, nested ones too, so its first lint has no spec finding", () => {
   withScratch((s) => {
     mkdirSync(join(s.root, ".git"));

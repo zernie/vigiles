@@ -122,14 +122,5 @@
         }
       ]
     }
-  },
-  "adoptable": {
-    "surfaces": [
-      {
-        "path": "frontend/agents/tester.md",
-        "command": "npx vigiles init --target=frontend/agents/tester.md"
-      }
-    ],
-    "createAllCommand": "npx vigiles init"
   }
 }

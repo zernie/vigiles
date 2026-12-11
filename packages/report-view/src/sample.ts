@@ -109,12 +109,8 @@ export const SAMPLE: AuditReport = {
     createAllCommand: "npx vigiles init",
     surfaces: [
       {
-        path: "skills/deploy/SKILL.md",
-        command: "npx vigiles init --target=skills/deploy/SKILL.md",
-      },
-      {
-        path: "agents/reviewer.md",
-        command: "npx vigiles init --target=agents/reviewer.md",
+        path: "packages/api/CLAUDE.md",
+        command: "npx vigiles init --target=packages/api/CLAUDE.md",
       },
     ],
   },

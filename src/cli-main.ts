@@ -156,11 +156,13 @@ import {
   collectHarnessAnswer,
   gateOnlyInvitation,
   adoptionState,
+  projectConfigState,
   rerunScope,
   missingVigilesDevDep,
   keptVigilesSpecNote,
   fullSetupFollowUps,
   starterHarnessName,
+  writesVigilesImport,
   STARTER_HARNESS_NAMES,
   type AdoptionState,
   type FullSetupGap,
@@ -417,6 +419,9 @@ import {
   routeRules,
   mergeRoutings,
   LANE_META,
+  documentedButOff,
+  shownLaneCounts,
+  type RoutedRule,
   type RuleRouting,
   type RuleCategory,
 } from "./rule-routing.js";
@@ -752,12 +757,7 @@ import {
   type InstructionKind,
   type KindContext,
 } from "./core/instruction-kind.js";
-import {
-  adoptMarkdown,
-  adoptSkill,
-  adoptAgent,
-  type PathKind,
-} from "./core/adopt.js";
+import { adoptMarkdown, type PathKind } from "./core/adopt.js";
 import {
   computeScriptCoverage,
   undocumentedRulesAdvice,
@@ -4496,96 +4496,17 @@ function targetHasHash(absPath: string): boolean {
  * is `setup()`.
  */
 /** Classify an adoption target by its path: a `SKILL.md` is a skill, a file under
- * an `agents/` dir is a subagent, everything else is an instruction file. Used to
- * pick the right adopt function so `init --target=skills/x/SKILL.md` (the
- * per-surface path the audit report points at) makes a `skill()`/`experimental_agent()` spec. */
+ * an `agents/` dir is a subagent, everything else is an instruction file. Used so
+ * `init --target=<skill or subagent>` writes no spec (#1161). */
 function surfaceKind(target: string): "skill" | "agent" | "instruction" {
   if (/^SKILL\.md$/i.test(basename(target))) return "skill";
   if (/(^|[/\\])agents[/\\]/.test(target)) return "agent";
   return "instruction";
 }
 
-function logAdoptedSurface(
-  target: string,
-  specPath: string,
-  label: string,
-  unmappedKeys: string[],
-): void {
-  const note =
-    unmappedKeys.length > 0
-      ? ` (review the // NOTE — unmapped frontmatter: ${unmappedKeys.join(", ")})`
-      : "";
-  console.log(
-    `Adopted ${label} ${target} → ${specPath}${note}. ` +
-      `Run \`vigiles compile\` and review the diff.`,
-  );
-}
-
-/** Discover existing skill (`skills/<x>/SKILL.md`) and subagent (`agents/<x>.md`)
- * surfaces — under the bare or `.claude/` roots — that don't yet have a spec, so
- * bare `vigiles init` creates a spec for EVERY surface it can, not just the
- * instruction file. Shallow (top-level only) so it never walks node_modules or a
- * vendored plugin. CC paths are intentional here — `init` is the one composition
- * point allowed to know them (see adapter-aware-lint-rules). */
 /** The files a scan read as documentation, relative to the scanned dir. */
 function notLoadedPaths(report: ScanReport): readonly string[] {
   return (report.notLoadedAgents ?? []).map((n) => n.path);
-}
-
-/**
- * The files every declared harness reads as documentation under `cwd`, so
- * `init` does not adopt a README in an agents directory (#1149).
- */
-function notLoadedAt(
-  cwd: string,
-  harnesses: readonly string[],
-): readonly string[] {
-  return harnesses.flatMap((name) => {
-    const adapter = getAdapter(name);
-    return adapter === undefined
-      ? []
-      : notLoadedPaths(
-          scanPlugin(diskView(cwd), adapter.layout, adapter.dialect),
-        );
-  });
-}
-
-/**
- * Every skill and subagent under `cwd` with no spec yet. `notLoaded` are the
- * files the harness reads as documentation (the scan's `notLoadedAgents`):
- * not surfaces, so never adopted (#1149).
- */
-function adoptableSurfaces(
-  cwd: string,
-  notLoaded: readonly string[],
-): readonly string[] {
-  return discoverAdoptableSurfaces(cwd).filter((p) => !notLoaded.includes(p));
-}
-
-function discoverAdoptableSurfaces(cwd: string): string[] {
-  const out: string[] = [];
-  const unspecced = (rel: string): boolean =>
-    existsSync(resolve(cwd, rel)) &&
-    !existsSync(resolve(cwd, `${rel}.spec.ts`));
-  for (const root of ["skills", ".claude/skills"]) {
-    const abs = resolve(cwd, root);
-    if (!existsSync(abs)) continue;
-    // eslint-disable-next-line no-restricted-syntax -- init's shallow adoptable-surface sweep, top level only (exclude.ts exceptions)
-    for (const e of readdirSync(abs, { withFileTypes: true })) {
-      const rel = `${root}/${e.name}/SKILL.md`;
-      if (e.isDirectory() && unspecced(rel)) out.push(rel);
-    }
-  }
-  for (const root of ["agents", ".claude/agents"]) {
-    const abs = resolve(cwd, root);
-    if (!existsSync(abs)) continue;
-    // eslint-disable-next-line no-restricted-syntax -- init's shallow adoptable-surface sweep, top level only (exclude.ts exceptions)
-    for (const e of readdirSync(abs, { withFileTypes: true })) {
-      const rel = `${root}/${e.name}`;
-      if (e.isFile() && e.name.endsWith(".md") && unspecced(rel)) out.push(rel);
-    }
-  }
-  return out;
 }
 
 /** A repo file's text, or `undefined` when it is missing or not a file. */
@@ -4724,36 +4645,31 @@ function nestedHandWrittenInstructionFiles(
   ).filter((p) => p.includes("/"));
 }
 
-/** The full adoptable-surface list `audit` reports: every hand-written
- * instruction file (nested included) PLUS every skill/subagent surface without
- * a spec. Same notion `init` adopts; surfaced in the AuditReport + the terminal
- * nudge so the report's "Create spec" / "Create all specs" affordances have
- * their paths. Composition-root only — CC paths are intentional here (like
- * discoverAdoptableSurfaces). */
+/** The adoptable-surface list `audit` reports: every hand-written
+ * instruction file (nested included). Same notion `init` adopts; surfaced in
+ * the AuditReport + the terminal nudge so the report's "Create spec" / "Create
+ * all specs" affordances have their paths. A skill or subagent is never listed:
+ * its spec needs a `purity` only its author can choose, so `init` adopts none
+ * (#1161). */
 function discoverAdoptableForAudit(
   root: string,
   {
     instructionFile,
     excludes,
     config,
-    notLoaded,
   }: Readonly<{
     instructionFile: string;
     excludes: ExcludeSet;
     config: VigilesConfig;
-    notLoaded: readonly string[];
   }>,
 ): string[] {
   // `config` was loaded from the project root, which every verb runs in.
   const rules = adoptionRules(process.cwd(), config);
-  return [
-    ...handWrittenInstructionFiles(root, instructionFile, {
-      excludes,
-      rules,
-      harnessNames: declaredHarnessNames(config.harnesses),
-    }),
-    ...adoptableSurfaces(root, notLoaded),
-  ].filter((p) => !excludedBy(excludes)(resolve(root, p)));
+  return handWrittenInstructionFiles(root, instructionFile, {
+    excludes,
+    rules,
+    harnessNames: declaredHarnessNames(config.harnesses),
+  }).filter((p) => !excludedBy(excludes)(resolve(root, p)));
 }
 
 /** Lint-config file BASENAMES whose CONTENTS (textual, NEVER executed) reveal
@@ -5011,16 +4927,13 @@ function computeRuleRouting(
   }
 }
 
-/** The terminal "adoptable surfaces" nudge. Instruction files are listed in
- * full (up to {@link NUDGE_LIST_CAP}) with the shared adoption remedy — they
- * have two adopters, `init --target` and the `adopt-spec` skill; skills and
- * subagents keep the per-surface `init --target` command. "" when nothing to
- * adopt (a fully spec-managed repo says nothing). */
-function formatAdoptableNudge(surfaces: readonly string[]): string {
-  if (surfaces.length === 0) return "";
-  const instructions = surfaces.filter((s) => surfaceKind(s) === "instruction");
-  const others = surfaces.filter((s) => surfaceKind(s) !== "instruction");
-  const n = surfaces.length;
+/** The terminal "adoptable surfaces" nudge: the hand-written instruction files,
+ * listed in full (up to {@link NUDGE_LIST_CAP}) with the shared adoption remedy
+ * — they have two adopters, `init --target` and the `adopt-spec` skill. "" when
+ * nothing to adopt (a fully spec-managed repo says nothing). */
+function formatAdoptableNudge(instructions: readonly string[]): string {
+  if (instructions.length === 0) return "";
+  const n = instructions.length;
   const capped = (items: readonly string[], line: (s: string) => string) => {
     const shown = items.slice(0, NUDGE_LIST_CAP).map(line);
     const more = items.length - shown.length;
@@ -5035,22 +4948,13 @@ function formatAdoptableNudge(surfaces: readonly string[]): string {
   const lines = [
     `ℹ ${String(n)} surface${n === 1 ? "" : "s"} could be spec-managed — a spec re-verifies its references on every change (a hand-edit can't silently break them) and makes it testable.`,
   ];
-  if (instructions.length > 0) {
-    const k = instructions.length;
-    lines.push(
-      `  ${String(k)} hand-written instruction file${k === 1 ? "" : "s"}:`,
-      ...capped(instructions, (s) => `    • ${s}`),
-      ...adoptInstructionFileRemedy("<path>")
-        .split("\n")
-        .map((l) => `  ${l}`),
-    );
-  }
-  if (others.length > 0) {
-    lines.push(
-      `  Skills and subagents, one at a time with \`npx vigiles init --target=<path>\`:`,
-      ...capped(others, (s) => `    • npx vigiles init --target=${s}`),
-    );
-  }
+  lines.push(
+    `  ${String(n)} hand-written instruction file${n === 1 ? "" : "s"}:`,
+    ...capped(instructions, (s) => `    • ${s}`),
+    ...adoptInstructionFileRemedy("<path>")
+      .split("\n")
+      .map((l) => `  ${l}`),
+  );
   // The remembered-decline affordance (non-evil contract): one keystroke to
   // silence, stated where it's shown so it's never a surprise nag.
   lines.push(`  (set "nudge": "dismissed" in .vigilesrc.json to hide this)`);
@@ -5071,6 +4975,12 @@ function formatTriggerNudge(triggerableSkills: number): string {
   );
 }
 
+/** One finding line for a rule the instructions name and the linter config turns off (#1164). */
+function offRuleLine(r: RoutedRule): string {
+  const where = `${r.file ?? "instructions"}:${String(r.lineStart)}`;
+  return `  ✗ ${r.rule ?? r.text} is in your instructions but turned off in your ${r.linter ?? "linter"} config (${where})`;
+}
+
 /** A terminal summary of the rule map: the CONFIDENT lane counts + the POSSIBLE
  * (review) and SKIPPED tiers, with the honest caveat that detection is a
  * heuristic filter. The full per-rule map + skipped list live in the HTML/JSON
@@ -5078,14 +4988,10 @@ function formatTriggerNudge(triggerableSkills: number): string {
  * is nothing to show. */
 function formatRuleMapSummary(routing: RuleRouting | undefined): string {
   if (!routing) return "";
-  const { counts, possible, skipped } = routing;
-  const confident =
-    counts.reuse +
-    counts.hook +
-    counts.unrouted +
-    counts.semantic +
-    counts.meta;
-  if (confident === 0 && possible.length === 0 && skipped.length === 0)
+  const { possible, skipped } = routing;
+  const counts = shownLaneCounts(routing);
+  // `segmented` counts every confident rule, a documented-but-off one included.
+  if (routing.segmented === 0 && possible.length === 0 && skipped.length === 0)
     return "";
   // Lane counts, rendered from the single-source LANE_META (glyph + label).
   const lane = (c: RuleCategory): string =>
@@ -5094,6 +5000,7 @@ function formatRuleMapSummary(routing: RuleRouting | undefined): string {
     "Rule map [experimental] — how your prose rules could be enforced (heuristic, precision-first; misses some rules):",
     `  ${lane("reuse")} · ${lane("hook")} · ${lane("unrouted")} · ${lane("semantic")}` +
       (counts.meta > 0 ? ` · ${lane("meta")}` : ""),
+    ...documentedButOff(routing).map(offRuleLine),
   ];
   if (possible.length > 0)
     lines.push(
@@ -5125,6 +5032,20 @@ function adoptionPathKind(abs: string): PathKind {
   }
 }
 
+/**
+ * Why `init --target=<skill or subagent>` wrote nothing (#1161): the spec needs a
+ * `purity` only the author can choose, and init never attests one for them.
+ */
+function keptHandWrittenLine(target: string, kind: "skill" | "agent"): string {
+  const unit = kind === "skill" ? "skill" : "subagent";
+  return (
+    `✗ Kept ${target} hand-written: a ${unit} spec must declare \`purity\`, which ` +
+    `only its author chooses, so \`init\` writes none. \`lint\` and \`audit\` check ` +
+    `the file as it is. To manage it as a spec, write ${target}.spec.ts yourself ` +
+    `with the \`purity\` you choose (docs/spec-format.md#required-on-a-compiled-file).`
+  );
+}
+
 function scaffoldSpec(args: string[]): void {
   const targetFlag = args.find((a) => a.startsWith("--target="));
   const target = targetFlag ? targetFlag.split("=")[1] : "CLAUDE.md";
@@ -5136,57 +5057,53 @@ function scaffoldSpec(args: string[]): void {
     return;
   }
 
+  // A skill or subagent gets no spec: compiling one needs a `purity` only its
+  // author can choose, and init never chooses it for them (#1161).
+  const kind = surfaceKind(target);
+  if (kind !== "instruction") {
+    console.error(keptHandWrittenLine(target, kind));
+    failRun(EXIT.cannotRun);
+    return;
+  }
+
   // Auto-adopt: when the target file already exists with hand-written content
   // (no integrity header), faithfully convert it into a spec instead of
   // scaffolding a blank one — so `init` leaves you with a spec, not homework, and
   // `require-instructions-spec` is satisfied by construction. The compile that
-  // follows reproduces the file (+ the header); review the diff. `vigiles eject`
-  // reverses it. See research/install-enforcement-dx.md.
+  // follows reproduces the file byte for byte (+ the header); `vigiles eject`
+  // hands it back. See research/install-enforcement-dx.md.
   const targetAbs = resolve(process.cwd(), target);
   if (existsSync(targetAbs) && !targetHasHash(targetAbs)) {
     const md = readFileSync(targetAbs, "utf-8");
     mkdirSync(dirname(specAbs), { recursive: true });
-    const kind = surfaceKind(target);
-    if (kind === "skill") {
-      const { source, unmappedKeys } = adoptSkill(
-        md,
-        basename(dirname(target)),
-      );
-      writeFileSync(specAbs, source);
-      logAdoptedSurface(target, specPath, "skill", unmappedKeys);
-    } else if (kind === "agent") {
-      const { source, unmappedKeys } = adoptAgent(md, basename(target, ".md"));
-      writeFileSync(specAbs, source);
-      logAdoptedSurface(target, specPath, "subagent", unmappedKeys);
-    } else {
-      const { source, tier, sectionCount, adoptedRefs } = adoptMarkdown(
-        md,
-        basename(target),
-        // RESOLVE-NOW, not a heuristic. The undecidable question is "is this OUR
-        // path or one inside the repo this document DESCRIBES" — the wall that
-        // disabled `doc-refs`. Asking "does it resolve here, right now?" sidesteps
-        // it: a described repo's path does not exist locally, so only already-green
-        // refs are emitted and adoption can never turn a passing file red.
-        { kindOf: (ref) => adoptionPathKind(resolve(process.cwd(), ref)) },
-      );
-      writeFileSync(specAbs, source);
+    const { source, sectionCount, adoptedRefs } = adoptMarkdown(
+      md,
+      basename(target),
+      // RESOLVE-NOW, not a heuristic. The undecidable question is "is this OUR
+      // path or one inside the repo this document DESCRIBES" — the wall that
+      // disabled `doc-refs`. Asking "does it resolve here, right now?" sidesteps
+      // it: a described repo's path does not exist locally, so only already-green
+      // refs are emitted and adoption can never turn a passing file red.
+      { kindOf: (ref) => adoptionPathKind(resolve(process.cwd(), ref)) },
+    );
+    writeFileSync(specAbs, source);
+    const refCount = adoptedRefs?.length ?? 0;
+    console.log(
+      `Adopted ${target} → ${specPath} (${String(sectionCount)} section${sectionCount === 1 ? "" : "s"}, verbatim: \`vigiles compile\` writes the file back unchanged, plus a header line). ` +
+        (refCount > 0
+          ? `${String(refCount)} reference${refCount === 1 ? "" : "s"} resolved and became verified \`file()\`/\`dir()\` calls — they now fail the build if the file moves. `
+          : "") +
+        `Run \`vigiles compile\` and review the diff; the \`/strengthen\` skill upgrades prose to verified rules.`,
+    );
+    // Adoption infers NO RULES (that stays `strengthen`'s job) but it DOES now
+    // extract refs that resolve — measured 2026-08-28 on a 51-skill monorepo,
+    // where extracting nothing meant the cost landed at once (build artifact,
+    // edits into TS) while the payoff waited on a manual pass nobody ran.
+    if (refCount === 0)
       console.log(
-        `Adopted ${target} → ${specPath} (${tier}, ${String(sectionCount)} section${sectionCount === 1 ? "" : "s"}). ` +
-          (adoptedRefs && adoptedRefs.length > 0
-            ? `${String(adoptedRefs.length)} reference${adoptedRefs.length === 1 ? "" : "s"} resolved and became verified \`file()\`/\`dir()\` calls — they now fail the build if the file moves. `
-            : "") +
-          `Run \`vigiles compile\` and review the diff; the \`/strengthen\` skill upgrades prose to verified rules.`,
+        `  ℹ 0 refs extracted — this spec verifies nothing yet. Wrap paths in \`file()\` ` +
+          `and commands in \`cmd()\` to make \`compile\` check them.`,
       );
-      // Adoption infers NO RULES (that stays `strengthen`'s job) but it DOES now
-      // extract refs that resolve — measured 2026-08-28 on a 51-skill monorepo,
-      // where extracting nothing meant the cost landed at once (build artifact,
-      // edits into TS) while the payoff waited on a manual pass nobody ran.
-      if (tier === "raw")
-        console.log(
-          `  ℹ 0 refs extracted — this spec verifies nothing yet. Wrap paths in \`file()\` ` +
-            `and commands in \`cmd()\` to make \`compile\` check them.`,
-        );
-    }
     return;
   }
 
@@ -5402,8 +5319,8 @@ function vigilesWorkflow(
         with:
           node-version: "lts/*"
       # No \`version:\` on purpose: the Action runs the vigiles your
-      # package.json declares, so CI and a local \`npx vigiles\` cannot
-      # drift onto two different pins.
+      # package.json declares (the latest release when nothing declares it),
+      # so CI and a local \`npx vigiles\` cannot drift onto two pins.
       - uses: zernie/vigiles@v1
 `
     : "";
@@ -6019,9 +5936,10 @@ async function setupPillar1(
           detectInstructionMirror(cwd),
         ),
       );
-  // Bare `init` (no explicit --target) also adopts every existing skill +
-  // subagent surface — "create all the specs it can", not just the instruction
-  // file. An explicit --target stays scoped to that one surface.
+  // Bare `init` (no explicit --target) also adopts every nested hand-written
+  // instruction file. Never a skill or subagent: its spec needs a `purity` only
+  // its author can choose, and init never chooses it (#1161). An explicit
+  // --target stays scoped to that one file.
   const targets = targetValue
     ? instructionTargets
     : [
@@ -6029,7 +5947,6 @@ async function setupPillar1(
         ...nestedHandWrittenInstructionFiles(cwd, harnesses).filter(
           (p) => !instructionTargets.includes(p),
         ),
-        ...adoptableSurfaces(cwd, notLoadedAt(cwd, harnesses)),
       ];
 
   // Create specs. An existing hand-written target is faithfully ADOPTED into a
@@ -7084,8 +7001,10 @@ async function setup(args: string[]): Promise<void> {
 
   // The package step (#751): the hooks run from the installed package, so the
   // plugin layer adds or installs it through the repo's package manager.
-  // Without that layer, vigiles is only declared when nothing declares it
-  // (both pillars import from it). An existing declaration is never edited (#750).
+  // Without that layer, vigiles is declared only when nothing declares it AND a
+  // file this run writes imports it (a spec, a starter test): the CI-only gate
+  // writes neither, so it leaves package.json and the lockfile alone (#1162).
+  // An existing declaration is never edited (#750).
   const pkgStep = plan.plugin ? await vigilesPackageStep(parsed.install) : null;
   written.push(...(pkgStep?.written ?? (await setupDevDep(plan))));
 
@@ -7218,19 +7137,27 @@ async function askSandboxInstall(
   ];
 }
 
-/** The devDependency a run without the plugin layer adds, when nothing declares vigiles. */
+/**
+ * The devDependency a run without the plugin layer adds, when nothing declares
+ * vigiles and a file it writes imports vigiles ({@link writesVigilesImport}).
+ */
 async function setupDevDep(
   plan: Readonly<SetupPlan>,
 ): Promise<readonly string[]> {
-  if (!plan.lint && !plan.test) return [];
+  if (!writesVigilesImport(plan)) return [];
   const { facts } = await managerHere(process.cwd());
   return addMissingVigilesDevDep(await stepCommand({ kind: "install" }, facts));
 }
 
 /** Whether this repo already uses vigiles, read from disk (#338). */
 function currentAdoptionState(): AdoptionState {
+  const configPath = resolve(process.cwd(), VIGILESRC);
   return adoptionState({
-    hasConfig: existsSync(resolve(process.cwd(), VIGILESRC)),
+    // A file that exists but cannot be read (a directory, no permission) is
+    // passed as "", which parses as `unreadable`, never as `absent`.
+    config: projectConfigState(
+      existsSync(configPath) ? (readTextOrUndefined(configPath) ?? "") : null,
+    ),
     specs: detectProject()
       .instructionFiles.filter((f) => f.hasSpec)
       .map((f) => `${f.path}.spec.ts`),
@@ -7408,7 +7335,7 @@ async function localFacts({
   >
 > {
   // With the plugin layer the package manager adds vigiles, unless told not to.
-  const writesDevDep = plan.plugin ? !install : plan.lint || plan.test;
+  const writesDevDep = plan.plugin ? !install : writesVigilesImport(plan);
   const addDevDep = writesDevDep
     ? (plannedMissingDevDep()?.spec ?? null)
     : null;
@@ -7778,15 +7705,8 @@ function fullSetupGap(
     ? [
         ...determineTargets(detected, undefined, [...harnesses]),
         ...nestedHandWrittenInstructionFiles(cwd, harnesses),
-        ...adoptableSurfaces(cwd, notLoadedAt(cwd, harnesses)),
       ].filter((t, i, all) => all.indexOf(t) === i && !has(`${t}.spec.ts`))
     : [];
-  const pkg = has(PACKAGE_JSON)
-    ? readPackageJson(resolve(cwd, PACKAGE_JSON))
-    : null;
-  const declared =
-    pkg?.devDependencies?.vigiles ?? pkg?.dependencies?.vigiles ?? null;
-  const spec = vigilesDepSpec();
   return {
     workflow: plan.gha && !has(".github/workflows/vigiles.yml"),
     config: configGap(config, plan.lint),
@@ -7800,10 +7720,6 @@ function fullSetupGap(
     unspecced,
     generated: pillar1 && !(has(GENERATED_TYPES) && has(GENERATED_SCHEMA)),
     installs: plan.plugin ? fullInstallLines(harnesses) : [],
-    devDep:
-      declared !== null && declared !== spec && pkg?.name !== "vigiles"
-        ? { from: declared, to: spec }
-        : null,
   };
 }
 
@@ -12834,7 +12750,6 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           instructionFile: adapter.layout.instructionFile,
           excludes,
           config,
-          notLoaded: notLoadedPaths(report),
         }).map((p) => auditedBundle.scanned(p));
         // Read the local flight recorder ONCE — feeds both the JSON report
         // (structured summary, the product boundary) and the terminal render.

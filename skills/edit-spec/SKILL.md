@@ -43,7 +43,8 @@ export default instructionFile({
   // or multi-target:
   // target: ["CLAUDE.md", "AGENTS.md"],
 
-  // Prose sections — become ## headings in compiled output
+  // Prose sections — become ## headings in compiled output. A spec `init` adopted
+  // has `layout: "verbatim"`: each section is written exactly as given, heading included.
   sections: {
     positioning: "What this project does...",
     architecture: "How the codebase is structured...",

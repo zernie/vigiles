@@ -14,7 +14,7 @@ Want to see it first? `npx vigiles init --dry-run` prints every file it would cr
 
 For every repository:
 
-- **the dependency:** `vigiles` in `devDependencies`, added with your own package manager;
+- **the dependency:** `vigiles` in `devDependencies`, added with your own package manager, because the spec and the test import it (`--ci-only` writes neither, so it leaves `package.json` and the lockfile alone);
 - **CI:** `.github/workflows/vigiles.yml`, the `lint` gate on every pull request;
 - **the spec and a test:** a typed `.spec.ts` beside your instruction file, its generated types, and [a starter harness test](#the-starter-test).
 
@@ -156,8 +156,9 @@ If the install itself fails, everything else is still written, and `init` prints
 ## Re-running `init` on a repo that already uses vigiles
 
 Run `npx vigiles init` again to pick up something a newer vigiles ships, such as
-a new skill. On a repo that **already uses vigiles** (it has a `.vigilesrc.json`,
-or a spec next to `CLAUDE.md` / `AGENTS.md`) the re-run is **minimal**:
+a new skill. On a repo that **already uses vigiles** (it has a `.vigilesrc.json`
+that sets something up, or a spec next to `CLAUDE.md` / `AGENTS.md`) the re-run
+is **minimal**:
 
 - ✅ it links any shipped skill that is not linked yet;
 - ✅ it writes the hook rows that are missing (and removes the plugin declaration an earlier version wrote);
@@ -170,7 +171,9 @@ It then lists what a full setup would add in this repo, and the flag that does
 it: **`npx vigiles init --full`**. A flag that asks for more (`--full`,
 `--strict`, `--ci-only`, `--warn-only`, `--force`, `--target=`, `--lint`,
 `--test`) runs the full setup as before. A brand-new repo always gets the full
-setup.
+setup, and so does a repo whose `.vigilesrc.json` holds only answers `audit`
+remembered (`"audit": { "measure": false }`, `"nudge": "dismissed"`): the full
+setup keeps those keys.
 
 To see what any of these would write first, add `--dry-run`: it prints the
 planned files and writes nothing.
@@ -232,10 +235,10 @@ export default instructionFile({
 
 ```bash
 npx vigiles init           # full: spec, skills and hooks, CI, the dependency (the default)
-npx vigiles init --ci-only # only the CI gate and the dependency; nothing installed
+npx vigiles init --ci-only # only the CI gate: the workflow and .vigilesrc.json; package.json untouched
 ```
 
-**Which one?** Use the bare `init` on a new repo. Use **`--ci-only`** when the repo already has its own harness (its own hooks, skills or eval loop) or is not JavaScript or Python: you get the lint gate in CI and nothing that could conflict. A non-interactive full run prints a one-line pointer to `--ci-only`, so an agent that did not see the wizard still learns the choice exists.
+**Which one?** Use the bare `init` on a new repo. Use **`--ci-only`** when the repo already has its own harness (its own hooks, skills or eval loop) or is not JavaScript or Python: you get the lint gate in CI and nothing that could conflict: `init` writes the workflow and `.vigilesrc.json` and leaves `package.json` and the lockfile as they are, so `npm ci` still passes. The workflow pins no version: the Action runs the vigiles your `package.json` declares, or the latest release when nothing does. A non-interactive full run prints a one-line pointer to `--ci-only`, so an agent that did not see the wizard still learns the choice exists.
 
 **A prompt to hand an agent:**
 
@@ -423,7 +426,7 @@ On a repo with no `package.json`, `init` creates the private `package.json` desc
 
 ### Linter cross-referencing for JVM / Go
 
-The "rules → enforced" feature verifies that a prose rule (e.g. "always use `===`" → the `eqeqeq` rule) exists **and** is enabled in your linter config. It supports native JVM and Go linters, not just the JS/Python ones:
+The "rules → enforced" feature verifies that a rule your instructions name (e.g. "always use `eqeqeq`") exists **and** is enabled in your linter config. It supports native JVM and Go linters, not just the JS/Python ones:
 
 | Ecosystem | Linters        | Rule prefix            |
 | --------- | -------------- | ---------------------- |

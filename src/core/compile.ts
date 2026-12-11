@@ -936,38 +936,80 @@ function rulesBudget(
 // on an ordinary one-line description.
 const DEFAULT_MAX_KEYFILE_CHARS = 800;
 
+/**
+ * A `#`/`##` header inside a section. A headed section compiles under its own
+ * `##` heading, so a raw header there breaks the document's structure and
+ * signals pasted-in content. Lines inside fenced code blocks are skipped (the
+ * shared fence oracle).
+ */
+function sectionHeaderErrors(
+  name: string,
+  text: string,
+): readonly CompileError[] {
+  const lines = text.split("\n");
+  const fenced = fencedLineFlags(text);
+  const header = lines.find(
+    (line, i) => !fenced[i] && /^ {0,3}#{1,2}\s/.test(line),
+  );
+  return header === undefined
+    ? []
+    : [
+        {
+          type: "section-has-header",
+          message: `Section "${name}" contains a markdown header ("${header.trim().slice(0, 60)}"). Break into separate named sections instead.`,
+        },
+      ];
+}
+
+/** A section over its line budget. */
+function sectionLengthErrors(
+  name: string,
+  text: string,
+  maxSectionLines?: number,
+): readonly CompileError[] {
+  const count = text.split("\n").length;
+  const max = maxSectionLines ?? DEFAULT_MAX_SECTION_LINES;
+  return count > max
+    ? [
+        {
+          type: "section-too-long",
+          message: `Section "${name}" is ${String(count)} lines (max ${String(max)}). Split into smaller named sections, move detail into a file() reference, or raise maxSectionLines if it's intentional.`,
+        },
+      ]
+    : [];
+}
+
+/** A headed section's errors: a header inside it, or too many lines. */
 function validateSectionContent(
   name: string,
   text: string,
   maxSectionLines?: number,
-): CompileError[] {
-  const errors: CompileError[] = [];
-  const contentLines = text.split("\n");
+): readonly CompileError[] {
+  return [
+    ...sectionHeaderErrors(name, text),
+    ...sectionLengthErrors(name, text, maxSectionLines),
+  ];
+}
 
-  // Reject markdown headers inside sections — sections compile to ## headings,
-  // so raw # headers break document structure and signal pasted-in content.
-  // Skip lines inside fenced code blocks (via the shared fence oracle).
-  const fenced = fencedLineFlags(text);
-  for (let i = 0; i < contentLines.length; i++) {
-    if (fenced[i]) continue;
-    if (/^ {0,3}#{1,2}\s/.test(contentLines[i])) {
-      errors.push({
-        type: "section-has-header",
-        message: `Section "${name}" contains a markdown header ("${contentLines[i].trim().slice(0, 60)}"). Break into separate named sections instead.`,
-      });
-      break;
-    }
+/**
+ * A prose section's errors under the spec's layout. A verbatim section carries
+ * its own heading, so only its length is checked.
+ */
+function layoutSectionErrors(
+  layout: InstructionFileSpec["layout"],
+  section: { readonly name: string; readonly text: string },
+  maxSectionLines?: number,
+): readonly CompileError[] {
+  switch (layout ?? "headed") {
+    case "headed":
+      return validateSectionContent(
+        section.name,
+        section.text,
+        maxSectionLines,
+      );
+    case "verbatim":
+      return sectionLengthErrors(section.name, section.text, maxSectionLines);
   }
-
-  const max = maxSectionLines ?? DEFAULT_MAX_SECTION_LINES;
-  if (contentLines.length > max) {
-    errors.push({
-      type: "section-too-long",
-      message: `Section "${name}" is ${String(contentLines.length)} lines (max ${String(max)}). Split into smaller named sections, move detail into a file() reference, or raise maxSectionLines if it's intentional.`,
-    });
-  }
-
-  return errors;
 }
 
 const RESERVED_SECTION_KEYS = new Set([
@@ -985,11 +1027,40 @@ const RESERVED_SECTION_KEYS = new Set([
  */
 function renderSections(spec: InstructionFileSpec, out: string): string[] {
   return Object.entries(spec.sections ?? {}).map(([name, content]) => {
-    const heading = name.charAt(0).toUpperCase() + name.slice(1);
-    const text =
-      typeof content === "string" ? content : renderBody(content, out);
-    return `## ${heading}\n\n${text.trim()}`;
+    const text = renderBody(content, out);
+    switch (spec.layout ?? "headed") {
+      case "headed":
+        return `## ${name.charAt(0).toUpperCase() + name.slice(1)}\n\n${text.trim()}`;
+      case "verbatim":
+        return text;
+    }
   });
+}
+
+/**
+ * The whole file body. Headed: `# heading`, then every block, one blank line
+ * apart. Verbatim: the sections exactly as written, one newline apart, then any
+ * generated block (commands, rules) after one blank line.
+ */
+function layoutBody(
+  layout: InstructionFileSpec["layout"],
+  heading: string,
+  blocks: {
+    readonly sections: readonly string[];
+    readonly generated: readonly string[];
+  },
+): string {
+  const { sections, generated } = blocks;
+  switch (layout ?? "headed") {
+    case "headed":
+      return [`# ${heading}`, ...sections, ...generated].join("\n\n") + "\n";
+    case "verbatim": {
+      const text = sections.join("\n");
+      if (generated.length === 0) return text;
+      const lead = text.trimEnd();
+      return [...(lead ? [lead] : []), ...generated].join("\n\n") + "\n";
+    }
+  }
 }
 
 /** The prose sections' errors, measured on their rendering at `out`. */
@@ -1009,13 +1080,15 @@ async function compileSectionsSection(
         message: `Section key "${name}" is reserved — use the dedicated \`${name}\` field on the spec instead.`,
       });
     }
-    if (typeof content === "string") {
-      errors.push(...validateSectionContent(name, content, maxSectionLines));
-    } else {
+    if (typeof content !== "string")
       errors.push(...(await validateRefs(content, basePath)));
-      const rendered = renderBody(content, out);
-      errors.push(...validateSectionContent(name, rendered, maxSectionLines));
-    }
+    errors.push(
+      ...layoutSectionErrors(
+        spec.layout,
+        { name, text: renderBody(content, out) },
+        maxSectionLines,
+      ),
+    );
   }
   return errors;
 }
@@ -1315,13 +1388,10 @@ export async function compileInstructionFile(
   // The file at `at`, headed `heading`. Every link in it is written from
   // `at`'s own directory, so each target is rendered for its own path.
   const bodyAt = (heading: string, at: string): string =>
-    [
-      `# ${heading}`,
-      ...renderSections(spec, at),
-      ...keyFiles.lines,
-      ...commands.lines,
-      ...rules.render(at),
-    ].join("\n\n") + "\n";
+    layoutBody(spec.layout, heading, {
+      sections: renderSections(spec, at),
+      generated: [...keyFiles.lines, ...commands.lines, ...rules.render(at)],
+    });
   const body = bodyAt(target, out);
   const tokens = estimateTokens(body);
 

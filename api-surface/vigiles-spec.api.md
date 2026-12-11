@@ -214,6 +214,7 @@ export interface InstructionFileSpec {
     readonly commands?: Record<string, string>;
     // @deprecated
     readonly keyFiles?: Record<string, string>;
+    readonly layout?: "headed" | "verbatim";
     readonly maxSectionLines?: number;
     readonly maxTokens?: number;
     readonly rules: Record<string, Rule>;
@@ -232,9 +233,11 @@ export type InstructionFileSpecInput = {
     readonly rules: Record<string, Rule>;
 } & ({
     readonly sections: Record<string, string | InstructionFragment[]>;
+    readonly layout?: "headed" | "verbatim";
     readonly maxSectionLines?: number;
 } | {
     readonly sections?: undefined;
+    readonly layout?: never;
     readonly maxSectionLines?: never;
 });
 

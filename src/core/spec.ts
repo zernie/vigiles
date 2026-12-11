@@ -731,6 +731,15 @@ export interface InstructionFileSpec {
   /** Named prose sections — plain strings or tagged templates with file()/cmd()/ref(). */
   readonly sections?: Record<string, string | InstructionFragment[]>;
   /**
+   * How `sections` become the file. `"headed"` (the default) writes `# <target>`,
+   * then each section under a `## <key>` heading. `"verbatim"` writes each
+   * section exactly as given, its own heading included, joined by one newline,
+   * and adds no heading of its own: the key only names the section. `init`
+   * adopts a hand-written file as `"verbatim"`, so compiling it reproduces the
+   * file byte for byte.
+   */
+  readonly layout?: "headed" | "verbatim";
+  /**
    * Maximum lines for a single named prose section. Overrides the generous
    * compile-time default (200 lines) that guards every section + agent section
    * against an egregious content dump — set a tighter number to enforce your own
@@ -749,8 +758,8 @@ export interface InstructionFileSpec {
 
 /**
  * What `instructionFile()` takes: the commands, rules and optional sections of
- * one instruction file. `maxSectionLines` is only valid when sections are
- * provided: TypeScript errors if you set it without defining sections.
+ * one instruction file. `layout` and `maxSectionLines` are only valid when
+ * sections are provided: TypeScript errors if you set either without sections.
  *
  * @public
  */
@@ -764,9 +773,14 @@ export type InstructionFileSpecInput = {
 } & (
   | {
       readonly sections: Record<string, string | InstructionFragment[]>;
+      readonly layout?: "headed" | "verbatim";
       readonly maxSectionLines?: number;
     }
-  | { readonly sections?: undefined; readonly maxSectionLines?: never }
+  | {
+      readonly sections?: undefined;
+      readonly layout?: never;
+      readonly maxSectionLines?: never;
+    }
 );
 
 /**

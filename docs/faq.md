@@ -87,7 +87,7 @@ The only thing that needs a model is a real-model **eval**. That runs on **your 
 
 Safe. `init` never overwrites instruction files (see above), an adopted file is left byte-for-byte alone until you run `compile` yourself and review the diff.
 
-To back out: `vigiles eject <file>` returns the file to plain markdown and removes the spec. Uninstalling the dev dependency leaves your repo as plain markdown plus CI you can delete. Nothing is locked in.
+To back out: `vigiles eject <file>` returns the file to plain markdown and removes the spec. For a file `init` adopted, that is your original file byte for byte, with one marker line on top. Uninstalling the dev dependency leaves your repo as plain markdown plus CI you can delete. Nothing is locked in.
 
 ## Testing guards
 

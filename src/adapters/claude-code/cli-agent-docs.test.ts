@@ -3,6 +3,8 @@
  * lists surfaces (#1149): `lint` does not ask for a test of it, `audit` does
  * not offer it for adoption, and `init` does not adopt it. The scan already
  * leaves it out (#1123); these three walked the agents directory themselves.
+ * Since #1161 `audit` and `init` adopt no subagent at all (its spec needs a
+ * `purity` only its author chooses), so neither file is offered.
  *
  * Driven through the built CLI, since the defect was in its wiring.
  * Deterministic, model-free, offline → the free unit tier.
@@ -82,17 +84,19 @@ test("lint asks for a test of the agent, not of the documentation file", () => {
   assert.ok(!asked.some((l) => l.includes(DOC)), out);
 });
 
-test("audit offers the agent for adoption, not the documentation file", () => {
-  // Guards: audit offered `init --target=.claude/agents/README.md`.
+test("audit offers neither the agent nor the documentation file for adoption", () => {
   const report = adoptableReport.parse(JSON.parse(cli("audit", "--json")));
   const paths = (report.adoptable?.surfaces ?? []).map((s) => s.path);
-  assert.ok(paths.includes(AGENT), JSON.stringify(paths));
+  // Guards: #1161 audit offering `init --target=<agent>`, which attested purity.
+  assert.ok(!paths.includes(AGENT), JSON.stringify(paths));
+  // Guards: audit offered `init --target=.claude/agents/README.md`.
   assert.ok(!paths.includes(DOC), JSON.stringify(paths));
 });
 
-test("init --dry-run plans a spec for the agent, not for the documentation file", () => {
-  // Guards: bare init adopted a README into a subagent spec.
+test("init --dry-run plans no spec for the agent or the documentation file", () => {
   const out = cli("init", "--dry-run", `--harness=${layout.name}`);
-  assert.ok(out.includes(AGENT), out);
+  // Guards: #1161 bare init writing a subagent spec, attesting its purity.
+  assert.ok(!out.includes(`${AGENT}.spec.ts`), out);
+  // Guards: bare init adopted a README into a subagent spec.
   assert.ok(!out.includes(DOC), out);
 });

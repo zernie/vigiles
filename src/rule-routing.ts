@@ -790,3 +790,27 @@ export function mergeRoutings(routings: readonly RuleRouting[]): RuleRouting {
   }
   return { segmented, counts, rules, possible, skipped };
 }
+
+/**
+ * The rules the instructions name as linter-enforced whose rule the repo's
+ * config turns off (read from the live catalog, so only on a consented run).
+ * Each is a finding, never an enforceable rule (#1164).
+ */
+export function documentedButOff(routing: RuleRouting): readonly RoutedRule[] {
+  return routing.rules.filter(
+    (r) => r.category === "reuse" && r.enabled === false,
+  );
+}
+
+/**
+ * The lane counts a reader is shown: `counts` minus the documented-but-off
+ * rules, which are reported as findings instead of counted as enforceable.
+ */
+export function shownLaneCounts(
+  routing: RuleRouting,
+): Readonly<Record<RuleCategory, number>> {
+  return {
+    ...routing.counts,
+    reuse: routing.counts.reuse - documentedButOff(routing).length,
+  };
+}

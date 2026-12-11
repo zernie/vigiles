@@ -178,6 +178,39 @@ jobs:
           name: macos-harness
           path: macos-harness.json
 
+  # The README Quick start, walked on the packed tarball (src/quickstart.e2e.test.ts), on the
+  # machine most users run it on. Only that file: the rest of the e2e project runs in ci.yml. Its
+  # `no sandbox` cell cannot exist on macOS (srt runs /usr/bin/sandbox-exec by absolute path), so
+  # those tests skip and are listed in test/platform-skips/macos-quickstart.json. STRICT turns an
+  # unreachable registry into a failure instead of a skip.
+  macos-quickstart:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
+    runs-on: macos-15
+    # An ESTIMATE until the first run is measured: npm ci ~80s and build ~30s (as macos-unit
+    # measured), the walks 58-72s in a Linux container (2026-12-10), doubled for a Mac runner:
+    # ~4.5 min, under the house ceiling of 8.
+    timeout-minutes: 8
+    env:
+      VIGILES_INSTALL_E2E_STRICT: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - name: Quick start walk
+        run: npx vitest run --project e2e src/quickstart.e2e.test.ts --reporter=default --reporter=json --outputFile=macos-quickstart.json
+      - name: Every skip is listed
+        if: ${{ !cancelled() }}
+        run: node scripts/check-platform-skips.mjs --report macos-quickstart.json --expected test/platform-skips/macos-quickstart.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-quickstart
+          path: macos-quickstart.json
+
   # The Docker-backed tests of the eval container runner (vigiles#599) on macOS. The `macos-unit`
   # runner (Apple silicon) has no Docker daemon, so those tests skip there and are listed. This job
   # runs the same file where a daemon can run: an Intel runner with Colima. No skips are allowed

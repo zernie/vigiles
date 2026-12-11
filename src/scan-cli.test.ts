@@ -715,7 +715,7 @@ describe("audit leaves the repo as it found it (#762)", () => {
   });
 });
 
-describe("audit → adoption — adoptable-surfaces nudge + JSON data", () => {
+describe("audit → a skill without a spec is not offered for adoption (#1161)", () => {
   let root: string;
 
   beforeAll(() => {
@@ -726,8 +726,9 @@ describe("audit → adoption — adoptable-surfaces nudge + JSON data", () => {
       join(demo, ".claude-plugin", "plugin.json"),
       '{"name":"demo"}\n',
     );
-    // A model-invocable skill with NO spec → both adoptable (no .spec.ts) and a
-    // triggerable surface (described, not user-invoked) → the two nudges fire.
+    // A model-invocable skill with NO spec: a triggerable surface (described,
+    // not user-invoked), so the behavioral nudge fires; never an adoptable one,
+    // since its spec would need a `purity` only its author can choose.
     mkdirSync(join(demo, "skills", "deploy"), { recursive: true });
     writeFileSync(
       join(demo, "skills", "deploy", "SKILL.md"),
@@ -739,44 +740,23 @@ describe("audit → adoption — adoptable-surfaces nudge + JSON data", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it("the terminal audit prints the adoptable-surfaces nudge + a behavioral nudge", async () => {
+  it("the terminal audit names no init command for the skill, and keeps the behavioral nudge", async () => {
     const r = await run(`audit ${join(root, "demo")}`);
     assert.equal(r.exitCode, 0);
-    // The adoption nudge — value-framed (why a spec), with the per-surface command.
-    assert.match(r.stdout, /could be spec-managed/);
-    assert.match(r.stdout, /npx vigiles init/);
-    assert.match(r.stdout, /--target=skills\/deploy\/SKILL\.md/);
+    // Guards: #1161 audit handing out `init --target=<skill>`, which writes a purity attestation.
+    assert.ok(!r.stdout.includes("--target=skills/deploy/SKILL.md"), r.stdout);
     // The small behavioral "do your skills fire?" nudge.
     assert.match(r.stdout, /actually fire/);
     assert.match(r.stdout, /measureTriggerRate/);
   });
 
-  it("--json carries adoptable surfaces + commands (no nudge text)", async () => {
+  it("--json lists no skill among the adoptable surfaces", async () => {
     const r = await run(`audit ${join(root, "demo")} --json`);
     assert.equal(r.exitCode, 0);
-    const report = JSON.parse(r.stdout) as {
-      adoptable?: {
-        createAllCommand: string;
-        surfaces: { path: string; command: string }[];
-      };
-    };
-    assert.ok(report.adoptable, "adoptable present in JSON");
-    assert.equal(report.adoptable?.createAllCommand, "npx vigiles init");
-    const paths = report.adoptable?.surfaces.map((s) => s.path) ?? [];
-    assert.ok(
-      paths.includes("skills/deploy/SKILL.md"),
-      "the un-spec'd skill is adoptable",
-    );
-    const deploy = report.adoptable?.surfaces.find(
-      (s) => s.path === "skills/deploy/SKILL.md",
-    );
-    assert.equal(
-      deploy?.command,
-      "npx vigiles init --target=skills/deploy/SKILL.md",
-    );
-    // JSON stays machine-clean — no human nudge text.
-    assert.doesNotMatch(r.stdout, /could be spec-managed/);
-    assert.doesNotMatch(r.stdout, /actually fire/);
+    const report = adoptableReport.parse(JSON.parse(r.stdout));
+    const paths = (report.adoptable?.surfaces ?? []).map((s) => s.path);
+    // Guards: #1161 the report's "Create spec" button on a skill.
+    assert.ok(!paths.includes("skills/deploy/SKILL.md"), paths.join(", "));
   });
 });
 
