@@ -139,7 +139,7 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 6,
+      "schemaVersion": 7,
       "tool": "testbud",
       "kind": "audit",
       "testbudVersion": "0.0.0-scan-golden",

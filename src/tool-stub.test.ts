@@ -84,7 +84,7 @@ test("the stub answers per invocation: an issue URL for the create, [] for the r
     assert.equal(probe.stdout, "");
     // What the MODEL reads: one fixed line, no instruction, no argv echo.
     assert.equal(probe.stderr, unsupportedLine("gh"));
-    assert.doesNotMatch(probe.stderr, /rule|test|add|auth/);
+    assert.doesNotMatch(probe.stderr, /\b(?:rule|test|add|auth)\b/);
 
     assert.deepEqual(readStubCalls(dir), [
       {

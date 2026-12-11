@@ -1,5 +1,5 @@
 /**
- * The image recipe's Dockerfile and tag (vigiles#599), without Docker: with no
+ * The image recipe's Dockerfile and tag (testbud#599), without Docker: with no
  * host CA both are the same bytes they were before the CA step existed, so no
  * user's cached image is rebuilt; with one, the CA is trusted before the first
  * npm step and its bytes are part of the tag. `hostCaOf` reads only the file
@@ -36,7 +36,7 @@ const BEFORE_CA_DOCKERFILE = [
   'RUN ["npm","install","-g","--no-audit","--no-fund","--prefix","/opt/testbud","/tmp/testbud.tgz"]',
   "",
 ].join("\n");
-const BEFORE_CA_TAG = "testbud-harness:8855e8ee93e85d71";
+const BEFORE_CA_TAG = "testbud-harness:d3251f49bc99a915";
 
 describe("dockerfileFor / imageTagFor without a host CA", () => {
   it("are byte-identical to the image built before the CA step", () => {
