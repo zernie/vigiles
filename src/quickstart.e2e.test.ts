@@ -22,7 +22,8 @@
  * walk has its own HOME, npm cache (so its own npx install) and XDG cache, and no CI variables.
  *
  * TWO CELLS: `sandbox` (the machine as it is) and `no sandbox` (Linux: a PATH without
- * bubblewrap), where every command must still exit 0. macOS cannot lose its sandbox (srt runs
+ * bubblewrap), where every command still exits 0 but `vigiles test`, which exits 1 with the
+ * line naming the fix, as the README's agent fence says. macOS cannot lose its sandbox (srt runs
  * /usr/bin/sandbox-exec by absolute path), so that cell is a named skip there, listed in
  * test/platform-skips/macos-quickstart.json.
  *
@@ -424,11 +425,30 @@ function attestsUnrestricted(path: string, text: string): boolean {
 const clip = (out: string): string =>
   out.length <= 4000 ? out : `${out.slice(0, 2000)}\n…\n${out.slice(-2000)}`;
 
+/** A step, readable in an assertion's message. */
+const shown = (r: Step): string =>
+  `${typed(r.argv)} → exit ${String(r.status)}\n${clip(r.out)}`;
+
 /** The failed steps, each readable in an assertion's message. */
 const failed = (steps: readonly Step[]): readonly string[] =>
-  steps
-    .filter((r) => r.status !== 0)
-    .map((r) => `${typed(r.argv)} → exit ${String(r.status)}\n${clip(r.out)}`);
+  steps.filter((r) => r.status !== 0).map(shown);
+
+/**
+ * Where there is no sandbox, `vigiles test` refuses the hook test init wrote: the
+ * README's agent fence documents that exit 1, and the refusal opens with the line
+ * that names the fix (`preflightNoticeText`).
+ */
+const refusesWithoutSandbox = (cell: Cell, r: Step): boolean =>
+  cell.hideSandbox && verbOf(r.argv) === "test";
+
+/** Whether a step's exit and output are what the README promises in this cell. */
+function asPromised(cell: Cell, r: Step): boolean {
+  if (!refusesWithoutSandbox(cell, r)) return r.status === 0;
+  const notice = r.out
+    .split("\n")
+    .find((l) => l.startsWith("vigiles: no sandbox here: "));
+  return r.status === 1 && notice?.includes(" Fix: ") === true;
+}
 
 // ── the tests ──────────────────────────────────────────────────────────────
 
@@ -503,11 +523,13 @@ const long = (name: string, fn: (ctx: TestContext) => Promise<void>): void => {
 function registerExits(cell: Cell): void {
   for (const which of ["human", "agent", "ciOnly"] as const)
     long(
-      `${cell.name}: every ${which} vigiles command exits 0`,
+      `${cell.name}: every ${which} vigiles command exits as the README says`,
       async (ctx) => {
         const w = await walkOf(ctx, cell, which);
-        // Guards: a Quick Start command (or compile, lint) failing on a new user's repo.
-        assert.deepEqual(failed(w.steps.filter((r) => r.vigiles)), []);
+        // Guards: a Quick Start command (or compile, lint) failing on a new user's
+        // repo, and a missing sandbox passing silently or failing without its fix.
+        const off = w.steps.filter((r) => r.vigiles && !asPromised(cell, r));
+        assert.deepEqual(off.map(shown), []);
       },
     );
 }

@@ -187,6 +187,8 @@ npx vigiles init
 
 It adds a CI check and vigiles's skills and hooks. It writes only inside this repo, and `npx vigiles eject` undoes it.
 
+**Tests run in a sandbox.** macOS has one built in; on Linux, install `bubblewrap` and `socat` first, or `npx vigiles test` refuses your hook tests and prints the command. **[Set up the sandbox →](docs/safety.md#set-up-the-sandbox)**
+
 `init` asks questions in a terminal and never asks in CI or when an agent runs it (or pass `--yes`). Package managers, monorepos and Yarn PnP: **[how the install works →](docs/install.md)**.
 
 **Only want the CI check?** For a repo that already has its own setup, or isn't JavaScript: `npx vigiles init --ci-only` adds the check and installs nothing. **[Which one to pick →](docs/install.md#non-interactive-setup-agents--ci)**
@@ -196,7 +198,7 @@ It adds a CI check and vigiles's skills and hooks. It writes only inside this re
 ```bash
 npx vigiles audit --json --no-open   # the grade as JSON; exit 0 even on a bad grade, 2 if there is nothing to audit
 npx vigiles init --yes               # adds the package to devDependencies and installs it
-npx vigiles test                     # runs every *.harness.* file; exit 0 = all passed, 1 = a failure or no test found, 2 = a bad flag
+npx vigiles test                     # runs every *.harness.* file; exit 0 = all passed, 1 = a failure, no test found, or no sandbox (it prints the fix), 2 = a bad flag
 ```
 
 Ask the user before `npx vigiles eval`: it runs a real model on their Claude subscription (or their Codex login). **[The full agent path →](docs/README.md#for-ai-agents-install-vigiles-and-test-my-skills)**
