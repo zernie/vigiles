@@ -4,8 +4,15 @@
  * manager, through the CLI. `--no-plugin` keeps init from running an install.
  */
 import { describe, expect, test } from "vitest";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join, relative } from "node:path";
+import { load } from "js-yaml";
 import { tmpdir } from "node:os";
 import { runCliInProcess } from "./host/cli-in-process.io.js";
 import { adapterForInstructionFile } from "./adapter-registry.js";
@@ -129,5 +136,56 @@ describe("init uses the repo's package manager", () => {
     expect(workflow).not.toContain("run: npm install\n");
     expect(stdout).toContain(`run \`${fetch}\` to fetch it`);
     expect(stdout).not.toMatch(/(?<!p)npm install/); // "pnpm install" contains "npm install"
+  });
+});
+
+/** Every file under `root`, relative, with its bytes. */
+function filesUnder(root: string): ReadonlyMap<string, string> {
+  const entries = readdirSync(root, { recursive: true, withFileTypes: true });
+  return new Map(
+    entries
+      .filter((e) => e.isFile())
+      .map((e) => {
+        const abs = join(e.parentPath, e.name);
+        return [relative(root, abs), readFileSync(abs, "utf-8")] as const;
+      }),
+  );
+}
+
+describe("init --ci-only writes the gate and leaves the package alone (#1162)", () => {
+  test("package.json and the lockfile stay byte-identical; the workflow pins no version", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vigiles-ci-only-"));
+    try {
+      writeFileSync(join(dir, "package.json"), '{"name":"demo"}\n');
+      writeFileSync(join(dir, "package-lock.json"), '{"lockfileVersion":3}\n');
+      const before = filesUnder(dir);
+      const { stdout, exitCode } = await runCliInProcess(
+        ["init", "--ci-only", harnessFlag],
+        { cwd: dir },
+      );
+      expect(exitCode).toBe(0);
+      const after = filesUnder(dir);
+      // Guards: `npm ci` keeps passing, because neither file changed.
+      expect(after.get("package.json")).toBe(before.get("package.json"));
+      expect(after.get("package-lock.json")).toBe(
+        before.get("package-lock.json"),
+      );
+      // Guards: the gate is the workflow plus the config it reads.
+      const workflow = join(".github", "workflows", "vigiles.yml");
+      expect(after.has(workflow)).toBe(true);
+      expect(after.has(".vigilesrc.json")).toBe(true);
+      // Guards: the Action resolves the version, so no step pins one.
+      const parsed: unknown = load(after.get(workflow) ?? "");
+      expect(JSON.stringify(parsed)).not.toContain('"version"');
+      // Guards: the printed commit names every file the run wrote.
+      const commit = stdout.split("\n").find((l) => l.includes("git add "));
+      const named = commit?.split("git add ")[1]?.split(" && ")[0]?.split(" ");
+      const written = [...after.keys()].filter(
+        (f) => before.get(f) !== after.get(f),
+      );
+      expect(new Set(named)).toEqual(new Set(written));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

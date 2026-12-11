@@ -319,7 +319,7 @@ which layers, CI, and the skills + hooks. Run by an agent, in CI, or with piped 
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--yes`, `-y`                 | Skip prompts; use defaults (both layers, CI, the skills + hooks)                                                                                           |
 | `--full`                      | Run the whole setup even on a repo that already uses vigiles (a bare re-run there is minimal, see below)                                                   |
-| `--ci-only`                   | The CI check only: the lint gate + CI workflow + devDep, **nothing installed**, no skills/hooks/spec/test (see below)                                      |
+| `--ci-only`                   | The CI check only: the lint gate (`.vigilesrc.json`) + CI workflow, **`package.json` untouched**, no skills/hooks/spec/test (see below)                    |
 | `--lint` / `--no-lint`        | Lint layer, verify instruction-file references (default on)                                                                                                |
 | `--test` / `--no-test`        | Test layer, scaffold a harness test (default on)                                                                                                           |
 | `--harness=claude-code,codex` | Which harness(es) to set up (default: the repo's own files; asks at a terminal, refuses headless without them)                                             |
@@ -340,7 +340,7 @@ the upgrade command to run with your package manager.
 
 The starter is TypeScript so a misspelled option is red in your editor. The `.ts` / `.mjs` / `.mts` choice is explained under [the starter test](install.md#the-starter-test).
 
-**`--ci-only`** is the CI check only, with nothing installed: the lint gate, the workflow and the dev dependency, no skills, hooks, spec or test. [Which one to pick](install.md#non-interactive-setup-agents--ci).
+**`--ci-only`** is the CI check only, with nothing installed: the lint gate (`.vigilesrc.json`) and the workflow, no skills, hooks, spec or test. It leaves `package.json` and the lockfile alone, and the workflow pins no version: the Action runs the vigiles `package.json` declares, else the latest release. [Which one to pick](install.md#non-interactive-setup-agents--ci).
 
 **Re-running `init` on a repo that already uses vigiles is minimal.** Any flag that asks for more (`--strict`, `--ci-only`, `--warn-only`, `--force`, `--target=`, `--lint`, `--test`) also runs the full setup. [What a re-run does](install.md#re-running-init-on-a-repo-that-already-uses-vigiles).
 

@@ -162,6 +162,7 @@ import {
   keptVigilesSpecNote,
   fullSetupFollowUps,
   starterHarnessName,
+  writesVigilesImport,
   STARTER_HARNESS_NAMES,
   type AdoptionState,
   type FullSetupGap,
@@ -5311,8 +5312,8 @@ function vigilesWorkflow(
         with:
           node-version: "lts/*"
       # No \`version:\` on purpose: the Action runs the vigiles your
-      # package.json declares, so CI and a local \`npx vigiles\` cannot
-      # drift onto two different pins.
+      # package.json declares (the latest release when nothing declares it),
+      # so CI and a local \`npx vigiles\` cannot drift onto two pins.
       - uses: zernie/vigiles@v1
 `
     : "";
@@ -6993,8 +6994,10 @@ async function setup(args: string[]): Promise<void> {
 
   // The package step (#751): the hooks run from the installed package, so the
   // plugin layer adds or installs it through the repo's package manager.
-  // Without that layer, vigiles is only declared when nothing declares it
-  // (both pillars import from it). An existing declaration is never edited (#750).
+  // Without that layer, vigiles is declared only when nothing declares it AND a
+  // file this run writes imports it (a spec, a starter test): the CI-only gate
+  // writes neither, so it leaves package.json and the lockfile alone (#1162).
+  // An existing declaration is never edited (#750).
   const pkgStep = plan.plugin ? await vigilesPackageStep(parsed.install) : null;
   written.push(...(pkgStep?.written ?? (await setupDevDep(plan))));
 
@@ -7127,11 +7130,14 @@ async function askSandboxInstall(
   ];
 }
 
-/** The devDependency a run without the plugin layer adds, when nothing declares vigiles. */
+/**
+ * The devDependency a run without the plugin layer adds, when nothing declares
+ * vigiles and a file it writes imports vigiles ({@link writesVigilesImport}).
+ */
 async function setupDevDep(
   plan: Readonly<SetupPlan>,
 ): Promise<readonly string[]> {
-  if (!plan.lint && !plan.test) return [];
+  if (!writesVigilesImport(plan)) return [];
   const { facts } = await managerHere(process.cwd());
   return addMissingVigilesDevDep(await stepCommand({ kind: "install" }, facts));
 }
@@ -7322,7 +7328,7 @@ async function localFacts({
   >
 > {
   // With the plugin layer the package manager adds vigiles, unless told not to.
-  const writesDevDep = plan.plugin ? !install : plan.lint || plan.test;
+  const writesDevDep = plan.plugin ? !install : writesVigilesImport(plan);
   const addDevDep = writesDevDep
     ? (plannedMissingDevDep()?.spec ?? null)
     : null;

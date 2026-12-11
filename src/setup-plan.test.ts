@@ -22,6 +22,7 @@ import {
   keptVigilesSpecNote,
   fullSetupFollowUps as followUpsFor,
   starterHarnessName,
+  writesVigilesImport,
   STARTER_HARNESS_NAMES,
   type AskFn,
   type WorkflowRewrite,
@@ -313,6 +314,28 @@ test("--ci-only: the explicit gate-only opt-in (no plugin, no spec, no test)", (
 
   // --ci-only settles the fork → never prompt over it (even at a TTY).
   assert.equal(shouldPrompt(parseSetupArgs(["--ci-only"]), true), false);
+});
+
+test("writesVigilesImport: the CI-only gate writes no file that imports vigiles (#1162)", async () => {
+  // Guards: --ci-only and the wizard's "gate" leave package.json and the
+  // lockfile alone, because nothing they write imports vigiles.
+  assert.equal(
+    writesVigilesImport(resolvePlan(parseSetupArgs(["--ci-only"]))),
+    false,
+  );
+  const { ask } = fakeAsk({ "Setup mode": "gate" });
+  const gate = { ...defaultPlan(false), ...(await collectSetupAnswers(ask)) };
+  assert.equal(writesVigilesImport(gate), false);
+  // Guards: a run that writes a spec or a starter test still declares vigiles.
+  assert.equal(writesVigilesImport(resolvePlan(parseSetupArgs([]))), true);
+  assert.equal(
+    writesVigilesImport(resolvePlan(parseSetupArgs(["--test"]))),
+    true,
+  );
+  assert.equal(
+    writesVigilesImport(resolvePlan(parseSetupArgs(["--lint"]))),
+    true,
+  );
 });
 
 test("parseSetupArgs: the old --verify/--testing/--pillars flags are gone", () => {

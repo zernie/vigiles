@@ -36,7 +36,7 @@ export interface SetupPlan {
   /**
    * Adopt/scaffold the instruction file(s) into typed `.spec.ts` (the compiled
    * `CLAUDE.md` + integrity hash). GATE-FIRST (see `gate-first-adoption`): the
-   * INTEGRITY GATE (structural rules on your raw files + CI + devDep) is the
+   * INTEGRITY GATE (structural rules on your raw files + CI) is the
    * universal floor and needs NO spec — the `structural` rule group reads
    * skills/agents/hooks as-is, and a setup with this flag off writes
    * `require-instructions-spec: "off"` (`mergeProjectConfig`'s `specs`). So
@@ -53,6 +53,20 @@ export interface SetupPlan {
   strict: boolean;
   /** Rewrite an existing STALE CI workflow in place (instead of only warning). */
   force: boolean;
+}
+
+/**
+ * Whether a file this setup writes imports vigiles: a spec (`vigiles/spec`) or
+ * the starter harness test (`vigiles`). Only then does a run without the plugin
+ * layer declare vigiles in package.json. The CI-only gate (`--ci-only`, the
+ * wizard's "gate") writes neither, so it never touches package.json or the
+ * lockfile: a declaration without its lockfile entry fails the next `npm ci`
+ * (#1162), and the Action runs the latest release when nothing declares one.
+ */
+export function writesVigilesImport(
+  plan: Readonly<Pick<SetupPlan, "lint" | "test" | "scaffoldSpecs">>,
+): boolean {
+  return plan.test || (plan.lint && plan.scaffoldSpecs);
 }
 
 /** The explicit choices a user pinned via flags (undefined = "not specified"). */
@@ -81,7 +95,7 @@ export interface ParsedSetupArgs {
   plugin?: boolean;
   /**
    * `--ci-only` — the explicit CI-gate-only opt-in: the non-interactive equal of
-   * the wizard's "gate" choice (the lint gate in CI + devDep, no plugin, no spec,
+   * the wizard's "gate" choice (the lint gate in CI, no plugin, no spec,
    * no test). Lets an agent/CI reach it without a TTY. Full stays the DEFAULT (bare
    * `init` is unchanged), so this is opt-IN — it never buries the richer layers
    * behind a default flip. (Named for what it sets up — the CI check — not the
@@ -352,8 +366,9 @@ export async function collectSetupAnswers(ask: AskFn): Promise<SetupAnswers> {
     )
   ).toLowerCase();
   if (mode === "gate" || mode === "g") {
-    // Pure gate: the structural rules on your raw files + CI + devDep. No spec, no
-    // plugin, no test scaffold — nothing installed, nothing to maintain.
+    // Pure gate: the structural rules on your raw files + CI. No spec, no
+    // plugin, no test scaffold, no package.json edit (#1162) — nothing installed,
+    // nothing to maintain.
     return {
       lint: true,
       test: false,
@@ -1105,9 +1120,9 @@ export function resolvePlan(
   // "gate" answer is the one thing that overrides this to false (a lint gate with no
   // spec). So `--no-lint` also stops the scaffold, and everything else is unchanged.
   plan.scaffoldSpecs = plan.lint;
-  // `--ci-only`: the explicit CI-gate-only opt-in — the lint gate in CI + devDep,
-  // but no plugin, no spec scaffold, no test (the same shape as the wizard's "gate"
-  // choice). Full stays the DEFAULT, so this never flips bare `init`'s behaviour;
+  // `--ci-only`: the explicit CI-gate-only opt-in — the lint gate in CI, but no
+  // package.json edit (#1162), no plugin, no spec scaffold, no test (the same
+  // shape as the wizard's "gate" choice). Full stays the DEFAULT, so this never flips bare `init`'s behaviour;
   // it just lets a headless agent/CI request the non-invasive gate. Applied after
   // the pillar flags so it wins over `plan.scaffoldSpecs = plan.lint`.
   if (parsed.ciOnly) {
