@@ -1,7 +1,7 @@
 # frontmatter-valid
 
 Flag a skill/agent whose `---` frontmatter block **exists but isn't valid YAML**
-— so its fields may not parse as the author intended. Same detector `vigiles
+— so its fields may not parse as the author intended. Same detector `testbud
 scan` uses (`loadFrontmatter` in `src/core/frontmatter-read.ts`: a real js-yaml
 parse, then the harness's own leniency as its adapter declares it).
 
@@ -9,7 +9,7 @@ parse, then the harness's own leniency as its adapter declares it).
 
 A spec-compliant YAML parser (js-yaml) is **stricter** than some harnesses'
 frontmatter loaders, so "not valid YAML" and "not loaded" are different facts.
-vigiles asks the harness's adapter how it loads a block and reports one of two
+testbud asks the harness's adapter how it loads a block and reports one of two
 findings:
 
 | The harness…                        | Finding                                                                                            | Effect                                                                                    |
@@ -34,8 +34,8 @@ block js-yaml rejects is reported as dropped.
 
 ## How exact this is
 
-vigiles does not run the harness's parser. Claude Code reads frontmatter with
-the YAML parser built into Bun, its runtime; vigiles reads it with js-yaml and
+testbud does not run the harness's parser. Claude Code reads frontmatter with
+the YAML parser built into Bun, its runtime; testbud reads it with js-yaml and
 adds the leniencies above. The two are different code, so the verdict is a
 close model, not a replay:
 
@@ -45,7 +45,7 @@ close model, not a replay:
   The known ones are unusual YAML (an anchor such as `&x` in front of a value),
   not everyday headers.
 - A new Claude Code release can change its parser. The recorded answers are
-  re-checked when the Claude Code version vigiles is validated against moves.
+  re-checked when the Claude Code version testbud is validated against moves.
 
 A block the harness reads stays a **warning** even when the rule is set to
 `"error"`: it is a portability note, not a broken file.
@@ -62,7 +62,7 @@ The file's other fields are still **salvaged** by the reader, so the rest of
 
 **Except the tool contract of a dropped block, which is not salvaged for
 SCORING.** A salvaged `allowed-tools:` / `tools:` from a block the harness drops
-is a regex guess, so `vigiles audit` treats that unit's contract as
+is a regex guess, so `testbud audit` treats that unit's contract as
 **inherits-all** rather than grading the guess — see
 [lethal-trifecta](lethal-trifecta.md#a-contract-that-doesnt-parse-is-not-a-contract).
 The live PreToolUse rail still uses the salvage (something to enforce beats
@@ -78,14 +78,14 @@ nothing); only the score refuses it. A block the harness reads keeps its contrac
 
 | Value              | Behavior                                                       |
 | ------------------ | -------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a block the harness drops |
+| `"error"`          | `testbud lint` exits non-zero (2) on a block the harness drops |
 | `"warn"` (default) | Prints a warning, exits 0                                      |
 | `false`            | Skip the check                                                 |
 
 ## Scope
 
 `skills/*/SKILL.md` + `agents/*.md` (and `.claude/...`). The block must be at the
-file start (after an optional BOM / a leading vigiles integrity comment) — a
+file start (after an optional BOM / a leading testbud integrity comment) — a
 `---` horizontal rule in the body is never mistaken for frontmatter.
 
 A rule file (`.claude/rules/*.md`, whose `paths:` decides where it applies) is

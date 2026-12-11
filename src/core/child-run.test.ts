@@ -1,7 +1,7 @@
 /**
  * The pure mappings from what a spawn reports to a `Termination`: a child we
  * watched (its own exit code wins) and a run a wrapper reports (its timer
- * wins). Neither reads a run with no exit code as exit 0 (vigiles#743).
+ * wins). Neither reads a run with no exit code as exit 0 (testbud#743).
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ test("terminationOfClose: the child's own exit code wins, even when the timer fi
 });
 
 test("terminationOfClose: timed-out only when the child died of the timer's own signal", () => {
-  // Guards: vigiles#743 — a run the timer killed reads timed-out, not exit 0.
+  // Guards: testbud#743 — a run the timer killed reads timed-out, not exit 0.
   assert.deepEqual(
     terminationOfClose(
       { code: null, signal: "SIGKILL", timerSignal: "SIGKILL" },
@@ -73,7 +73,7 @@ test("terminationOfReport: a signal with a spawn error stays signalled", () => {
 });
 
 test("terminationOfReport: no status and no signal is refused, naming the spawn error", () => {
-  // Guards: vigiles#743 — a command that never ran is not exit 0.
+  // Guards: testbud#743 — a command that never ran is not exit 0.
   const error = "spawnSync /bin/sh ENOENT";
   assert.throws(
     () => terminationOfReport({ status: null, signal: null, error }, 10),

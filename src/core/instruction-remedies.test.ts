@@ -111,10 +111,10 @@ describe("the remedy for a hand-written instruction file", () => {
   const remedy = adoptInstructionFileRemedy("docs/CLAUDE.md");
 
   it("names the deterministic adopter with the file's own path", () => {
-    expect(remedy).toContain("`npx vigiles init --target=docs/CLAUDE.md`");
+    expect(remedy).toContain("`npx testbud init --target=docs/CLAUDE.md`");
   });
 
-  it("names the agentic adopter, a skill vigiles really ships", () => {
+  it("names the agentic adopter, a skill testbud really ships", () => {
     expect(remedy).toContain("`adopt-spec`");
     // __dirname is src/core → the repo root is two levels up.
     const skill = resolve(

@@ -4,16 +4,16 @@ Flag a **path named in prose** — in an instruction file, a skill, a subagent o
 command — that exists **nowhere** the reader could look. An instruction file says
 "see `[the release guide](docs/release.md)`" or "the entry point is
 `` `src/main.ts` ``"; the file was renamed a month ago; the agent follows the
-pointer, gets nothing, and carries on guessing. Same detector in `vigiles lint`
-and `vigiles audit` (`deadReferences` in `src/core/instruction-references.ts`).
+pointer, gets nothing, and carries on guessing. Same detector in `testbud lint`
+and `testbud audit` (`deadReferences` in `src/core/instruction-references.ts`).
 
 ## Experimental: off by default, never graded
 
-This rule is in the **`experimental`** group: checks vigiles ships but has not
+This rule is in the **`experimental`** group: checks testbud ships but has not
 measured as reliable enough to grade you on. That means:
 
 - it is **off** unless you turn it on;
-- turned on, it reports at **`warn`** — `vigiles lint` still exits 0;
+- turned on, it reports at **`warn`** — `testbud lint` still exits 0;
 - it **never counts toward the `audit` score**. Its findings appear in the
   **"Experimental — not graded"** block, after the grade.
 
@@ -39,15 +39,15 @@ as a gate.
 **Turn it on for one run:**
 
 ```bash
-npx vigiles audit --preset=experimental
-npx vigiles lint --preset=experimental
+npx testbud audit --preset=experimental
+npx testbud lint --preset=experimental
 ```
 
 **Turn it on for the repository**, the whole experimental group or this rule
 alone:
 
 ```json
-{ "extends": ["vigiles:recommended", "vigiles:experimental"] }
+{ "extends": ["testbud:recommended", "testbud:experimental"] }
 ```
 
 ```json
@@ -106,7 +106,7 @@ is tried, and the reference is dead only when **none** resolves it:
 5. any path in the repository that **ends with** it (`web/README.md` matches
    `packages/web/README.md`). This walk never enters a symbolic link (a link
    inside the repository is listed, so the link itself still matches), a build directory, a vendored or
-   fixture tree (the folder names above), a path `.vigilesrc.json#exclude` names,
+   fixture tree (the folder names above), a path `.testbudrc.json#exclude` names,
    or a literal `.gitignore` entry.
 
 A directory counts as resolved. A `#heading`, a link's `?query` and a `:12` line
@@ -131,11 +131,11 @@ and the walk run once per scan, the first time the rule's findings are read.
 | An extensionless code span without a trailing slash    | `origin/main`, `application/json`, `tools/list`, `and/or`, `owner/repo`                   | a branch, a MIME type, a method — the same shape as a path                                      |
 | Dotted code, calls, routes, scoped packages            | `process.env.X`, `foo.bar()`, `GET /health`, `@scope/pkg`                                 | code, not a path                                                                                |
 | A line that says the file is produced                  | "the build writes `` `out/report.json` ``", "the generated …"                             | absent until something runs                                                                     |
-| Build and tool output                                  | `dist/`, `build/`, `out/`, `coverage/`, `target/`, `node_modules/`, `.next/`, `.vigiles/` | absent in a fresh checkout                                                                      |
+| Build and tool output                                  | `dist/`, `build/`, `out/`, `coverage/`, `target/`, `node_modules/`, `.next/`, `.testbud/` | absent in a fresh checkout                                                                      |
 | A local-only file                                      | `settings.local.json`, `.env.local`, `CLAUDE.local.md`                                    | kept uncommitted by convention                                                                  |
 | A literal `.gitignore` entry, from any directory       | `/secrets/`, `scratch`, `web/.gitignore`'s `/cache/`                                      | the repository keeps it out of git; a nested entry is read from its own directory               |
 | A local file beside its committed template             | `notes/plan.md` next to `notes/plan.template.md`, `.env` next to `.env.example`           | made from the template on each machine, absent from a checkout on purpose                       |
-| A path through a submodule                             | a directory holding `.git`, or an empty one                                               | vigiles cannot see inside it                                                                    |
+| A path through a submodule                             | a directory holding `.git`, or an empty one                                               | testbud cannot see inside it                                                                    |
 | A skill's bundled resource                             | `[run](scripts/run.sh)` in a SKILL.md                                                     | [`skill-resource-resolves`](skill-resource-resolves.md) reports it — one reference, one finding |
 | A path that climbs out of the repository               | `../../outside.md` from the root                                                          | not this repository's to judge                                                                  |
 | A slot in a name                                       | `src/ComponentName.tsx`, `v/MAJOR.MINOR.md`, `skills/my-skill/SKILL.md`                   | a template to fill, not one file                                                                |
@@ -215,16 +215,16 @@ check `src/parse.ts`: a missed finding, never a wrong one.
   `dist`, `tmpl` (`<stem>.<mark>.<ext>` or `<name>.<mark>`). A template under
   another name, or in another directory, does not silence the file.
 - **In the browser** (the vigiles.sh demo) the repository is the set of files the page
-  fetched, so a file it did not fetch looks missing, and `.vigilesrc.json#exclude`
+  fetched, so a file it did not fetch looks missing, and `.testbudrc.json#exclude`
   is not applied.
 
 ## Opting out
 
-The two markers `vigiles` already reads:
+The two markers `testbud` already reads:
 
 ```markdown
-See `legacy/setup.md` for history. <!-- vigiles:ignore -->
+See `legacy/setup.md` for history. <!-- testbud:ignore -->
 ```
 
-silences its line, and a `<!-- vigiles:ignore-file -->` block silences the file.
-`.vigilesrc.json#exclude` drops a file from every check, this one included.
+silences its line, and a `<!-- testbud:ignore-file -->` block silences the file.
+`.testbudrc.json#exclude` drops a file from every check, this one included.

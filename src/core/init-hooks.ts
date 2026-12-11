@@ -1,15 +1,15 @@
 /**
- * The hook rows `vigiles init` writes into a repo's own settings, and the merge
+ * The hook rows `testbud init` writes into a repo's own settings, and the merge
  * that puts them there — by IDENTITY, never by parsing a line (#751).
  *
  * A row runs the INSTALLED package's `dist/hook-entry.js`:
  *
- *     node "$CLAUDE_PROJECT_DIR"/node_modules/vigiles/dist/hook-entry.js claude-code pre-edit || true
+ *     node "$CLAUDE_PROJECT_DIR"/node_modules/testbud/dist/hook-entry.js claude-code pre-edit || true
  *
- * The path is the unresolved `node_modules/vigiles` link (never a realpath, so
+ * The path is the unresolved `node_modules/testbud` link (never a realpath, so
  * a pnpm version bump does not move it). A deny is the harness's JSON decision
  * at exit 0, so `|| true` swallows only a failure to start: a fresh clone, an
- * uninstalled package, an older vigiles without the entry. The session-start
+ * uninstalled package, an older testbud without the entry. The session-start
  * row says so on stdout, which reaches the agent's context.
  *
  * WHICH LINES ARE OURS is a closed set computed here: every row as rendered for
@@ -78,7 +78,7 @@ export function initHookCommand(
   const run = `node ${entryPath(protocol, site.packageDir)} ${args}`;
   if (kind !== "session-start") return `${run} || true`;
   const see = `echo {} | node ${site.packageDir}/${HOOK_ENTRY_FILE} ${args}`;
-  return `${run} || echo 'vigiles: its hooks could not start here (not installed, or an error); run ${site.packageManager} install, then ${see} to see the error'`;
+  return `${run} || echo 'testbud: its hooks could not start here (not installed, or an error); run ${site.packageManager} install, then ${see} to see the error'`;
 }
 
 /** Every row the adapter declares, rendered for one site. */
@@ -94,19 +94,19 @@ export function initHookCommands(
 }
 
 /**
- * `node_modules/vigiles` as seen from a project `depth` directories below the
+ * `node_modules/testbud` as seen from a project `depth` directories below the
  * one holding it, for depth 0..`maxDepth` — every place the walk up can find it.
  */
 function packageDirsUpTo(maxDepth: number): readonly string[] {
   return Array.from({ length: maxDepth + 1 }, (_, depth) =>
-    [...Array.from({ length: depth }, () => ".."), "node_modules/vigiles"].join(
+    [...Array.from({ length: depth }, () => ".."), "node_modules/testbud"].join(
       "/",
     ),
   );
 }
 
 /**
- * Every command line vigiles owns in this harness's settings: the rows for any
+ * Every command line testbud owns in this harness's settings: the rows for any
  * package manager and any ancestor `node_modules` up to `maxDepth`, and the
  * legacy lines. A closed set, so the merge asks equality and nothing else.
  */

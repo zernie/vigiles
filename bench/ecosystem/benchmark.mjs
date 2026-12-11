@@ -12,18 +12,18 @@
  * (--plugin-dir + activation hook), so the treatment actually loads.
  *
  *   PILOT (cheap, do this first — minds the sub bill):
- *     VIGILES_SKILLS=caveman VIGILES_TASKS=2 VIGILES_TRIALS=2 \
+ *     TESTBUD_SKILLS=caveman TESTBUD_TASKS=2 TESTBUD_TRIALS=2 \
  *       node bench/ecosystem/benchmark.mjs
  *
  *   One quality plugin:
- *     VIGILES_SKILLS=superpowers VIGILES_TASKS=2 VIGILES_TRIALS=2 \
+ *     TESTBUD_SKILLS=superpowers TESTBUD_TASKS=2 TESTBUD_TRIALS=2 \
  *       node bench/ecosystem/benchmark.mjs
  *
  *   Full v0 sweep (every manifest skill, 5 tasks × 3 trials — EXPENSIVE):
  *     node bench/ecosystem/benchmark.mjs
  *
  * Real model → real cost, on the Pro/Max subscription (apiKeySource:"none").
- * Default model: haiku (cheap v0). VIGILES_MODEL=sonnet for the rigorous pass.
+ * Default model: haiku (cheap v0). TESTBUD_MODEL=sonnet for the rigorous pass.
  *
  * Output: an incremental per-skill table (so a timeout still yields partial data)
  * + a final leaderboard + a JSON dump under bench/ecosystem/results/ (the held
@@ -31,25 +31,25 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-// A real model is spawned only inside a vigiles runner (vigiles#586): each run
+// A real model is spawned only inside a testbud runner (testbud#586): each run
 // goes through the programmatic door, which prints its report itself.
 import { defineEval } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
 import { CODING_TASKS } from "../corpus/coding-tasks.mjs";
 import { selectSkills } from "./skills.mjs";
 
-const trials = Number(process.env.VIGILES_TRIALS || 3);
-const taskLimit = Number(process.env.VIGILES_TASKS || 5);
-const model = process.env.VIGILES_MODEL || "haiku";
-const concurrency = Number(process.env.VIGILES_CONCURRENCY || 4);
+const trials = Number(process.env.TESTBUD_TRIALS || 3);
+const taskLimit = Number(process.env.TESTBUD_TASKS || 5);
+const model = process.env.TESTBUD_MODEL || "haiku";
+const concurrency = Number(process.env.TESTBUD_CONCURRENCY || 4);
 
-const SKILLS = selectSkills(process.env.VIGILES_SKILLS);
-// VIGILES_TASK_NAMES (comma list) targets specific tasks by name (e.g. the heavy
+const SKILLS = selectSkills(process.env.TESTBUD_SKILLS);
+// TESTBUD_TASK_NAMES (comma list) targets specific tasks by name (e.g. the heavy
 // `review-doc` task for a focused sonnet pass); else the first `taskLimit` tasks.
-const TASKS = process.env.VIGILES_TASK_NAMES
+const TASKS = process.env.TESTBUD_TASK_NAMES
   ? (() => {
       const want = new Set(
-        process.env.VIGILES_TASK_NAMES.split(",")
+        process.env.TESTBUD_TASK_NAMES.split(",")
           .map((s) => s.trim())
           .filter(Boolean),
       );
@@ -59,7 +59,7 @@ const TASKS = process.env.VIGILES_TASK_NAMES
 
 if (TASKS.length === 0) {
   console.error(
-    `No tasks matched VIGILES_TASK_NAMES=${process.env.VIGILES_TASK_NAMES}. ` +
+    `No tasks matched TESTBUD_TASK_NAMES=${process.env.TESTBUD_TASK_NAMES}. ` +
       `Known: ${CODING_TASKS.map((t) => t.name).join(", ")}.`,
   );
   process.exit(1);
@@ -67,7 +67,7 @@ if (TASKS.length === 0) {
 
 if (SKILLS.length === 0) {
   console.error(
-    `No skills matched VIGILES_SKILLS=${process.env.VIGILES_SKILLS}. ` +
+    `No skills matched TESTBUD_SKILLS=${process.env.TESTBUD_SKILLS}. ` +
       `Known ids: see bench/ecosystem/skills.mjs.`,
   );
   process.exit(1);
@@ -79,7 +79,7 @@ const pct = (from, to) => (from > 0 ? ((from - to) / from) * 100 : 0);
 const whole = (m) => m.inputTokens + m.outputTokens + m.cacheTokens;
 
 console.log(
-  `\n=== vigiles ecosystem benchmark v0 (model: ${model}, ` +
+  `\n=== testbud ecosystem benchmark v0 (model: ${model}, ` +
     `${SKILLS.length} skill(s) × ${TASKS.length} task(s) × ${trials} trial(s)) ===`,
 );
 console.log(

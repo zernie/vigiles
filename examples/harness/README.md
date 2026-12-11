@@ -3,8 +3,8 @@
 Run them with the CLI:
 
 ```bash
-npx vigiles test            # the deterministic *.harness.mjs tiers (no API key)
-npx vigiles eval --trials=6 # the real-model *.eval.mjs tiers (keyed)
+npx testbud test            # the deterministic *.harness.mjs tiers (no API key)
+npx testbud eval --trials=6 # the real-model *.eval.mjs tiers (keyed)
 ```
 
 Everything here is documented in the **[harness-testing guide](../../docs/harness-testing.md)**

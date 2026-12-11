@@ -410,7 +410,7 @@ export interface TrifectaContext {
   /**
    * The unit's frontmatter block EXISTS but is not valid YAML.
    *
-   * 🔴 WHY THE DETECTOR NEEDS TO KNOW. vigiles's frontmatter reader is
+   * 🔴 WHY THE DETECTOR NEEDS TO KNOW. testbud's frontmatter reader is
    * deliberately lenient: on a block js-yaml rejects it regex-SALVAGES the
    * fields, so the live PreToolUse rail still has something to enforce. Right
    * for a rail, wrong for a score. Measured 2026-08-08:

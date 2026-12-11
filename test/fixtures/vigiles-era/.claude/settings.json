@@ -1,0 +1,75 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/node_modules/vigiles/dist/hook-entry.js claude-code pre-edit || true"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/node_modules/vigiles/dist/cli.js\" hook-runtime run-program \"${CLAUDE_PROJECT_DIR}/.vigiles/hooks/no-force-push.hook.mjs\"",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/node_modules/vigiles/dist/hook-entry.js claude-code post-edit || true"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo user-hook"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/node_modules/vigiles/dist/hook-entry.js claude-code session-start || echo 'vigiles: its hooks could not start here (not installed, or an error); run npm install, then echo {} | node node_modules/vigiles/dist/hook-entry.js claude-code session-start to see the error'"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PROJECT_DIR}/.vigiles/hook-check.sh\" || exit 0"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "vigiles@vigiles": true
+  },
+  "extraKnownMarketplaces": {
+    "vigiles": {
+      "source": {
+        "source": "github",
+        "repo": "zernie/vigiles"
+      }
+    }
+  }
+}

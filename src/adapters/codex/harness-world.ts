@@ -6,7 +6,7 @@
  *   "trusted"`) and carries the test's user-layer settings. Measured on Codex
  *   0.153.0: without that trust entry, or with `--ignore-user-config`, no
  *   project hook runs and nothing says so. A `projects` key in the settings is
- *   refused: vigiles owns trust in a test run.
+ *   refused: testbud owns trust in a test run.
  * - `declaredExtensions`: none. Codex loads no extension per run, so a copy
  *   cannot declare one this run would fail to deliver.
  * - `observeHooks`: the plain-mode stderr status lines `hook: <Event>`, then
@@ -55,7 +55,7 @@ export function prepareWorld(world: HarnessWorld): PreparedWorld {
     return {
       kind: "adapter-refused",
       harness: HARNESS,
-      why: "settings.projects: a test run's project trust is set by vigiles, for the copy",
+      why: "settings.projects: a test run's project trust is set by testbud, for the copy",
       cure: "drop the projects key; the copy is trusted for every run",
     };
   const codexHome = codexHomeOf(world);

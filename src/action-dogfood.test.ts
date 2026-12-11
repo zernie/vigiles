@@ -7,7 +7,7 @@
  * that; this test can.
  *
  * Both sides are read from their own source of truth, never a list typed here:
- * the accepted commands from `VIGILES_COMMANDS` in action.yml's step (the list
+ * the accepted commands from `TESTBUD_COMMANDS` in action.yml's step (the list
  * the script itself validates against), and the dogfood steps from every
  * workflow file. An exemption is DATA — command → reason — and a stale one (a
  * command the Action no longer accepts) fails as well.
@@ -54,7 +54,7 @@ function acceptedCommands(): readonly string[] {
   const action = actionSchema.parse(
     load(readFileSync(join(ROOT, "action.yml"), "utf-8")),
   );
-  const list = action.runs.steps[0]?.env?.["VIGILES_COMMANDS"] ?? "";
+  const list = action.runs.steps[0]?.env?.["TESTBUD_COMMANDS"] ?? "";
   return list.split(" ").filter((c) => c !== "");
 }
 

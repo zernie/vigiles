@@ -7,31 +7,31 @@ import {
 
 describe("parseGitHubRemote", () => {
   it("parses the https form (with and without .git / trailing slash)", () => {
-    expect(parseGitHubRemote("https://github.com/zernie/vigiles.git")).toEqual({
+    expect(parseGitHubRemote("https://github.com/zernie/testbud.git")).toEqual({
       owner: "zernie",
-      repo: "vigiles",
+      repo: "testbud",
     });
-    expect(parseGitHubRemote("https://github.com/zernie/vigiles")).toEqual({
+    expect(parseGitHubRemote("https://github.com/zernie/testbud")).toEqual({
       owner: "zernie",
-      repo: "vigiles",
+      repo: "testbud",
     });
-    expect(parseGitHubRemote("https://github.com/zernie/vigiles/")).toEqual({
+    expect(parseGitHubRemote("https://github.com/zernie/testbud/")).toEqual({
       owner: "zernie",
-      repo: "vigiles",
+      repo: "testbud",
     });
   });
 
   it("parses the scp-like ssh form (git@github.com:owner/repo)", () => {
-    expect(parseGitHubRemote("git@github.com:zernie/vigiles.git")).toEqual({
+    expect(parseGitHubRemote("git@github.com:zernie/testbud.git")).toEqual({
       owner: "zernie",
-      repo: "vigiles",
+      repo: "testbud",
     });
   });
 
   it("parses the ssh:// form", () => {
     expect(
-      parseGitHubRemote("ssh://git@github.com/zernie/vigiles.git"),
-    ).toEqual({ owner: "zernie", repo: "vigiles" });
+      parseGitHubRemote("ssh://git@github.com/zernie/testbud.git"),
+    ).toEqual({ owner: "zernie", repo: "testbud" });
   });
 
   it("tolerates surrounding whitespace (git config output)", () => {
@@ -68,16 +68,16 @@ describe("parseGitHubRemote", () => {
 
 describe("githubShareLink", () => {
   it("builds the vigiles.sh deep-link", () => {
-    expect(githubShareLink({ owner: "zernie", repo: "vigiles" })).toBe(
-      "https://vigiles.sh/?repo=zernie/vigiles",
+    expect(githubShareLink({ owner: "zernie", repo: "testbud" })).toBe(
+      "https://vigiles.sh/?repo=zernie/testbud",
     );
   });
 });
 
 describe("shareLinkForRemote", () => {
   it("returns the link for a GitHub remote", () => {
-    expect(shareLinkForRemote("git@github.com:zernie/vigiles.git")).toBe(
-      "https://vigiles.sh/?repo=zernie/vigiles",
+    expect(shareLinkForRemote("git@github.com:zernie/testbud.git")).toBe(
+      "https://vigiles.sh/?repo=zernie/testbud",
     );
   });
 

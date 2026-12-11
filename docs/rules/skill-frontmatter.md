@@ -31,7 +31,7 @@ surface deliberate.
 
 | Value              | Behavior                                                          |
 | ------------------ | ----------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) — enforce it on your own skills |
+| `"error"`          | `testbud lint` exits non-zero (2) — enforce it on your own skills |
 | `"warn"` (default) | Prints a recommendation, exits 0                                  |
 | `false`            | Skip the check                                                    |
 

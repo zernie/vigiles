@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // .mjs, not .ts: Node 22.12, the supported floor, strips types only behind a flag, like every sibling here.
 /**
- * check-platform-skips.mjs — the gate a platform CI job (macOS) runs after vitest or `vigiles test --json`:
+ * check-platform-skips.mjs — the gate a platform CI job (macOS) runs after vitest or `testbud test --json`:
  *
- *   node scripts/check-platform-skips.mjs --report <vitest-json | vigiles-test-json> --expected <skip-list.json>
+ *   node scripts/check-platform-skips.mjs --report <vitest-json | testbud-test-json> --expected <skip-list.json>
  *
  * Exits 1 when the run tested less than it claims (an unlisted skip, a stale list entry, a
  * failure, a file that failed to load, nothing passed) or when either file is missing or
@@ -25,7 +25,7 @@ const { values } = parseArgs({
 });
 if (!values.report || !values.expected) {
   console.error(
-    "usage: check-platform-skips.mjs --report <vitest-json | vigiles-test-json> --expected <skip-list.json>",
+    "usage: check-platform-skips.mjs --report <vitest-json | testbud-test-json> --expected <skip-list.json>",
   );
   process.exit(1);
 }

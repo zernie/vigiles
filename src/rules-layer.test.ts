@@ -6,7 +6,7 @@
  * named the directory, so the loader never read it and every text check —
  * `frontmatter-valid`, the rule map — silently saw nothing. An adopter reported
  * five such files arriving in a session labelled "project instructions" while
- * `vigiles lint` did not mention them at all.
+ * `testbud lint` did not mention them at all.
  *
  * The additive promise is tested as hard as the feature: a layout without
  * `rulesDir` must behave EXACTLY as before, and rules must not start counting as
@@ -116,7 +116,7 @@ test("a rule in a SUBDIRECTORY is classified — the dir is read recursively", (
   // 🔴 THE CLASSIFIER USED TO BE FLAT (`<rulesDir>/[^/]+\.md`) WHILE THE LOADER
   // WALKED THE DIRECTORY RECURSIVELY, so a nested rule was READ into the file
   // map and classified as nothing: never frontmatter-checked, never counted,
-  // never weighed (zernie/vigiles#262 §3). Vendor: all `.md` files under a rules
+  // never weighed (zernie/testbud#262 §3). Vendor: all `.md` files under a rules
   // directory are discovered recursively. The depth rule now lives once, in
   // `RULE_FILE_LEAF_RE`, and both readers quote it.
   const dir = withRules((d) => {

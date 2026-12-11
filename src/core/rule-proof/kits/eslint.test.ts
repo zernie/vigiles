@@ -171,10 +171,10 @@ describe("eslintKit", () => {
         cacheDir: "/c",
       }),
     ).toMatchObject({
-      configPath: "/r/.vigiles-rule-proof.config.mjs",
+      configPath: "/r/.testbud-rule-proof.config.mjs",
       args: [
         "--config",
-        "/r/.vigiles-rule-proof.config.mjs",
+        "/r/.testbud-rule-proof.config.mjs",
         "--format",
         "json",
         "src/a.js",

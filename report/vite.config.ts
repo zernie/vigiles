@@ -5,8 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 
 // Build the report to ONE self-contained index.html (all JS+CSS inlined) — the
-// template the vigiles CLI fills with an AuditReport. No external assets, so the
-// emitted vigiles-report.html opens offline by double-click.
+// template the testbud CLI fills with an AuditReport. No external assets, so the
+// emitted testbud-report.html opens offline by double-click.
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {

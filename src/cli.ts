@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
 /**
- * The `vigiles` bin — a DISPATCHER SHIM, and deliberately almost empty.
+ * The `testbud` bin — a DISPATCHER SHIM, and deliberately almost empty.
  *
  * ## Why this file has no imports
  *
  * `dist/cli.js` is the `bin`, so it is also what the harness spawns for
- * `vigiles hook-runtime run-program <file>` — a compiled hook's decision, which
+ * `testbud hook-runtime run-program <file>` — a compiled hook's decision, which
  * runs on EVERY matching tool call. The output is CommonJS, where a top-level
  * `import` becomes a top-level `require` that resolves BEFORE argv is read. The
  * verb barrel (`./cli-main.js`) has ~85 of them: the report template loader, the
@@ -37,8 +37,8 @@
  *
  * ## What must not change
  *
- * The emitted command `npx vigiles hook-runtime run-program <file>` is byte-for-byte
- * what `vigiles compile` has already written into users' `.claude/settings.json`
+ * The emitted command `npx testbud hook-runtime run-program <file>` is byte-for-byte
+ * what `testbud compile` has already written into users' `.claude/settings.json`
  * and `.codex/config.toml`, and it is covered by the SHA stamp beside each hook.
  * Renaming it — or moving the bin off `dist/cli.js` — breaks a contract that
  * lives in other people's repositories. It is a fast path THROUGH the same
@@ -52,12 +52,12 @@
 
 /**
  * Print a top-level failure the way the CLI always has: the MESSAGE, not a raw
- * stack (dogfood C2); `VIGILES_DEBUG=1` for the stack when diagnosing an
+ * stack (dogfood C2); `TESTBUD_DEBUG=1` for the stack when diagnosing an
  * internal bug. Duplicated here rather than imported, because importing it would
  * load the thing this file exists not to load.
  */
 function die(e: unknown): never {
-  if (process.env.VIGILES_DEBUG && e instanceof Error && e.stack) {
+  if (process.env.TESTBUD_DEBUG && e instanceof Error && e.stack) {
     console.error(e.stack);
   } else {
     console.error(`✗ ${e instanceof Error ? e.message : String(e)}`);
@@ -75,9 +75,9 @@ interface StubAnswer {
 /**
  * Any failure on the stub path — a log the agent's shell cannot append to, a
  * rules file that does not parse — is a MISS to the caller: the same neutral
- * line and code as a call no rule answers. A vigiles error line or stack would
+ * line and code as a call no rule answers. A testbud error line or stack would
  * tell the model it is in a test, and a call that could not be logged must never
- * read as answered. `VIGILES_DEBUG=1` shows the cause.
+ * read as answered. `TESTBUD_DEBUG=1` shows the cause.
  */
 async function stubAnswer(
   root: string,
@@ -95,7 +95,7 @@ async function stubAnswer(
       },
     });
   } catch (e) {
-    if (process.env.VIGILES_DEBUG)
+    if (process.env.TESTBUD_DEBUG)
       console.error(e instanceof Error && e.stack ? e.stack : String(e));
     return {
       stdout: "",
@@ -118,7 +118,7 @@ async function runStubCommand(raw: readonly string[]): Promise<void> {
   const [root, name, ...argv] = raw;
   if (root === undefined || name === undefined) {
     console.error(
-      "vigiles hook-runtime stub: emitted into a tool-stub shim by the eval tier, never typed by hand.",
+      "testbud hook-runtime stub: emitted into a tool-stub shim by the eval tier, never typed by hand.",
     );
     process.exit(2);
   }
@@ -142,14 +142,14 @@ async function reportRuntimeLoadFailure(
 ): Promise<void> {
   const why = e instanceof Error ? e.message : String(e);
   const fix =
-    "reinstall vigiles (npm ci), or rebuild it if this is the vigiles repository (npm run build)";
+    "reinstall testbud (npm ci), or rebuild it if this is the testbud repository (npm run build)";
   const exit = await import("./core/hook-exit.js").then(
     ({ failed, failureLine, hookExitCode }) => {
       const outcome = failed(`the hook runtime did not load: ${why}`, fix);
       return { line: failureLine(file, outcome), code: hookExitCode(outcome) };
     },
     () => ({
-      line: `vigiles: hook runtime failed — it did not load: ${why.replace(/\s*\n\s*/g, " ")}. Fix: ${fix}.`,
+      line: `testbud: hook runtime failed — it did not load: ${why.replace(/\s*\n\s*/g, " ")}. Fix: ${fix}.`,
       code: 1,
     }),
   );

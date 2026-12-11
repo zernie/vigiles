@@ -1,4 +1,4 @@
-<!-- vigiles:ignore-file -->
+<!-- testbud:ignore-file -->
 
 # Ecosystem-benchmark — archived canonical runs (the data behind FINDINGS)
 
@@ -54,5 +54,5 @@ number has an error bar.
 
 **Method:** the benchmark methodology notes (kept outside this repo)
 (the metric triple — bill / target / blast-radius — + significance, affordability).
-**Reproduce:** `VIGILES_SKILLS=… VIGILES_TASK_NAMES=… VIGILES_TRIALS=… VIGILES_MODEL=… node bench/ecosystem/benchmark.mjs`
+**Reproduce:** `TESTBUD_SKILLS=… TESTBUD_TASK_NAMES=… TESTBUD_TRIALS=… TESTBUD_MODEL=… node bench/ecosystem/benchmark.mjs`
 (real-model, runs on the Pro/Max subscription, `apiKeySource:"none"`).

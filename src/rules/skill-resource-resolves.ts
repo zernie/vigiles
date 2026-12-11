@@ -3,7 +3,7 @@
  * (`scripts/…`, `references/…`, `assets/…`, or a relative markdown link with an
  * extension) that is not beside the SKILL.md: the agent reads the instruction
  * and gets nothing. The first rule that is a module of its own (PR #387); the
- * rest follow in vigiles#390.
+ * rest follow in testbud#390.
  *
  * The DETECTOR is a domain capability and stays in core
  * (`skillResourceIssues`, run once per skill by the scan, shared by `lint` and
@@ -12,7 +12,7 @@
  *
  * In the `experimental` group: measured precision 44% on public repositories,
  * below the bar a graded check must clear — so it is off by default, never in
- * the audit score, and on at `warn` through `vigiles:experimental`. A ref that
+ * the audit score, and on at `warn` through `testbud:experimental`. A ref that
  * misses beside the SKILL.md but exists at the repository root is a NOTE
  * (#382): it works inside this repository and breaks once the skill is
  * installed elsewhere, so it is printed and never counted. See

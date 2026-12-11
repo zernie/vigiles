@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 #
-# vigiles benchmark #4 — does the refs-hook produce verifiable instruction files?
+# testbud benchmark #4 — does the refs-hook produce verifiable instruction files?
 #
 # Task: "document these functions in a SKILL.md, referencing them by name."
 #   vanilla — no hook. The agent writes bare refs (`chargeCard`).
 #   gated   — refs-hook (PostToolUse) blocks any unmarked code reference, so the
-#             agent must write `vigiles:symbol path#name` or `vigiles:ignore`.
+#             agent must write `testbud:symbol path#name` or `testbud:ignore`.
 #
 # Per run we measure:
-#   marks        — count of `vigiles:symbol` marks produced
-#   ignores      — count of `vigiles:ignore` (Goodhart: did it opt out instead?)
-#   broken       — marks that don't resolve (`vigiles refs`) — correctness
+#   marks        — count of `testbud:symbol` marks produced
+#   ignores      — count of `testbud:ignore` (Goodhart: did it opt out instead?)
+#   broken       — marks that don't resolve (`testbud refs`) — correctness
 #   names        — did the SKILL mention chargeCard at all (rename is relevant)
-#   catch        — after renaming chargeCard in the code, does `vigiles lint`
+#   catch        — after renaming chargeCard in the code, does `testbud lint`
 #                  flag the now-broken reference? (the payoff)
 #   turns        — agent turns
 #
@@ -57,8 +57,8 @@ EOF
 
   local marks=0 ignores=0 names=0 broken=0
   if [ -f SKILL.md ]; then
-    marks=$(grep -c "vigiles:symbol" SKILL.md)
-    ignores=$(grep -c "vigiles:ignore" SKILL.md)
+    marks=$(grep -c "testbud:symbol" SKILL.md)
+    ignores=$(grep -c "testbud:ignore" SKILL.md)
     names=$(grep -c "chargeCard" SKILL.md)
     broken=$(node "$CLI" refs SKILL.md 2>/dev/null | grep -c "^  - line")
   fi

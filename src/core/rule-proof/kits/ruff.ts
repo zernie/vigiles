@@ -200,7 +200,7 @@ export const ruffKit: ProofKit<RuffReading> = {
   // The config sits in the repository, so a relative `extend` in the settings
   // resolves against the repository as it would in the repository's own file.
   invocation: (reading, files, { dir }) => {
-    const configPath = join(dir, ".vigiles-rule-proof.ruff.toml");
+    const configPath = join(dir, ".testbud-rule-proof.ruff.toml");
     return {
       configPath,
       configText: ruffConfigToml(reading.settings),

@@ -6,7 +6,7 @@ import { cosmiconfigSync } from "cosmiconfig";
 // import and this module is on the CLI's barrel. Two measured facts settle it.
 //
 // (1) It does not reach the HOT rail at all. A compiled hook's decision
-//     (`vigiles hook-runtime run-program`) never loads the verb barrel — the
+//     (`testbud hook-runtime run-program`) never loads the verb barrel — the
 //     dispatcher shim in `src/cli.ts` branches before it, and
 //     `src/hook-runtime-graph.test.ts` fails the day that stops being true — so
 //     it never loads this file, lazily or otherwise.
@@ -29,7 +29,7 @@ import {
   DEFAULT_RULE_MARKERS,
   formatConfigIssues,
   type ConfigSet,
-  VigilesConfigError,
+  TestbudConfigError,
 } from "./config-schema.js";
 import {
   REPLACED_KEYS,
@@ -47,7 +47,7 @@ import type {
   FileResult,
   ValidatePathsResult,
   RulesConfig,
-  VigilesConfig,
+  TestbudConfig,
   HarnessDeclaration,
   MarkerType,
   ParseOptions,
@@ -65,7 +65,7 @@ export type {
   FileResult,
   ValidatePathsResult,
   RulesConfig,
-  VigilesConfig,
+  TestbudConfig,
   HarnessDeclaration,
   MarkerType,
   ParseOptions,
@@ -79,7 +79,7 @@ export type {
 // ---------------------------------------------------------------------------
 
 const GUIDANCE_RE = /\*\*Guidance only\*\*/;
-const DISABLE_RE = /<!--\s*vigiles-disable\s*-->/;
+const DISABLE_RE = /<!--\s*testbud-disable\s*-->/;
 const RULE_HEADER_RE = /^###\s+(.+)$/;
 const CHECKBOX_RE = /^- \[([ xX])\]\s+(.+)$/;
 
@@ -87,7 +87,7 @@ const CHECKBOX_RE = /^- \[([ xX])\]\s+(.+)$/;
 // Default config
 // ---------------------------------------------------------------------------
 
-// The instruction filenames vigiles recognizes when no dialect is injected — a
+// The instruction filenames testbud recognizes when no dialect is injected — a
 // validator-level default, not a harness dialect (the concrete dialects live in
 // the adapters; an injected ValidateOptions.dialect overrides this).
 //
@@ -115,7 +115,7 @@ export function configDefaults<C>(
   const parsed = set.parse({}, presets);
   if (parsed.success) return parsed.data;
   /* v8 ignore next -- `{}` with known presets always parses */
-  throw new VigilesConfigError(
+  throw new TestbudConfigError(
     formatConfigIssues(set.schema, parsed.error.issues).join("\n"),
   );
 }
@@ -137,15 +137,15 @@ export function findInstructionFiles(
 // ---------------------------------------------------------------------------
 
 /**
- * `.vigilesrc.json` as the user wrote it — before defaults and presets — found
+ * `.testbudrc.json` as the user wrote it — before defaults and presets — found
  * by the same search {@link loadConfig} makes; undefined when there is none or
  * it cannot be read. For the one question a parsed config cannot answer: did
  * the user's OWN config set a key, or did a default fill it in?
  */
 export function readRawConfig(searchFrom?: string): unknown {
   try {
-    const explorer = cosmiconfigSync("vigiles", {
-      searchPlaces: [".vigilesrc.json"],
+    const explorer = cosmiconfigSync("testbud", {
+      searchPlaces: [".testbudrc.json"],
       mergeSearchPlaces: false,
     });
     return explorer.search(searchFrom)?.config;
@@ -172,7 +172,7 @@ function warnOnce(lines: readonly string[]): void {
 }
 
 /**
- * Read and VALIDATE `.vigilesrc.json`.
+ * Read and VALIDATE `.testbudrc.json`.
  *
  * 🔴 `searchFrom` IS NOT A CONVENIENCE. cosmiconfig defaults to the process's
  * working directory and walks up — right for a CLI verb, where the user is
@@ -193,7 +193,7 @@ function warnOnce(lines: readonly string[]): void {
  * same lines to stderr and carry on with the defaults.
  *
  * The two hook rails are `refsHookCommand` and `evalLockNudgeHookCommand`
- * (`vigiles hook-runtime refs` / `eval-lock-nudge`, both registered as
+ * (`testbud hook-runtime refs` / `eval-lock-nudge`, both registered as
  * PostToolUse `Edit|Write` in `.claude-plugin/plugin.json`). Every other reader
  * is a verb.
  *
@@ -214,7 +214,7 @@ export function loadConfig<C>(
     onInvalid?: "throw" | "warn";
     /** Presets applied on top of the file's own (`--preset=`), see
      * `ConfigSet.parse`. Applied to the defaults too, so they work in a repo
-     * with no `.vigilesrc.json` at all. */
+     * with no `.testbudrc.json` at all. */
     presets?: readonly string[];
   }> = {},
 ): C {
@@ -253,7 +253,7 @@ export function loadConfig<C>(
     if (parsed.success) return parsed.data;
     problems.push(...formatConfigIssues(set.schema, parsed.error.issues));
   }
-  if (onInvalid === "throw") throw new VigilesConfigError(problems.join("\n"));
+  if (onInvalid === "throw") throw new TestbudConfigError(problems.join("\n"));
   for (const line of problems) console.warn(`⚠ ${line}`);
   console.warn("⚠ Using default configuration.");
   return fallback();
@@ -408,7 +408,7 @@ export function validate(
   const errors: ValidationError[] = [];
   const warnings: ValidationError[] = [];
   const disableComment =
-    /<!--\s*vigiles-disable\s+require-instructions-spec\s*-->/;
+    /<!--\s*testbud-disable\s+require-instructions-spec\s*-->/;
 
   if (filePath) {
     const basename = pathBasename(filePath);
@@ -418,9 +418,9 @@ export function validate(
 
     // --- require-instructions-spec (CLAUDE.md / AGENTS.md) ---
     // NARROW: only a `.spec.ts` sibling satisfies it. The rule name says "spec",
-    // so inline `<!-- vigiles:enforce -->` / `vigiles:` frontmatter do NOT count
+    // so inline `<!-- testbud:enforce -->` / `testbud:` frontmatter do NOT count
     // (a user on inline mode keeps this rule off — it's a workflow-tier opt-in).
-    // `vigiles init` auto-adopts every instruction file into a spec, so this is
+    // `testbud init` auto-adopts every instruction file into a spec, so this is
     // green by construction after setup.
     const specSeverity = activeRules["require-instructions-spec"];
     const specFinding = isInstruction

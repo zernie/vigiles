@@ -32,9 +32,9 @@ import { RULES, RULE_GROUPS } from "../rules/index.js";
 
 /** The config built over the shipped rule set, as the CLI builds it. */
 const CONFIG = configFor(RULES, RULE_GROUPS);
-const parseVigilesConfig = (raw: unknown, extra?: readonly string[]) =>
+const parseTestbudConfig = (raw: unknown, extra?: readonly string[]) =>
   CONFIG.parse(raw, extra);
-const vigilesConfigSchema = {
+const testbudConfigSchema = {
   safeParse: (raw: unknown) => CONFIG.parse(raw),
   parse: (raw: unknown) => {
     const r = CONFIG.parse(raw);
@@ -51,10 +51,10 @@ const presetRules = presetRulesOf(RULES, RULE_GROUPS);
 /** The rules each preset sets, read off the groups. */
 const idsIn = (preset: string) =>
   RULES.map((r) => r.id).filter((id) => id in presetRules(preset));
-const RECOMMENDED_RULES = idsIn("vigiles:recommended");
+const RECOMMENDED_RULES = idsIn("testbud:recommended");
 /** Each rule's shipped default, as the parsed config spells it. */
 const DEFAULT_OF = defaultSeverities(RULES);
-const EXPERIMENTAL_RULES = idsIn("vigiles:experimental");
+const EXPERIMENTAL_RULES = idsIn("testbud:experimental");
 import { makeTmpDir, cleanupTmpDir } from "./test-utils.js";
 
 /** A rule that takes a plain severity and no options. */
@@ -65,7 +65,7 @@ import { join } from "node:path";
 
 /** The formatted problems for a config, or `[]` when it parses. */
 function problems(config: unknown): string[] {
-  const r = vigilesConfigSchema.safeParse(config);
+  const r = testbudConfigSchema.safeParse(config);
   return r.success ? [] : formatConfigIssues(r.error.issues);
 }
 
@@ -75,7 +75,7 @@ function problems(config: unknown): string[] {
 
 test("the new harness shape parses, with and without roots", () => {
   assert.deepEqual(
-    vigilesConfigSchema.parse({
+    testbudConfigSchema.parse({
       harnesses: { "claude-code": { roots: [".ai"] }, codex: {} },
     }).harnesses,
     { "claude-code": { roots: [".ai"] }, codex: {} },
@@ -89,7 +89,7 @@ test("the new harness shape parses, with and without roots", () => {
  * language guarantee nobody re-reads.
  */
 test("declaration order survives parsing", () => {
-  const parsed = vigilesConfigSchema.parse({
+  const parsed = testbudConfigSchema.parse({
     harnesses: { codex: {}, "claude-code": { roots: [".ai"] } },
   });
   assert.deepEqual(Object.keys(parsed.harnesses ?? {}), [
@@ -102,7 +102,7 @@ test("an unknown key inside a harness declaration is refused", () => {
   // The accepted spelling first, so this cannot pass by refusing everything.
   assert.deepEqual(problems({ harnesses: { codex: { roots: [".ai"] } } }), []);
   assert.deepEqual(problems({ harnesses: { codex: { root: ".ai" } } }), [
-    '.vigilesrc.json: unknown key "root" in harnesses.codex. Did you mean "roots"?',
+    '.testbudrc.json: unknown key "root" in harnesses.codex. Did you mean "roots"?',
   ]);
 });
 
@@ -110,7 +110,7 @@ test("an unknown key inside a harness declaration is refused", () => {
  * 🔴 `$schema` IS ACCEPTED, AND STRICTNESS IS STILL ON — the two halves of one
  * fix, asserted together because either alone is a different bug.
  *
- * The first half is the defect: the tool publishes `dist/vigilesrc.schema.json`
+ * The first half is the defect: the tool publishes `dist/testbudrc.schema.json`
  * for editors, whose own `$id` is the unpkg URL a reader pastes, and the
  * documented way to point a document at a JSON Schema — a `"$schema"` key —
  * exited 2 with `unknown key "$schema"`. The second half is what stops the fix
@@ -119,22 +119,22 @@ test("an unknown key inside a harness declaration is refused", () => {
  */
 test("$schema is accepted and ignored, while a genuinely unknown key still fails", () => {
   const withPointer = {
-    $schema: "https://unpkg.com/vigiles/dist/vigilesrc.schema.json",
+    $schema: "https://unpkg.com/testbud/dist/testbudrc.schema.json",
     harnesses: { "claude-code": { roots: [".ai"] } },
   };
   assert.deepEqual(problems(withPointer), []);
   // Accepted, not acted on: the rest parses exactly as it would without it.
-  assert.deepEqual(vigilesConfigSchema.parse(withPointer).harnesses, {
+  assert.deepEqual(testbudConfigSchema.parse(withPointer).harnesses, {
     "claude-code": { roots: [".ai"] },
   });
 
   // The other half. A neighbouring `$`-prefixed key is NOT excused, and neither
   // is an ordinary typo — strictness is intact, exactly one key wider.
   assert.deepEqual(problems({ $schemas: "x" }), [
-    '.vigilesrc.json: unknown key "$schemas" in (top level). Did you mean "$schema"?',
+    '.testbudrc.json: unknown key "$schemas" in (top level). Did you mean "$schema"?',
   ]);
   assert.deepEqual(problems({ harnessez: {} }), [
-    '.vigilesrc.json: unknown key "harnessez" in (top level). Did you mean "harnesses"?',
+    '.testbudrc.json: unknown key "harnessez" in (top level). Did you mean "harnesses"?',
   ]);
 });
 
@@ -165,7 +165,7 @@ test("an unknown harness NAME passes the schema — the registry owns that", () 
 
 test("a bare string is a one-element list, not a string spread char-by-char", () => {
   assert.deepEqual(
-    vigilesConfigSchema.parse({ harnesses: { codex: { roots: ".ai" } } })
+    testbudConfigSchema.parse({ harnesses: { codex: { roots: ".ai" } } })
       .harnesses?.codex.roots,
     [".ai"],
   );
@@ -185,7 +185,7 @@ test("a bare string is a one-element list, not a string spread char-by-char", ()
  */
 test("an unknown key suggests the near-miss instead of listing every candidate", () => {
   assert.deepEqual(problems({ rules: { "spec-ref": "error" } }), [
-    '.vigilesrc.json: unknown key "spec-ref" in rules. Did you mean "spec-refs"?',
+    '.testbudrc.json: unknown key "spec-ref" in rules. Did you mean "spec-refs"?',
   ]);
   const far = problems({ rules: { zzzzzzzzzzzz: "warn" } });
   assert.equal(far.length, 1);
@@ -199,7 +199,7 @@ test("an unknown key suggests the near-miss instead of listing every candidate",
 
 test("an unknown top-level key names the near-miss", () => {
   assert.deepEqual(problems({ harnessez: {} }), [
-    '.vigilesrc.json: unknown key "harnessez" in (top level). Did you mean "harnesses"?',
+    '.testbudrc.json: unknown key "harnessez" in (top level). Did you mean "harnesses"?',
   ]);
 });
 
@@ -212,21 +212,21 @@ test("an unknown top-level key names the near-miss", () => {
  */
 test("a bad value collapses the union cascade into one line", () => {
   assert.deepEqual(problems({ rules: { [PLAIN]: "errr" } }), [
-    `.vigilesrc.json: rules.${PLAIN} is not one of the accepted values ` +
+    `.testbudrc.json: rules.${PLAIN} is not one of the accepted values ` +
       '("warn", "error", false, "off", 0, 1, 2, true).',
   ]);
 });
 
 test("two problems are two lines, neither hiding the other", () => {
   assert.deepEqual(problems({ harnessez: {}, bundels: "all" }), [
-    '.vigilesrc.json: unknown key "harnessez" in (top level). Did you mean "harnesses"?',
-    '.vigilesrc.json: unknown key "bundels" in (top level). Did you mean "bundles"?',
+    '.testbudrc.json: unknown key "harnessez" in (top level). Did you mean "harnesses"?',
+    '.testbudrc.json: unknown key "bundels" in (top level). Did you mean "bundles"?',
   ]);
 });
 
 test("a wrong TYPE says what was expected and what arrived", () => {
   assert.deepEqual(problems({ harnesses: ["claude-code"] }), [
-    ".vigilesrc.json: harnesses — Invalid input: expected record, received array.",
+    ".testbudrc.json: harnesses — Invalid input: expected record, received array.",
   ]);
 });
 
@@ -242,7 +242,7 @@ test("a wrong TYPE says what was expected and what arrived", () => {
  * shows.
  */
 test("an empty config parses to the shipped defaults", () => {
-  const d = vigilesConfigSchema.parse({});
+  const d = testbudConfigSchema.parse({});
   assert.deepEqual(d.files, ["CLAUDE.md"]);
   assert.deepEqual(d.ruleMarkers, ["headings", "checkboxes"]);
   assert.equal(d.rules["spec-refs"], "error");
@@ -253,7 +253,7 @@ test("an empty config parses to the shipped defaults", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Presets — `"extends": "vigiles:recommended"` (the ESLint model)
+// Presets — `"extends": "testbud:recommended"` (the ESLint model)
 // ---------------------------------------------------------------------------
 
 /**
@@ -262,12 +262,12 @@ test("an empty config parses to the shipped defaults", () => {
  * every rule's built-in default is `warn`. A repo set up before a rule joined
  * that group therefore never got it from an upgrade: the nine lines were a
  * snapshot of the group on the day `init` ran (#338). A preset is read at load
- * time, so a repo that extends it follows the group as vigiles ships it.
+ * time, so a repo that extends it follows the group as testbud ships it.
  */
-test("extends vigiles:recommended raises exactly the preset's rules, capped at their ceiling", () => {
-  const r = parseVigilesConfig({ extends: "vigiles:recommended" });
+test("extends testbud:recommended raises exactly the preset's rules, capped at their ceiling", () => {
+  const r = parseTestbudConfig({ extends: "testbud:recommended" });
   assert.ok(r.success, "the preset name parses");
-  const set = presetRules("vigiles:recommended");
+  const set = presetRules("testbud:recommended");
   for (const name of RECOMMENDED_RULES) {
     assert.equal(
       r.data.rules[name],
@@ -280,12 +280,12 @@ test("extends vigiles:recommended raises exactly the preset's rules, capped at t
   // A rule outside the preset keeps its built-in default.
   assert.equal(r.data.rules["unmarked-refs"], "warn");
   assert.equal(r.data.rules["doc-refs"], false);
-  assert.equal(r.data.extends, "vigiles:recommended");
+  assert.equal(r.data.extends, "testbud:recommended");
 });
 
 test("an explicit rules entry overrides the preset, in both directions", () => {
-  const r = parseVigilesConfig({
-    extends: "vigiles:recommended",
+  const r = parseTestbudConfig({
+    extends: "testbud:recommended",
     rules: { "hook-events": "warn", "description-overlap": "off" },
   });
   assert.ok(r.success);
@@ -295,7 +295,7 @@ test("an explicit rules entry overrides the preset, in both directions", () => {
 });
 
 test("without extends, no rule moves off its built-in default", () => {
-  const r = parseVigilesConfig({});
+  const r = parseTestbudConfig({});
   assert.ok(r.success);
   for (const name of RECOMMENDED_RULES) {
     assert.equal(
@@ -307,26 +307,26 @@ test("without extends, no rule moves off its built-in default", () => {
 });
 
 test("an unknown preset name is refused, naming the ones that exist", () => {
-  const r = parseVigilesConfig({ extends: "vigiles:recomended" });
+  const r = parseTestbudConfig({ extends: "testbud:recomended" });
   assert.ok(!r.success);
   assert.deepEqual(formatConfigIssues(r.error.issues), [
-    '.vigilesrc.json: extends is not one of the accepted values ("vigiles:recommended", "vigiles:experimental", array).',
+    '.testbudrc.json: extends is not one of the accepted values ("testbud:recommended", "testbud:experimental", array).',
   ]);
 });
 
 // ---------------------------------------------------------------------------
-// The experimental group — `vigiles:experimental` and `--preset=`
+// The experimental group — `testbud:experimental` and `--preset=`
 // ---------------------------------------------------------------------------
 
 test("an experimental rule is OFF by default", () => {
-  const r = parseVigilesConfig({});
+  const r = parseTestbudConfig({});
   assert.ok(r.success);
   for (const name of EXPERIMENTAL_RULES)
     assert.equal(r.data.rules[name], false, `${name} is off by default`);
 });
 
-test("extends vigiles:experimental turns the group on at warn — never error", () => {
-  const r = parseVigilesConfig({ extends: "vigiles:experimental" });
+test("extends testbud:experimental turns the group on at warn — never error", () => {
+  const r = parseTestbudConfig({ extends: "testbud:experimental" });
   assert.ok(r.success);
   for (const name of EXPERIMENTAL_RULES)
     assert.equal(r.data.rules[name], "warn", `${name} on at warn`);
@@ -340,34 +340,34 @@ test("extends vigiles:experimental turns the group on at warn — never error", 
 });
 
 test("extends takes a list: both presets apply, and rules still win", () => {
-  const r = parseVigilesConfig({
-    extends: ["vigiles:recommended", "vigiles:experimental"],
+  const r = parseTestbudConfig({
+    extends: ["testbud:recommended", "testbud:experimental"],
     rules: { "skill-resource-resolves": "off" },
   });
   assert.ok(r.success);
   assert.equal(r.data.rules["hook-events"], "error");
   assert.equal(r.data.rules["skill-resource-resolves"], false, "rules win");
   assert.deepEqual(r.data.extends, [
-    "vigiles:recommended",
-    "vigiles:experimental",
+    "testbud:recommended",
+    "testbud:experimental",
   ]);
 });
 
 test("a preset passed on top (--preset=) adds to the file's own, under its rules", () => {
-  const onTop = parseVigilesConfig({ extends: "vigiles:recommended" }, [
-    "vigiles:experimental",
+  const onTop = parseTestbudConfig({ extends: "testbud:recommended" }, [
+    "testbud:experimental",
   ]);
   assert.ok(onTop.success);
   assert.equal(onTop.data.rules["hook-events"], "error", "file's preset kept");
   assert.equal(onTop.data.rules["skill-resource-resolves"], "warn", "added");
   assert.equal(
     onTop.data.extends,
-    "vigiles:recommended",
+    "testbud:recommended",
     "the parsed extends stays what the file says",
   );
-  const userOff = parseVigilesConfig(
+  const userOff = parseTestbudConfig(
     { rules: { "skill-resource-resolves": "off" } },
-    ["vigiles:experimental"],
+    ["testbud:experimental"],
   );
   assert.ok(userOff.success);
   assert.equal(
@@ -375,9 +375,9 @@ test("a preset passed on top (--preset=) adds to the file's own, under its rules
     false,
     "an explicit rules entry beats a command-line preset",
   );
-  const userError = parseVigilesConfig(
+  const userError = parseTestbudConfig(
     { rules: { "skill-resource-resolves": "error" } },
-    ["vigiles:experimental"],
+    ["testbud:experimental"],
   );
   assert.ok(userError.success);
   assert.equal(
@@ -390,19 +390,19 @@ test("a preset passed on top (--preset=) adds to the file's own, under its rules
 test("parsePresetFlags: short or prefixed names, comma lists, repeats", () => {
   assert.deepEqual(
     parsePresetFlags(["experimental"]),
-    Result.succeed(["vigiles:experimental"]),
+    Result.succeed(["testbud:experimental"]),
   );
   assert.deepEqual(
-    parsePresetFlags(["vigiles:experimental"]),
-    Result.succeed(["vigiles:experimental"]),
+    parsePresetFlags(["testbud:experimental"]),
+    Result.succeed(["testbud:experimental"]),
   );
   assert.deepEqual(
     parsePresetFlags(["recommended,experimental"]),
-    Result.succeed(["vigiles:recommended", "vigiles:experimental"]),
+    Result.succeed(["testbud:recommended", "testbud:experimental"]),
   );
   assert.deepEqual(
     parsePresetFlags(["experimental", "experimental"]),
-    Result.succeed(["vigiles:experimental"]),
+    Result.succeed(["testbud:experimental"]),
   );
   assert.deepEqual(parsePresetFlags([]), Result.succeed([]));
 });
@@ -412,7 +412,7 @@ test("parsePresetFlags: an unknown or empty name is refused with the valid names
   assert.ok(Result.isFailure(strict));
   assert.match(strict.failure, /--preset: unknown preset "strict"/);
   // The message is the SAME enum's as the config validator's.
-  assert.match(strict.failure, /"vigiles:recommended"\|"vigiles:experimental"/);
+  assert.match(strict.failure, /"testbud:recommended"\|"testbud:experimental"/);
   assert.match(strict.failure, /Known: recommended, experimental\./);
   const empty = parsePresetFlags([""]);
   assert.ok(Result.isFailure(empty));
@@ -420,8 +420,8 @@ test("parsePresetFlags: an unknown or empty name is refused with the valid names
 });
 
 test("a bad rule value under a preset is still the rule's own error", () => {
-  const r = parseVigilesConfig({
-    extends: "vigiles:recommended",
+  const r = parseTestbudConfig({
+    extends: "testbud:recommended",
     rules: { "hook-events": "errr" },
   });
   assert.ok(!r.success);
@@ -451,14 +451,14 @@ test("context-creep takes a bare severity, or [severity, { limits, max }]", () =
       JSON.stringify(value),
     );
   }
-  const parsed = vigilesConfigSchema.parse({
+  const parsed = testbudConfigSchema.parse({
     rules: { "context-creep": ["error", { max: 40_000 }] },
   });
   assert.deepEqual(parsed.rules?.["context-creep"], ["error", { max: 40_000 }]);
 });
 
 test("context-creep keeps its default when unset", () => {
-  assert.equal(vigilesConfigSchema.parse({}).rules?.["context-creep"], "error");
+  assert.equal(testbudConfigSchema.parse({}).rules?.["context-creep"], "error");
 });
 
 test("context-creep max and each limit must be a positive integer — each bad value names its key", () => {
@@ -497,32 +497,32 @@ test('[false, { max }] is refused — an "off" rule has no ceiling to hold', () 
 });
 
 // ---------------------------------------------------------------------------
-// `compile-budget` in `vigiles:recommended` (#350) — one preset, no second tier
+// `compile-budget` in `testbud:recommended` (#350) — one preset, no second tier
 // ---------------------------------------------------------------------------
 
 test("compile-budget defaults to warn, and recommended gates it", () => {
-  const plain = parseVigilesConfig({});
+  const plain = parseTestbudConfig({});
   assert.ok(plain.success);
   assert.equal(plain.data.rules["compile-budget"], "warn");
-  const rec = parseVigilesConfig({ extends: "vigiles:recommended" });
+  const rec = parseTestbudConfig({ extends: "testbud:recommended" });
   assert.ok(rec.success);
   assert.equal(rec.data.rules["compile-budget"], "error");
 });
 
-// `require-instructions-spec` in `vigiles:recommended`: a repo that extends
+// `require-instructions-spec` in `testbud:recommended`: a repo that extends
 // the preset (what `init` writes) gates on a hand-written instruction file; one
 // that opted into nothing keeps it off, since `lint` checks a hand-edited file
 // as it is (#766); an explicit entry still wins.
 test("require-instructions-spec is off by default, and recommended gates it", () => {
-  const plain = parseVigilesConfig({});
+  const plain = parseTestbudConfig({});
   assert.ok(plain.success);
   // Guards: zero-config lint asks no hand-written file for a spec (#766).
   assert.equal(plain.data.rules["require-instructions-spec"], false);
-  const rec = parseVigilesConfig({ extends: "vigiles:recommended" });
+  const rec = parseTestbudConfig({ extends: "testbud:recommended" });
   assert.ok(rec.success);
   assert.equal(rec.data.rules["require-instructions-spec"], "error");
-  const off = parseVigilesConfig({
-    extends: "vigiles:recommended",
+  const off = parseTestbudConfig({
+    extends: "testbud:recommended",
     rules: { "require-instructions-spec": "off" },
   });
   assert.ok(off.success);
@@ -530,7 +530,7 @@ test("require-instructions-spec is off by default, and recommended gates it", ()
 });
 
 test("compile-budget takes its thresholds as rule options", () => {
-  const r = parseVigilesConfig({
+  const r = parseTestbudConfig({
     rules: {
       "compile-budget": ["error", { maxRulesChars: 30000, maxSectionChars: 0 }],
     },
@@ -540,7 +540,7 @@ test("compile-budget takes its thresholds as rule options", () => {
     "error",
     { maxRulesChars: 30000, maxSectionChars: 0 },
   ]);
-  const bad = parseVigilesConfig({
+  const bad = parseTestbudConfig({
     rules: { "compile-budget": ["error", { maxRuleChars: 1 }] },
   });
   assert.ok(!bad.success, "a misspelled threshold is refused, not ignored");
@@ -568,7 +568,7 @@ test("a config naming a folded rule is told which rule reports it now (#361)", (
     [],
   );
   assert.equal(
-    parseVigilesConfig({ rules: { "prefer-compiled-hooks": "warn" } }).success,
+    parseTestbudConfig({ rules: { "prefer-compiled-hooks": "warn" } }).success,
     false,
     "the schema itself no longer accepts it",
   );
@@ -578,7 +578,7 @@ test("loadConfig refuses a folded rule with that message, not 'unknown key'", ()
   const dir = makeTmpDir("folded-rule");
   try {
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ rules: { "prefer-compiled-hooks": false } }),
     );
     assert.throws(() => loadConfig(dir), /folded into "hand-written-hook"/);
@@ -592,11 +592,11 @@ test("loadConfig refuses a folded rule with that message, not 'unknown key'", ()
  * `experimental_define*` API — lint must not push users onto an experimental
  * API. So the rule is OFF, in the base defaults and in the preset, until
  * compiled hooks leave experimental (docs/experimental.md, "When the prefix
- * comes off"). `hook-script-exists` is about lines vigiles wrote, so it gates.
+ * comes off"). `hook-script-exists` is about lines testbud wrote, so it gates.
  */
-test("hand-written-hook is off by default and in vigiles:recommended; hook-script-exists gates", () => {
-  assert.equal(vigilesConfigSchema.parse({}).rules["hand-written-hook"], false);
-  const r = parseVigilesConfig({ extends: "vigiles:recommended" });
+test("hand-written-hook is off by default and in testbud:recommended; hook-script-exists gates", () => {
+  assert.equal(testbudConfigSchema.parse({}).rules["hand-written-hook"], false);
+  const r = parseTestbudConfig({ extends: "testbud:recommended" });
   assert.ok(r.success);
   assert.equal(r.data.rules["hand-written-hook"], false);
   assert.equal(r.data.rules["hook-script-exists"], "error");

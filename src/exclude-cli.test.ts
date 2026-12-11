@@ -1,5 +1,5 @@
 /**
- * `.vigilesrc.json#exclude` reaches EVERY pass that polices the repo (#192) —
+ * `.testbudrc.json#exclude` reaches EVERY pass that polices the repo (#192) —
  * driven through the REAL built CLI (`node dist/cli.js …`) over one fixture repo,
  * in BOTH directions: with `vendored` excluded every verb is clean and exits 0;
  * with `exclude: []` (the control) every row fires. A test that asserted only the
@@ -25,7 +25,7 @@
  *   9  gatherInstructionFiles — audit --json must not carry vendored/CLAUDE.md's text
  *  10  coverage.ts fallback   — unreachable from the CLI (specs are always passed);
  *                               signature-required, exercised by coverage.test.ts
- *  11  discoverScripts        — `vigiles test` must not run the vendored harness
+ *  11  discoverScripts        — `testbud test` must not run the vendored harness
  * Then the explicit-path override: a NAMED excluded path is processed, with the
  * one-line note (rg/tsc semantics, ESLint loudness — never prettier's silence).
  */
@@ -68,13 +68,13 @@ function run(args: string, cwd: string): { out: string; code: number } {
 /** One fixture repo: a live spec + docs + harness at the root, everything that
  * would fire under `vendored/`. `exclude` is the only thing the two copies differ in. */
 function makeFixture(exclude: readonly string[]): string {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-exclude-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-exclude-e2e-"));
   const w = (rel: string, text: string): void => {
     mkdirSync(join(dir, rel, ".."), { recursive: true });
     writeFileSync(join(dir, rel), text);
   };
   w(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: {
         "require-instructions-spec": "error",
@@ -358,12 +358,12 @@ describe("exclude e2e — `audit` and a vendored skill inside the surface dir", 
   let dir: string;
 
   function makeSurfaceFixture(exclude: readonly string[]): string {
-    const d = mkdtempSync(join(tmpdir(), "vigiles-exclude-surface-"));
+    const d = mkdtempSync(join(tmpdir(), "testbud-exclude-surface-"));
     const w = (rel: string, text: string): void => {
       mkdirSync(join(d, rel, ".."), { recursive: true });
       writeFileSync(join(d, rel), text);
     };
-    w(".vigilesrc.json", JSON.stringify({ exclude }));
+    w(".testbudrc.json", JSON.stringify({ exclude }));
     w("package.json", JSON.stringify({ name: "fx", version: "0.0.0" }));
     w("CLAUDE.md", "# fx\n\nrules.\n");
     w(

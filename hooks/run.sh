@@ -4,12 +4,12 @@
 #   bash ${CLAUDE_PLUGIN_ROOT}/hooks/run.sh <harness> <kind>
 #
 # A plugin installs for the user, so its hooks fire in every repository they
-# open. This script only finds the vigiles THIS repository installed and hands
+# open. This script only finds the testbud THIS repository installed and hands
 # the event to that package's own entry, `dist/hook-entry.js <harness> <kind>`,
 # which reads the event, decides and answers. It parses nothing and never calls
 # `npx`, which downloads the latest release where nothing is installed.
 #
-# WHERE IT LOOKS: the nearest `node_modules/vigiles` from the working directory
+# WHERE IT LOOKS: the nearest `node_modules/testbud` from the working directory
 # up to the repository root, the nearest directory holding `.git` (a folder, or
 # a file in a worktree or submodule). That finds an install hoisted to a
 # monorepo's root and ignores one in a directory above the repository, such as
@@ -49,8 +49,8 @@ done
 pkg=
 dir=$PWD
 while :; do
-  if [ -d "$dir/node_modules/vigiles" ]; then
-    pkg=$dir/node_modules/vigiles
+  if [ -d "$dir/node_modules/testbud" ]; then
+    pkg=$dir/node_modules/testbud
     break
   fi
   [ "$dir" = "$boundary" ] && exit 0
@@ -60,12 +60,12 @@ done
 
 entry=$pkg/dist/hook-entry.js
 if [ ! -f "$entry" ]; then
-  echo "vigiles: the installed vigiles ($pkg) has no dist/hook-entry.js, so the plugin's hooks do nothing here; upgrade vigiles." >&2
+  echo "testbud: the installed testbud ($pkg) has no dist/hook-entry.js, so the plugin's hooks do nothing here; upgrade testbud." >&2
   exit 0
 fi
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "vigiles: plugin hook $harness $kind failed — node is not on PATH. Fix: install Node.js, or put it on the PATH Claude Code starts hooks with." >&2
+  echo "testbud: plugin hook $harness $kind failed — node is not on PATH. Fix: install Node.js, or put it on the PATH Claude Code starts hooks with." >&2
   exit 1
 fi
 

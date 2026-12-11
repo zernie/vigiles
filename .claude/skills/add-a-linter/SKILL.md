@@ -1,14 +1,14 @@
 ---
 name: add-a-linter
-description: Add a new linter to vigiles's cross-referencing engine as one cohesive, type-enforced unit — a LinterAdapter in the LINTERS registry, with the conformance test enforcing docs + site parity so no site is forgotten
+description: Add a new linter to testbud's cross-referencing engine as one cohesive, type-enforced unit — a LinterAdapter in the LINTERS registry, with the conformance test enforcing docs + site parity so no site is forgotten
 disable-model-invocation: true
 argument-hint: <linter name, e.g. "biome" or "checkov">
 ---
 
-Add a linter to vigiles's cross-referencing engine (the `enforce("eslint/...")`
+Add a linter to testbud's cross-referencing engine (the `enforce("eslint/...")`
 moat). This is a **contributor** task, not a third-party extension point: the
 `LINTERS` registry is a `Record<BuiltinLinter, LinterAdapter>` — a **closed
-set** baked into core — so a linter is added by editing vigiles itself, and the
+set** baked into core — so a linter is added by editing testbud itself, and the
 type system + the conformance test make the parity **un-forgettable**.
 
 The whole reason this skill exists: a linter used to be smeared across ~7

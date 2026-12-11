@@ -1,6 +1,6 @@
 /**
  * One shared test body, run on every registered harness — RSpec's
- * `shared_examples`, typed so a harness cannot be left out (vigiles#991).
+ * `shared_examples`, typed so a harness cannot be left out (testbud#991).
  *
  * A harness-facing test written for the default harness alone passes while the
  * other harnesses are never asked. `harnessSuite` makes "which harnesses does

@@ -51,7 +51,7 @@ function drift(
   onDisk: string | null,
   say: { readonly missing: string; readonly differs: string },
 ): readonly string[] {
-  const cure = " Run `vigiles compile`.";
+  const cure = " Run `testbud compile`.";
   if (onDisk === null) return [say.missing + cure];
   return bodyOf(onDisk) === bodyOf(file.markdown) ? [] : [say.differs + cure];
 }

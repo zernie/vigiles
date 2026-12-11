@@ -1,17 +1,17 @@
-# `vigiles/eval`
+# `testbud/eval`
 
 The moment you **measure**. This entry holds the runners that drive a real model
 (every one is named `paid_`, because a call can spend money) and the free readers
 that turn their reports into pass or fail.
 
 **For:** people who gate a skill, hook or plugin on a measured number, in CI or
-on a laptop. Eval files are run with `npx vigiles eval`, not with `node`.
+on a laptop. Eval files are run with `npx testbud eval`, not with `node`.
 
-vigiles is an ES module package: `import { assertRates } from "vigiles/eval"`.
-Every entry also has a CommonJS copy, so `require("vigiles/eval")` works too,
+testbud is an ES module package: `import { assertRates } from "testbud/eval"`.
+Every entry also has a CommonJS copy, so `require("testbud/eval")` works too,
 including inside Jest. It needs Node 20.19+ or 22.12+.
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 The guides: [evals](../evals.md),
 [the testing API overview](README.md#picking-a-runner) and
 [harness testing](../harness-testing.md).
@@ -21,13 +21,13 @@ The guides: [evals](../evals.md),
 ### Gate that a skill fires
 
 `assertRates` on a trigger-rate report. The eval file only describes the
-measurement; `vigiles eval` runs it.
+measurement; `testbud eval` runs it.
 
-<!-- vigiles:check -->
+<!-- testbud:check -->
 
 ```ts
-import { defineEval, check, type TriggerRateReport } from "vigiles";
-import { assertRates } from "vigiles/eval";
+import { defineEval, check, type TriggerRateReport } from "testbud";
+import { assertRates } from "testbud/eval";
 
 export default defineEval({
   measureTriggerRate: {
@@ -35,8 +35,8 @@ export default defineEval({
     stubSkillBodies: true,
     prompts: ["...tasks the skill should handle..."],
     irrelevantPrompts: ["...unrelated tasks it should ignore..."],
-    // Loose skills are packaged under the namespace `vigiles-loose-skills`.
-    fired: check.skill("vigiles-loose-skills:greet"),
+    // Loose skills are packaged under the namespace `testbud-loose-skills`.
+    fired: check.skill("testbud-loose-skills:greet"),
     trials: 2,
   },
   // Annotate `report`: an unannotated callback is typed from the first
@@ -47,7 +47,7 @@ export default defineEval({
 ```
 
 `assert` is what makes it a gate. An eval with no `assert` still runs and
-prints its rates, but nothing can fail it: `vigiles eval` lists it as
+prints its rates, but nothing can fail it: `testbud eval` lists it as
 `◦ measured, not gated` with its lowest rate, counts it apart from the passed
 files, and exits 0. `report` needs no annotation: its type follows the
 measurement key you declared.
@@ -56,12 +56,12 @@ measurement key you declared.
 
 An A/B on the same task, then `assertImproves` with `significant: true`. A
 `no-signal` verdict means raise `trials`. Name the `baseline` arm and
-`vigiles eval` prints the verdict of every other arm under the report, whatever
+`testbud eval` prints the verdict of every other arm under the report, whatever
 `assert` gates.
 
 ```ts
-import { defineEval } from "vigiles";
-import { assertImproves } from "vigiles/eval";
+import { defineEval } from "testbud";
+import { assertImproves } from "testbud/eval";
 
 export default defineEval({
   runEval: {
@@ -93,9 +93,9 @@ export default defineEval({
 Record once with `update: true`, commit the file, then gate.
 
 ```ts
-import { assertNoRegression } from "vigiles/eval";
+import { assertNoRegression } from "testbud/eval";
 
-const baseline = ".vigiles/eval-baseline.json";
+const baseline = ".testbud/eval-baseline.json";
 assertNoRegression(report, { baseline, update: true }); // record
 assertNoRegression(report, { baseline, lowerIsBetter: ["cost"] }); // gate
 ```
@@ -104,11 +104,11 @@ assertNoRegression(report, { baseline, lowerIsBetter: ["cost"] }); // gate
 
 `paid_judged` is a check, for a `runEval` scored by `checks`; `paid_judge`
 is the synchronous call for inside a `measure(ctx)` callback. Both run only
-inside a runner (`vigiles eval`); a standalone call refuses.
+inside a runner (`testbud eval`); a standalone call refuses.
 
 ```ts
-import { check, defineEval } from "vigiles";
-import { paid_judged, assertRates } from "vigiles/eval";
+import { check, defineEval } from "testbud";
+import { paid_judged, assertRates } from "testbud/eval";
 
 export default defineEval({
   runEval: {
@@ -157,7 +157,7 @@ defineEval({
   pluginDir: "./my-plugin", //    already-packaged plugin. XOR skillsDir.
   prompts: [...], //              recall set (≥ minPrompts, NCD-diverse)
   irrelevantPrompts: [...], //    precision set (→ falsePositiveRate / precision)
-  fired: check.skill("my-plugin:greet"), // with skillsDir: "vigiles-loose-skills:greet"
+  fired: check.skill("my-plugin:greet"), // with skillsDir: "testbud-loose-skills:greet"
   stubSkillBodies: true, //       stop at SELECTION (frontmatter decides firing)
   fixture: { "path": "contents" }, // seed repo STATE a skill triggers on
   installSet: [otherPluginsOrDirs], // co-install the rest of the harness (release gate)
@@ -180,7 +180,7 @@ defineEval({
   `check.skill("my-plugin:greet")` asks the harness's adapter, so it works on
   every harness. The id is exact: a `pluginDir` skill is `<plugin name>:<skill>`
   (the name in the plugin's manifest), a `skillsDir` skill is
-  `vigiles-loose-skills:<skill>` (the report's `namespace` says which); a function `(t) => boolean` still works. Switching between the
+  `testbud-loose-skills:<skill>` (the report's `namespace` says which); a function `(t) => boolean` still works. Switching between the
   two does not make a recorded lock stale: the lock pins what the model sees, not
   how the script reads the run.
 - **`stubSkillBodies`** — triggering is decided by frontmatter _before_ the body
@@ -191,7 +191,7 @@ defineEval({
   `runEval`: by default a throwaway HOME and a scrubbed environment, in the
   sandbox, and refused where there is none. `inherit: "all"` (with its reason)
   or `sandbox: { dangerouslyUnsandboxed: "<why>" }` runs it on your machine, and is the only way
-  to run an `evalDriver` whose runner vigiles does not start. Neither is a lock
+  to run an `evalDriver` whose runner testbud does not start. Neither is a lock
   input. [Safety](../safety.md#evals) says what each can reach.
 - **Diversity gate** — `minPrompts` (default 10) + an NCD near-duplicate check
   rejects a too-small / copy-pasted prompt set before spending a token.
@@ -211,8 +211,8 @@ defineEval({
 
   |                                               |                                                                                                                                                                                                                                                                        |
   | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | **It is pinned, not merely passed**           | The harness also reads `CLAUDE_CODE_EFFORT_LEVEL`, and that env var outranks the flag. vigiles sets it for the run — and **deletes an inherited one when you omit `effort`** — so an exported value in your shell can never silently become the budget a lock records. |
-  | **A value the harness rejects fails the run** | It does not fail on a bad level; it warns and quietly uses its default. vigiles turns that warning into an error, because a number produced by a configuration nobody asked for is the problem this field exists to avoid.                                             |
+  | **It is pinned, not merely passed**           | The harness also reads `CLAUDE_CODE_EFFORT_LEVEL`, and that env var outranks the flag. testbud sets it for the run — and **deletes an inherited one when you omit `effort`** — so an exported value in your shell can never silently become the budget a lock records. |
+  | **A value the harness rejects fails the run** | It does not fail on a bad level; it warns and quietly uses its default. testbud turns that warning into an error, because a number produced by a configuration nobody asked for is the problem this field exists to avoid.                                             |
   | **Omitting it means the harness default**     | Not a fixed level: the default is per-model and can move between builds. An effort-less lock is reproducible only modulo that — the same kind of caveat as the harness version.                                                                                        |
 
   Not supported on Codex: no mapping has been measured, so a spec declaring
@@ -280,7 +280,7 @@ confirmed gone, before the attempt is scored; it needs Docker and the
 and [what a container needs and the options it takes](../evals.md#ending-every-process-an-attempt-started-docker).
 **`stubs`** takes per-invocation rules for CLIs the agent calls, built with
 `experimental_stub`; a call no rule answers is printed to stderr when `runEval`
-returns, makes `vigiles eval` exit `2` (the file itself exits `78`) and refuses to write a lock — see
+returns, makes `testbud eval` exit `2` (the file itself exits `78`) and refuses to write a lock — see
 [Stubbing a CLI](../evals.md#stubbing-a-cli-the-agent-calls-experimental_stub).
 
 **Every trial checks that its instruction files reached the model.** A file
@@ -313,7 +313,7 @@ copies your working tree. To measure your harness on a commit of your own
 repository instead, give a `runEval` a `RepoWorkspace`:
 
 ```ts
-import { defineEval } from "vigiles";
+import { defineEval } from "testbud";
 
 export default defineEval({
   runEval: {
@@ -347,7 +347,7 @@ What each trial gets, and why:
 
 It is refused before the first trial, with a line saying what to change, when
 a `project` that is not `{ files }` is set beside it, when `cache` is not `"off"`, when the repo's
-`.vigilesrc.json` declares harnesses and none of them is the one `runEval`
+`.testbudrc.json` declares harnesses and none of them is the one `runEval`
 drives, when a link in the copy (one the repo tracks, one the patch adds, or one
 inside `node_modules`) is absolute, climbs out of the repo, or has a `..` after a name
 (`dir/up/..`, which climbs from wherever `dir/up` leads; links are checked on one
@@ -362,7 +362,7 @@ on Linux and `cp -c` on macOS; only Linux has been measured.
 
 ### Measure the agent on your own fixes: `experimental_regressionCases`
 
-A regression case is a bug you already fixed. vigiles rebuilds your repository
+A regression case is a bug you already fixed. testbud rebuilds your repository
 as it was just before the fix, gives the agent the symptom, and scores each
 trial with the tests the fix added: solved, or not. Several cases make one
 eval, so the score is "how many of my own bugs does this harness fix", not a
@@ -370,7 +370,7 @@ benchmark someone else picked. Each entry is a `RegressionCaseEntry`: a
 `RegressionCaseSpec` plus the `id` that names it in the report and in refusals.
 
 ```ts
-import { defineEval } from "vigiles";
+import { defineEval } from "testbud";
 
 export default defineEval({
   runEval: {
@@ -429,11 +429,11 @@ An agent cannot drop out of the denominator and lift the rate of the trials
 that remain.
 
 **The lock.** One lock per eval, keyed by every entry, by the lockfile blob at
-`head` for each install root, by a fingerprint of the vigiles eval engine, and
+`head` for each install root, by a fingerprint of the testbud eval engine, and
 by the Node major. Changing one case re-measures all of them. `--check`
-refuses without qualifying anything when the installed vigiles has no engine
+refuses without qualifying anything when the installed testbud has no engine
 fingerprint; `--update` still runs, and writes no lock. Not detected on
-replay: a change in a vigiles dependency with no vigiles code change, a
+replay: a change in a testbud dependency with no testbud code change, a
 hand-patched `node_modules` behind an unchanged lockfile, and a tool an `npx`
 downloads unpinned.
 
@@ -484,10 +484,10 @@ never as a floor on spend.
 **LLM-as-judge** — grade with a model inside `measure` (synchronous, shells out via
 the harness CLI):
 
-<!-- vigiles:ignore -->
+<!-- testbud:ignore -->
 
 ```ts
-import { paid_judge } from "vigiles/eval";
+import { paid_judge } from "testbud/eval";
 
 measure: (ctx) => {
   const v = paid_judge({
@@ -499,12 +499,12 @@ measure: (ctx) => {
 ```
 
 Deliberately thin — for datasets, tracing, and dashboards use a dedicated eval
-platform (Braintrust, DeepEval). vigiles owns the harness A/B, not the judging
+platform (Braintrust, DeepEval). testbud owns the harness A/B, not the judging
 platform.
 
 ### Significance &amp; regression gating
 
-The report readers live on `vigiles/eval`, beside the runners that produce the
+The report readers live on `testbud/eval`, beside the runners that produce the
 report. None of them calls a model, so none is named `paid_`.
 
 **Significance.** `se` gives the spread; `compare` says, metric by metric, how far
@@ -520,7 +520,7 @@ metric:
 - **Any other metric**: Welch's t-test at `alpha` (default 0.05).
 
 ```ts
-import { compare, assertImproves } from "vigiles/eval";
+import { compare, assertImproves } from "testbud/eval";
 
 const c = compare(report, "vanilla", "gated"); // one entry per metric both arms report
 c.marked; // → { gap, significant, verdict }
@@ -566,7 +566,7 @@ interval never shrinks to a point at 0 or 1, so 3/3 still admits a true rate nea
 intervals is stricter than a two-proportion test at the same level: a cautious
 verdict costs a re-run, an eager one costs a shipped regression.
 
-`vigiles eval` prints the same verdict, one line per other arm and metric, when
+`testbud eval` prints the same verdict, one line per other arm and metric, when
 the `runEval` spec names its `baseline` arm (`baseline: "vanilla"` beside
 `arms`); without one it prints none, because which arm is the reference is
 yours to say. A `baseline` that is not a key of `arms`, or one on a spec with no
@@ -581,9 +581,9 @@ overrides `min` by check kind); leave out `arm` when the report has one arm.
 snapshots for agent behaviour, with a real noise floor":
 
 ```ts
-import { assertNoRegression } from "vigiles/eval";
+import { assertNoRegression } from "testbud/eval";
 
-const baseline = ".vigiles/eval-baseline.json";
+const baseline = ".testbud/eval-baseline.json";
 
 // Record once (then commit the file): `update: true` writes instead of gating.
 assertNoRegression(report, { baseline, update: true });
@@ -632,7 +632,7 @@ needs enough trials to support the floor.
 
 ### Runners (can spend money)
 
-- `paid_runEval`: the programmatic door to an eval. Takes an eval description (the value `defineEval` returns, e.g. `defineEval({ runEval: spec, assert })`), runs it exactly as `vigiles eval` runs a file, and returns an `EvalOutcome`: `{ kind: "passed" | "measured" | "failed" | "skipped" | "refused" }` (`passed`, `measured` and `failed` carry `report`). `measured` is an eval that declares no `assert`: it ran and printed its rates, but nothing could fail it, so `vigiles eval` lists it as "measured but not gated", not as passed, and still exits 0. Never throws on a failed run; sets `process.exitCode` as `vigiles eval` would.
+- `paid_runEval`: the programmatic door to an eval. Takes an eval description (the value `defineEval` returns, e.g. `defineEval({ runEval: spec, assert })`), runs it exactly as `testbud eval` runs a file, and returns an `EvalOutcome`: `{ kind: "passed" | "measured" | "failed" | "skipped" | "refused" }` (`passed`, `measured` and `failed` carry `report`). `measured` is an eval that declares no `assert`: it ran and printed its rates, but nothing could fail it, so `testbud eval` lists it as "measured but not gated", not as passed, and still exits 0. Never throws on a failed run; sets `process.exitCode` as `testbud eval` would.
 - `paid_judge`: grade one output against a rubric with a model, synchronously.
 - `paid_judged`: a check that grades the output against a rubric; takes an injectable judge that costs nothing.
 - `paid_claudeEvalDriver`: the Claude Code transport the runners use by default, for passing explicitly.

@@ -6,7 +6,7 @@
  * `CLAUDE.md.spec.ts`). This nested spec adds only the discipline that belongs
  * next to the detectors themselves — Claude Code loads it as directory memory
  * whenever you work in `src/core/`. Source of truth; `src/core/CLAUDE.md` is a
- * compiled build artifact (`vigiles compile`).
+ * compiled build artifact (`testbud compile`).
  */
 import { instructionFile, guidance } from "./spec.js";
 

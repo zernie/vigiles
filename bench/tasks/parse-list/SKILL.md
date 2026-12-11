@@ -3,7 +3,7 @@ name: implement-parse-list
 description: Implement the parseList string utility
 ---
 
-<!-- vigiles:result "npm test" -->
+<!-- testbud:result "npm test" -->
 
 # Implement parseList
 

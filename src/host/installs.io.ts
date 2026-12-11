@@ -1,5 +1,5 @@
 /**
- * The install half of a repo workspace (vigiles#416): which `node_modules`
+ * The install half of a repo workspace (testbud#416): which `node_modules`
  * belong to the world, the byte copy into each trial, and the sizes the disk
  * check needs. Part of the host
  * adapter of core's `WorkspaceHost` port (`./repo-copy.io.ts` assembles it).

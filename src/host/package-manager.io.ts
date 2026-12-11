@@ -59,7 +59,7 @@ export async function stepCommand(
   const name = nypm.packageManagers.find((p) => p.name === facts.name)?.name;
   if (name === undefined) throw new Error(`nypm knows no ${facts.name}`);
   return step.kind === "add"
-    ? nypm.addDependencyCommand(name, `vigiles@${step.spec}`, {
+    ? nypm.addDependencyCommand(name, `testbud@${step.spec}`, {
         dev: true,
         workspace: step.workspace,
         yarnBerry: (yarnMajor(facts) ?? 1) > 1,
@@ -113,7 +113,7 @@ async function stepArgv(
   const nypm = await import("nypm");
   const options = { cwd: dir, packageManager: pm, corepack: false, dry: true };
   const { exec } = await (step.kind === "add"
-    ? nypm.addDependency(`vigiles@${step.spec}`, {
+    ? nypm.addDependency(`testbud@${step.spec}`, {
         ...options,
         dev: true,
         workspace: step.workspace,

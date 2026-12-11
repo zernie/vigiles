@@ -1,5 +1,5 @@
 /**
- * vigiles — deterministic Claude Code harness testing.
+ * testbud — deterministic Claude Code harness testing.
  *
  * Test what your *harness* does — hooks, settings, skills, instruction files —
  * without paying for or depending on a real model. `runHarnessTest` spins up the
@@ -149,7 +149,7 @@ export interface HarnessTestResult extends Trace {
   readonly exitCode: number;
   /**
    * How the agent ended: `exited` with its code, `signalled`, or `timed-out`
-   * when `timeoutMs` passed and vigiles killed it. Assert
+   * when `timeoutMs` passed and testbud killed it. Assert
    * `r.termination?.kind === "exited"` to know the run finished. Always set by
    * `runHarnessTest`; optional only so a hand-built result still compiles.
    */
@@ -342,7 +342,7 @@ export function parseSubagents(streamJson: string): SubagentTrace[] {
           });
         } else if (id) {
           // A top-level tool_result whose id is a subagent dispatch is the SUB's
-          // RETURN to the orchestrator (where a result() vigiles:ok/err block
+          // RETURN to the orchestrator (where a result() testbud:ok/err block
           // lands). Record it; matched to its dispatch by id below.
           dispatchOutput.set(id, contentText(b.content));
         }
@@ -585,7 +585,7 @@ export function unsupportedHookEventsFlag(stderr: string): string | undefined {
 
 /**
  * A run on a `claude` that predates `--tools` exits at argument parsing, and
- * commander's "unknown option" says nothing about WHY vigiles passed it. Returns
+ * commander's "unknown option" says nothing about WHY testbud passed it. Returns
  * the message to throw, or undefined when the run did not die that way. Pure.
  */
 export function unsupportedToolsFlag(stderr: string): string | undefined {
@@ -671,7 +671,7 @@ export function harnessSpawnEnv(
 export function claudeAvailable(): boolean {
   try {
     return (
-      // vigiles:free-tier — `--version` asks the binary to print and exit; it
+      // testbud:free-tier — `--version` asks the binary to print and exit; it
       // never reaches a model backend, so it spends nothing.
       spawnSync(claudeCodeRuntime.agentBinary, ["--version"], {
         stdio: "ignore",
@@ -788,7 +788,7 @@ interface FinishedRun {
 
 /**
  * The exit code a result reports: the agent's own, or `-1` when it did not
- * exit, so a killed run can never read as `0` (vigiles#743). `-1` is no exit
+ * exit, so a killed run can never read as `0` (testbud#743). `-1` is no exit
  * status a process can return. Pure.
  */
 function exitCodeOf(t: Termination): number {
@@ -1040,7 +1040,7 @@ function failRun(runDir: string, message: string): never {
 
 /**
  * Confined path (a runtime that declares `confinedRun`): the mock runs on the host and is the one
- * host the sandbox lets the agent reach, through vigiles's egress proxy. A
+ * host the sandbox lets the agent reach, through testbud's egress proxy. A
  * confined run that never reached the mock is a failure, never a pass with
  * zero turns: inside a sandbox that means the route to the model is broken,
  * and every check on the run would be read off an empty transcript.
@@ -1236,7 +1236,7 @@ async function agentRun(
   const { driver, spec, world } = run;
   const wired = driver.runtime.wireMock(mockUrl);
   const ctx = driverContext(spec, world, wired.args);
-  // vigiles:free-tier — the deterministic harness tier. `runtime.wireMock`
+  // testbud:free-tier — the deterministic harness tier. `runtime.wireMock`
   // points the binary at the LOCAL scripted mock (base-URL env + dummy key),
   // so no real model is reached and nothing is billed. That is the whole
   // reason this tier is free and runs on every push.

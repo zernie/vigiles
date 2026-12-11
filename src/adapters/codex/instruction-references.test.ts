@@ -51,7 +51,7 @@ function repo(): string {
     writeFileSync(join(abs, rel), body);
   }
   writeFileSync(
-    join(abs, ".vigilesrc.json"),
+    join(abs, ".testbudrc.json"),
     JSON.stringify({ harnesses: { codex: {} } }),
   );
   return abs;

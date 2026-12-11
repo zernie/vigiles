@@ -3,7 +3,7 @@
  * corpus and its index (`research/CLAUDE.md.spec.ts`) in sync. The spec's
  * `file()` references are the AGENT-FACING index of every research doc; the
  * compiler already verifies the OTHER direction (every referenced path EXISTS,
- * else `vigiles compile` fails), so the only open gap is a doc that was ADDED but
+ * else `testbud compile` fails), so the only open gap is a doc that was ADDED but
  * never indexed. This check closes it: every `research/*.md` (except the
  * human-facing `README.md`) must appear in the index, or the dogfood test fails.
  *

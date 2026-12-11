@@ -11,7 +11,7 @@ Cheapest first:
 | 3a. eval, firing  | the description fires on the right prompts and not the wrong ones                | a real model                                      |
 | 3b. eval, outcome | the skill changes or improves what the agent produces                            | a real model                                      |
 
-## 1. Static: `vigiles lint` / `vigiles audit`
+## 1. Static: `testbud lint` / `testbud audit`
 
 Reads the skill files. Nothing runs.
 
@@ -36,7 +36,7 @@ scripted model. `check.skill(id)` asserts the skill resolved without error.
 `readSkillContract` reads the skill's own `allowed-tools:` and returns ready
 checks, so the tools it claims are verified rather than restated.
 → [`runHarnessTest`](../harness-testing.md#test-the-assembled-machine-runharnesstest),
-[Check a skill against its own `allowed-tools:`](../api/vigiles.md#check-a-skill-against-its-own-allowed-tools)
+[Check a skill against its own `allowed-tools:`](../api/testbud.md#check-a-skill-against-its-own-allowed-tools)
 
 A skill of your own project, in `.claude/skills/<name>/`, runs in the sandbox,
 with a network that reaches only the mock model. Where no sandbox works it runs
@@ -44,8 +44,8 @@ without one and prints one line saying so. Run the test inside a git repository
 (the run copies the project as git sees it):
 
 ```ts
-import { readSkillContract, runHarnessTest, assertChecks } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { readSkillContract, runHarnessTest, assertChecks } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 const c = readSkillContract(".claude/skills/my-skill"); // c.id is "my-skill"
 const trace = await runHarnessTest(claudeCodeAdapter, {
@@ -65,19 +65,19 @@ assertChecks(trace, [c.activation, ...c.surface]);
 
 `runHarnessTest` needs the `claude` CLI on `PATH`. Without it the run throws
 (`WorkspaceRefusalError: … cannot read a version from claude-code --version`)
-and `vigiles test` reports the file as **failed** (exit `1`). A machine that
+and `testbud test` reports the file as **failed** (exit `1`). A machine that
 should not run this tier, such as a CI job without `claude`, needs the test to
-say so. Check first and call `skip(reason)` from `vigiles`:
+say so. Check first and call `skip(reason)` from `testbud`:
 
 ```ts
 import { spawnSync } from "node:child_process";
-import { skip } from "vigiles";
+import { skip } from "testbud";
 
 if (spawnSync("claude", ["--version"]).error) skip("no claude CLI on PATH");
 // ...then the runHarnessTest call above
 ```
 
-The script exits `77` and `vigiles test` prints `⊘ … SKIPPED`, still exit `0`.
+The script exits `77` and `testbud test` prints `⊘ … SKIPPED`, still exit `0`.
 Add `--no-skip` in a CI job that must run this tier, so a skip fails it.
 
 A skill shipped in a plugin is loaded as an extension, and an extension is
@@ -104,10 +104,10 @@ const trace = await runHarnessTest(claudeCodeAdapter, {
 The scripted model loads the skill because the script says so. This proves
 the wiring and the tool surface, never that a real model would pick it.
 
-A skill with `vigiles:gate` markers has one more deterministic check. Its gate
+A skill with `testbud:gate` markers has one more deterministic check. Its gate
 ladder is the list of commands those markers name (for example `npm test`), run
 in order and stopping at the first failure. Run it from a test with
-`runScript("npx vigiles hook-runtime run-skill skills/my-skill/SKILL.md")` and
+`runScript("npx testbud hook-runtime run-skill skills/my-skill/SKILL.md")` and
 assert the exit code (0 passed, 2 blocked). It is the one
 [runtime entrypoint](../cli.md#hook-runtime-kind-runtime-entrypoints-not-typed-by-hand)
 meant to be called from a test.
@@ -123,7 +123,7 @@ API key ([what it costs](../evals.md#why-you-can-afford-to-run-it)).
 → [Measure a skill fires](../harness-testing.md#eval-measure-a-skill-fires-measuretriggerrate),
 [options](../api/eval.md#measuretriggerrate-options)
 
-`vigiles audit`, run interactively, can measure every model-invocable skill at
+`testbud audit`, run interactively, can measure every model-invocable skill at
 once with generated prompts, after asking once for consent
 ([lint vs audit](../audit.md#audit-vs-lint-gate-vs-report)).
 

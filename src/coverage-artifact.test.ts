@@ -4,7 +4,7 @@
  * Every behaviour here has both halves, because the failure modes point in
  * opposite directions: a resolver that matches too little loses real coverage
  * (a false untested), and one that matches too much manufactures coverage for a
- * surface nothing ran against — the exact defect (`vigiles/s54.md` №10/№17)
+ * surface nothing ran against — the exact defect (`testbud/s54.md` №10/№17)
  * this tier exists to close, re-committed one layer up.
  */
 import { test } from "vitest";
@@ -91,7 +91,7 @@ test("an EXTERNAL absolute ref is not ours, however well its tail matches", () =
   // so an absolute path in somebody else's tree credited a local file. Measured
   // 2026-08-12 against the single surface `hooks/pre.sh`:
   //
-  //     /workspace/vigiles/hooks/pre.sh        => ["hooks/pre.sh"]  (ours)
+  //     /workspace/testbud/hooks/pre.sh        => ["hooks/pre.sh"]  (ours)
   //     /tmp/fixture/hooks/pre.sh              => ["hooks/pre.sh"]  FALSE GRANT
   //     /home/other/repo/hooks/pre.sh          => ["hooks/pre.sh"]  FALSE GRANT
   //     /nix/store/abc123-plugin/hooks/pre.sh  => ["hooks/pre.sh"]  FALSE GRANT
@@ -106,8 +106,8 @@ test("an EXTERNAL absolute ref is not ours, however well its tail matches", () =
       (s) => s.path,
     );
 
-  const root = "/workspace/vigiles";
-  assert.deepEqual(paths("/workspace/vigiles/hooks/pre.sh", root), [
+  const root = "/workspace/testbud";
+  assert.deepEqual(paths("/workspace/testbud/hooks/pre.sh", root), [
     "hooks/pre.sh",
   ]);
   for (const ref of [
@@ -116,7 +116,7 @@ test("an EXTERNAL absolute ref is not ours, however well its tail matches", () =
     "/nix/store/abc123-plugin/hooks/pre.sh",
     // Beneath a SIBLING whose name merely starts with ours — a prefix test on
     // the string rather than on path segments would let this one through.
-    "/workspace/vigiles-fork/hooks/pre.sh",
+    "/workspace/testbud-fork/hooks/pre.sh",
     // Extra leading directories, spelled relatively: same claim, no `/`.
     "../other/hooks/pre.sh",
     "vendor/plugin/hooks/pre.sh",
@@ -126,7 +126,7 @@ test("an EXTERNAL absolute ref is not ours, however well its tail matches", () =
 
   // ⚠️ WITHOUT A ROOT the rung abstains wholesale — even for the path that IS
   // ours, because nothing supplied can tell the two apart. Silence, not a guess.
-  assert.deepEqual(paths("/workspace/vigiles/hooks/pre.sh"), []);
+  assert.deepEqual(paths("/workspace/testbud/hooks/pre.sh"), []);
 
   // The other anchor: an unexpanded PROJECT-root variable, which is how a
   // settings-file hook reaches this tier. It needs no root — the token itself
@@ -143,7 +143,7 @@ test("an EXTERNAL absolute ref is not ours, however well its tail matches", () =
   // A rooted ref is compared EXACTLY once the anchor is stripped, so it cannot
   // fall through to a looser rung and match a different file.
   assert.deepEqual(paths("$CLAUDE_PROJECT_DIR/other/pre.sh"), []);
-  assert.deepEqual(paths("/workspace/vigiles/other/pre.sh", root), []);
+  assert.deepEqual(paths("/workspace/testbud/other/pre.sh", root), []);
 });
 
 test("a QUALIFIED ref that names another directory resolves to NOTHING", () => {
@@ -162,7 +162,7 @@ test("a QUALIFIED ref that names another directory resolves to NOTHING", () => {
     // The live near-miss measured on this repo's own corpus: a VENDORED
     // third-party script reached the bottom rung. It resolved to nothing only
     // because no hook here is named `run.cjs`.
-    "/workspace/vigiles/test/dogfood/omc@deee3a4/scripts/guard.sh",
+    "/workspace/testbud/test/dogfood/omc@deee3a4/scripts/guard.sh",
   ]) {
     assert.deepEqual(paths(ref), [], ref);
   }
@@ -223,7 +223,7 @@ test("a fired ref NEVER resolves across surface KINDS", () => {
   // `Skill` tool call, so it names a SKILL; the lookup searched every kind.
   //
   // The refs below are REAL: they are the entire `fired` population measured
-  // across `vigiles test` on this repo and on a 43-harness consumer repo. The
+  // across `testbud test` on this repo and on a 43-harness consumer repo. The
   // surface names are the ones each label strips to.
   const surfaces = [
     hook("startup", "hooks/startup.sh"),
@@ -454,7 +454,7 @@ test("an unreadable surface produces NO record", () => {
 // --- merging -----------------------------------------------------------------
 
 test("a harness run does not erase what an eval measured", () => {
-  // The two cadences are days apart: `vigiles test` every push, `vigiles eval` on
+  // The two cadences are days apart: `testbud test` every push, `testbud eval` on
   // a schedule. Replacing rather than merging would make the paid tier's result
   // survive only until the next push.
   const previous = [run({ tier: "eval", by: "a.eval.mjs", sha: "old-eval" })];
@@ -468,7 +468,7 @@ test("a harness run does not erase what an eval measured", () => {
 });
 
 test("…and the same SCRIPT run under both tiers keeps both records", () => {
-  // Reachable in one command: `vigiles test some.eval.mjs` names an eval file
+  // Reachable in one command: `testbud test some.eval.mjs` names an eval file
   // explicitly and runs it under the deterministic runner. Without the tier in
   // the merge key that free run silently overwrites the paid measurement, and
   // "firing was never measured" would go quiet with no model ever consulted.
@@ -533,7 +533,7 @@ test("…and a script that now reports NOTHING retracts everything it claimed", 
 });
 
 test("…but a script that was NOT run keeps its records", () => {
-  // `vigiles test one.harness.mjs` runs one file. Retracting on behalf of files
+  // `testbud test one.harness.mjs` runs one file. Retracting on behalf of files
   // that never ran would make naming a single test erase the suite.
   const merged = mergeRuns(
     [
@@ -576,7 +576,7 @@ test("without a retraction set, merge behaves exactly as it did", () => {
 // --- one script, many spellings ----------------------------------------------
 //
 // 🔴 Reproduced 2026-08-12 through the real CLI (see cli-coverage-record.test.ts):
-// `vigiles test` then `vigiles test ./t.harness.mjs` left `hooks/a.sh` "MEASURED
+// `testbud test` then `testbud test ./t.harness.mjs` left `hooks/a.sh` "MEASURED
 // BY A RUN" after the harness had been emptied, because the two spellings are
 // different keys. `discoverScripts` hands an existing file's argument through
 // verbatim, so `./x`, `x` and an absolute path all reach `by` as typed.
@@ -808,11 +808,11 @@ test("a torn or foreign-versioned artifact is not a report", () => {
   // Same discipline as the check-count scratch file: corrupt input must never be
   // turned into a claim about somebody's tests.
   const dir = makeTmpDir("cov-torn");
-  mkdirSync(join(dir, ".vigiles"), { recursive: true });
-  writeFileSync(join(dir, ".vigiles", "coverage.json"), '{"v":1,"runs":[');
+  mkdirSync(join(dir, ".testbud"), { recursive: true });
+  writeFileSync(join(dir, ".testbud", "coverage.json"), '{"v":1,"runs":[');
   assert.equal(readCoverageArtifact(diskView(dir), dir), undefined);
   writeFileSync(
-    join(dir, ".vigiles", "coverage.json"),
+    join(dir, ".testbud", "coverage.json"),
     JSON.stringify({ v: 99, generated: "", runs: [run()] }),
   );
   assert.equal(readCoverageArtifact(diskView(dir), dir), undefined);
@@ -821,9 +821,9 @@ test("a torn or foreign-versioned artifact is not a report", () => {
 
 test("a malformed RECORD is dropped while the rest of the artifact survives", () => {
   const dir = makeTmpDir("cov-partial");
-  mkdirSync(join(dir, ".vigiles"), { recursive: true });
+  mkdirSync(join(dir, ".testbud"), { recursive: true });
   writeFileSync(
-    join(dir, ".vigiles", "coverage.json"),
+    join(dir, ".testbud", "coverage.json"),
     JSON.stringify({
       v: COVERAGE_ARTIFACT_VERSION,
       generated: "",
@@ -833,7 +833,7 @@ test("a malformed RECORD is dropped while the rest of the artifact survives", ()
   assert.equal(readCoverageArtifact(diskView(dir), dir)?.runs.length, 1);
   // …and the file it wrote is JSON a human can read in a diff.
   assert.match(
-    readFileSync(join(dir, ".vigiles", "coverage.json"), "utf-8"),
+    readFileSync(join(dir, ".testbud", "coverage.json"), "utf-8"),
     /"runs"/,
   );
   cleanupTmpDir(dir);

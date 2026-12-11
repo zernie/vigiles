@@ -1,6 +1,6 @@
 /**
  * Post-run analysis for an ecosystem-benchmark JSON — the airtight read the
- * article leans on. Reuses vigiles's own `welchTTest` (dist/stats.js) so a per-cell
+ * article leans on. Reuses testbud's own `welchTTest` (dist/stats.js) so a per-cell
  * A/B gap is a p-value, not eyeballed ±se bars. Also computes the OUTPUT DOLLAR
  * SHARE (output tokens × $15/M ÷ the run's real cost) — the honest "how much of the
  * bill is even output?" number (cache-read is 50× cheaper, so token-share ≪ $-share).

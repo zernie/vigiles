@@ -1,11 +1,11 @@
 /**
- * A compiled hook's STAMP SIDECAR (`.vigiles/hooks/<basename>.json`), as ONE
+ * A compiled hook's STAMP SIDECAR (`.testbud/hooks/<basename>.json`), as ONE
  * codec: `compile` writes it with {@link hookSidecar}'s `encode`, and every scan
  * reads it with its `decode`. Before, the writer had its own `JSON.stringify` and
  * each reader picked its own field out of `JSON.parse`.
  *
  * The source a sidecar belongs to is its NAME (`a.hook.mjs.json` is
- * `.vigiles/hooks/a.hook.mjs`), never its `file` field: a field is a claim any
+ * `.testbud/hooks/a.hook.mjs`), never its `file` field: a field is a claim any
  * edit can make, and a name cannot point at another hook.
  *
  * The runtime does NOT import this module: zod is a per-call cost on the hook
@@ -32,7 +32,7 @@ const ROLES: { readonly [K in DispatchKind]: K } = {
 /**
  * What a sidecar holds. Each field is optional and a field of the wrong type is
  * dropped on its own (`.catch`), so one bad field never loses the others: an
- * older vigiles wrote no `role`, and `{}` is the documented manual clear.
+ * older testbud wrote no `role`, and `{}` is the documented manual clear.
  */
 const sidecarValue = z.object({
   /** The hook source as compile was pointed at it. */

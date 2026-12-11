@@ -1,5 +1,5 @@
 /**
- * What `vigiles eval` prints for a finished run, read without a model.
+ * What `testbud eval` prints for a finished run, read without a model.
  */
 import { test } from "vitest";
 import assert from "node:assert/strict";
@@ -36,7 +36,7 @@ test("a runEval spec's `baseline` puts one verdict line per other arm and metric
     reportText(report, spec)
       .split("\n")
       .filter((l) => l.includes("verdict"));
-  // Guards: #923 — `vigiles eval` printed no verdict, so 3/3 against 0/3 read as a win.
+  // Guards: #923 — `testbud eval` printed no verdict, so 3/3 against 0/3 read as a win.
   assert.deepEqual(verdicts({ baseline: "off" }), [
     "  verdict    on vs off on pass: NO SIGNAL (3/3 [0.44, 1.00] vs 0/3 [0.00, 0.56], Wilson) — raise trials",
   ]);

@@ -1,6 +1,6 @@
 /**
  * The one gate for a test that needs a real harness binary (`claude`, `codex`)
- * on PATH (vigiles#984).
+ * on PATH (testbud#984).
  *
  * A hand-rolled `available() ? test : test.skip` turns a missing or broken
  * binary into a skip, so a CI job whose install step half-worked stays green
@@ -23,7 +23,7 @@ import { test } from "vitest";
 import type { TestFunction, TestOptions } from "vitest";
 
 /** The comma list of binaries a run requires, e.g. `claude,codex`. */
-export const REQUIRE_BINARIES_ENV = "VIGILES_REQUIRE_BINARIES";
+export const REQUIRE_BINARIES_ENV = "TESTBUD_REQUIRE_BINARIES";
 
 /** The binaries {@link REQUIRE_BINARIES_ENV} names, trimmed, empties dropped. */
 export function requiredBinaries(

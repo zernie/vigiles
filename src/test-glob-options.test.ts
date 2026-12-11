@@ -4,7 +4,7 @@
  * `glob` defaults `nocase` to true on macOS and Windows, so `a.hook.HARNESS.mjs`
  * RAN as a test there while `classifySource` (case-sensitive, like the file
  * systems these names mostly live on) called it unclaimed. Linux hides the
- * difference, so the guarantee is asserted where it is made: every glob vigiles
+ * difference, so the guarantee is asserted where it is made: every glob testbud
  * builds for test discovery states `nocase: false` itself. The wrapper records the
  * options the real `globSync` is called with; nothing is stubbed.
  */
@@ -40,7 +40,7 @@ const nocaseOf = (options: unknown): unknown =>
     : "(not stated)";
 
 describe("test-discovery globs state nocase: false", () => {
-  it("`vigiles test` / `vigiles eval` discovery (discoverScripts)", () => {
+  it("`testbud test` / `testbud eval` discovery (discoverScripts)", () => {
     const dir = mkdtempSync(join(tmpdir(), "vig-nocase-"));
     try {
       writeFileSync(join(dir, "a.hook.HARNESS.mjs"), "");

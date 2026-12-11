@@ -59,8 +59,8 @@
  * repository's. Its floor is 200 000 × 3 × 0.01 = 6 000 characters, and that
  * floor is {@link claudeCodeListingBudget}: the window and the chars per token
  * depend on the model a person picks, so the smallest a commit can be sure of
- * is what vigiles holds it to. A committed `skillListingBudgetFraction` moves
- * it; the environment variable is per machine and is not read. vigiles sums
+ * is what testbud holds it to. A committed `skillListingBudgetFraction` moves
+ * it; the environment variable is per machine and is not read. testbud sums
  * entry LENGTHS without the newlines, an under-count of one character per
  * listed skill (and more for wide characters, which `stringWidth` counts as 2).
  */

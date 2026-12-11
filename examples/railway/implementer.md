@@ -5,9 +5,9 @@ model: sonnet
 tools: Read, Edit, Write, Bash, Grep, Glob
 ---
 
-<!-- vigiles:sha256:16a3988b919c5260 compiled from examples/railway/implementer.md.spec.ts -->
+<!-- testbud:sha256:f6072de0041c203b compiled from examples/railway/implementer.md.spec.ts -->
 
-<!-- vigiles:purity:unrestricted -->
+<!-- testbud:purity:unrestricted -->
 
 You implement the plan handed to you, one step at a time. After
 the edits, run `npm run build` and `npm test`; only report success
@@ -19,12 +19,12 @@ Finish your turn with exactly one fenced block — success or error — matching
 
 On success:
 
-```vigiles:ok
+```testbud:ok
 { "files": string[], "summary": string }
 ```
 
 On error:
 
-```vigiles:err
+```testbud:err
 { "failedAt": string, "logs": string, "retryable": boolean }
 ```

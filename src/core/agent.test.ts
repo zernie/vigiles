@@ -66,7 +66,7 @@ test("compileAgent renders frontmatter (name/description/model/tools) + hash", a
     "Review a diff for correctness.",
   );
   // The stamp still exists — below the frontmatter, which is the whole change.
-  assert.match(markdown, /\n<!-- vigiles:sha256:[a-f0-9]+ compiled from/);
+  assert.match(markdown, /\n<!-- testbud:sha256:[a-f0-9]+ compiled from/);
   assert.match(markdown, /\nname: reviewer\n/);
   assert.match(markdown, /\ndescription: Review a diff for correctness\.\n/);
   assert.match(markdown, /\nmodel: sonnet\n/);
@@ -200,7 +200,7 @@ test("compileAgent flags tools that are never available to a subagent", async ()
 
 test("compileAgent accepts Agent — the docs' own delegating example compiles", async () => {
   // `tools: Agent(worker, researcher), Read, Bash` ships in the vendor docs and
-  // failed to compile until 2026-08-17, because vigiles had the 2.1.63 rename
+  // failed to compile until 2026-08-17, because testbud had the 2.1.63 rename
   // backwards and treated the current name as never-available.
   const { errors } = await compileAgent(
     experimental_agent({
@@ -645,7 +645,7 @@ test('purity: "bounded" allows decidable side-effecting tools and refuses a shel
   assert.ok(boundedErrors.length > 0);
 });
 
-test("compileAgent emits a vigiles:purity marker the runtime gate reads", async () => {
+test("compileAgent emits a testbud:purity marker the runtime gate reads", async () => {
   const { markdown } = await compileAgent(
     experimental_agent({
       name: "editor",
@@ -660,7 +660,7 @@ test("compileAgent emits a vigiles:purity marker the runtime gate reads", async 
       dialect: claudeCodeDialect,
     },
   );
-  assert.match(markdown, /<!--\s*vigiles:purity:bounded\s*-->/);
+  assert.match(markdown, /<!--\s*testbud:purity:bounded\s*-->/);
 
   // dangerously-unrestricted maps to the neutral runtime level `unrestricted`.
   const loud = await compileAgent(
@@ -677,7 +677,7 @@ test("compileAgent emits a vigiles:purity marker the runtime gate reads", async 
       dialect: claudeCodeDialect,
     },
   );
-  assert.match(loud.markdown, /<!--\s*vigiles:purity:unrestricted\s*-->/);
+  assert.match(loud.markdown, /<!--\s*testbud:purity:unrestricted\s*-->/);
 
   // no purity declared → no marker.
   const plain = await compileAgent(
@@ -688,7 +688,7 @@ test("compileAgent emits a vigiles:purity marker the runtime gate reads", async 
       dialect: claudeCodeDialect,
     },
   );
-  assert.doesNotMatch(plain.markdown, /vigiles:purity/);
+  assert.doesNotMatch(plain.markdown, /testbud:purity/);
 });
 
 test('purity: "dangerously-unrestricted" / omitted + side-effecting tools compiles (no enforcement)', async () => {
@@ -816,7 +816,7 @@ test('purity: "pure" skill with wildcard tools errors', async () => {
   assert.match(pureErrors[0].message, /inherits-all/);
 });
 
-test("experimental_effect() body compiles to <!-- vigiles:effect --> markers in an agent", async () => {
+test("experimental_effect() body compiles to <!-- testbud:effect --> markers in an agent", async () => {
   const { markdown } = await compileAgent(
     experimental_agent({
       name: "releaser",
@@ -840,11 +840,11 @@ test("experimental_effect() body compiles to <!-- vigiles:effect --> markers in 
     },
   );
   assert.ok(
-    markdown.includes("<!-- vigiles:effect -->"),
+    markdown.includes("<!-- testbud:effect -->"),
     "should include effect open marker",
   );
   assert.ok(
-    markdown.includes("<!-- /vigiles:effect -->"),
+    markdown.includes("<!-- /testbud:effect -->"),
     "should include effect close marker",
   );
   assert.ok(

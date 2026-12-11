@@ -297,7 +297,7 @@ describe("extensionKinds declared present", () => {
     const r = await probe(
       two,
       "extensionKinds",
-      skills({ observable: true, items: ["x:vigiles-capability-probe"] }),
+      skills({ observable: true, items: ["x:testbud-capability-probe"] }),
     );
     expect(r.kind).toBe("proven");
   });

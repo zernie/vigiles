@@ -15,7 +15,7 @@
  *
  * Three frames, two of them branded:
  *   - {@link RepoPath} — relative to {@link Frame.root}, the directory whose
- *     `.vigilesrc.json` governs the run. Every printed or annotated path.
+ *     `.testbudrc.json` governs the run. Every printed or annotated path.
  *   - {@link BundlePath} — relative to one {@link Bundle}'s own directory. What a
  *     per-bundle scan reports.
  *   - an absolute path — a plain `string`, the only thing the filesystem takes.
@@ -110,7 +110,7 @@ function isBelow(rel: string): boolean {
  *
  * The root is `cwd` — the project root the CLI resolved once with
  * {@link findProjectRoot} and runs from — UNLESS the target lies outside it. A foreign
- * target (`vigiles lint ../other`) is somebody else's repository, and its paths
+ * target (`testbud lint ../other`) is somebody else's repository, and its paths
  * mean something from ITS root; relative to `cwd` they would all start with
  * `../`, and a foreign lint must never let the caller's own files satisfy the
  * target's `sharedDirs` references. That exception was `sharedDirsRootFor` in
@@ -172,10 +172,10 @@ export function targetBeside(primary: string, target: string): string {
 /**
  * The project root for a command started in `start` (absolute): the ONE answer
  * to "relative to which directory", resolved once by the CLI, so running
- * `vigiles lint` from `src/` gives the same findings as from the root (#371).
+ * `testbud lint` from `src/` gives the same findings as from the root (#371).
  *
  * From `start` upward:
- *   1. the nearest directory holding `.vigilesrc.json` — a package in a
+ *   1. the nearest directory holding `.testbudrc.json` — a package in a
  *      monorepo that has its own config is its own project;
  *   2. else the git work-tree top (the nearest directory holding `.git`, a
  *      directory or a worktree's file);
@@ -200,7 +200,7 @@ export function findProjectRoot(
 
 /**
  * A path argument typed in `from`, re-anchored for a command that runs at
- * `root` (both absolute) — so `vigiles lint CLAUDE.md` typed in `pkg/` reads
+ * `root` (both absolute) — so `testbud lint CLAUDE.md` typed in `pkg/` reads
  * `pkg/CLAUDE.md`. Typed AT the root it is returned exactly as typed, so a
  * message quotes what the user wrote. Absolute (a Windows drive-letter or UNC
  * path included), or leaving the root, it is absolute: `../../etc/passwd`

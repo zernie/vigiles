@@ -1,6 +1,6 @@
 /**
  * The check counter — the channel a harness script reports through, so
- * `vigiles test` can tell "ran nothing" from "ran and passed". Pure: the
+ * `testbud test` can tell "ran nothing" from "ran and passed". Pure: the
  * process bits (env, exit hook, file write) are injected.
  */
 import { experimental_decision, runHookProgram } from "./hook-assertions.js";
@@ -92,7 +92,7 @@ test("drops the env var, so a spawned CHILD cannot report over its parent", () =
   assert.equal(env[CHECK_COUNT_ENV], undefined);
 });
 
-test("arms once — a second copy of vigiles in the process does not double-report", () => {
+test("arms once — a second copy of testbud in the process does not double-report", () => {
   const env: NodeJS.ProcessEnv = { [CHECK_COUNT_ENV]: "/tmp/x.count" };
   const first = fakes(env);
   assert.equal(armCheckReport(first.deps), true);

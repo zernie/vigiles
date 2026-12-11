@@ -23,7 +23,7 @@
 // to the shipped compiled guards. Oracle = leafCommandsNormalized(seed) deep-equals
 // leafCommandsNormalized(variant) on the dangerous leaf (same OPERATION).
 const path = require("path");
-const ROOT = "/home/user/vigiles";
+const ROOT = "/home/user/testbud";
 const { runGuardrail, disasters } = require(
   path.join(ROOT, "dist/guardrail-check.js"),
 );

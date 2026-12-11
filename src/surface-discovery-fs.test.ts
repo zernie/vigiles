@@ -1,7 +1,7 @@
 /**
  * Tests for the DISK half of BOUNDED DISCOVERY (`src/surface-discovery-fs.ts`):
  * that both walks — surfaces and instructions — are BOUNDED, and that
- * `.vigilesrc.json#exclude` reaches each of them.
+ * `.testbudrc.json#exclude` reaches each of them.
  *
  * One fixture, asserted from both sides in the same test — the tree that must be
  * found sits beside the trees that must not, so "the walk stopped walking" and

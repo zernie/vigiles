@@ -1,5 +1,5 @@
 /**
- * What a harness file can reach, for `vigiles test --changed`: its relative
+ * What a harness file can reach, for `testbud test --changed`: its relative
  * import closure, the files its effect calls run, read or copy, and the source
  * behind a build output it imports.
  *
@@ -155,7 +155,7 @@ describe("effect calls — what does NOT count", () => {
   test("a path inside an event object is a fixture, not a dependency", () => {
     const r = reach({
       "t/x.harness.mjs":
-        'import { runHook } from "vigiles";\n' +
+        'import { runHook } from "testbud";\n' +
         'runHook("node t/hook.mjs", { tool_name: "Write", tool_input: { file_path: "docs/paper.tex" } });\n' +
         'const ev = { file_path: "skills/a/SKILL.md" };\n',
     });
@@ -373,7 +373,7 @@ describe("effect calls under an imported alias", () => {
         'sp("node", ["tools/spawned.mjs"]);\n' +
         'rf("data/rows.json");\n' +
         'ef("node", ["tools/required.mjs"]);\n' +
-        'import { runHook as hook } from "vigiles";\n' +
+        'import { runHook as hook } from "testbud";\n' +
         'hook("node tools/hook.mjs", { tool_name: "Bash" });\n',
     });
     assert.equal(hits(r, "tools/hook.mjs"), "reads");

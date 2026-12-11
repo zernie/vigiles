@@ -1,5 +1,5 @@
 /**
- * CLAUDE.md specification for the vigiles project.
+ * CLAUDE.md specification for the testbud project.
  *
  * This is the source of truth. CLAUDE.md is a compiled build artifact.
  * Run `npm run compile:spec` to regenerate CLAUDE.md from this spec.
@@ -14,36 +14,36 @@ import {
 
 export default instructionFile({
   sections: {
-    positioning: `vigiles verifies the rule references in agent instruction files — that each linter rule exists AND is enabled, that file paths and scripts are real. ⚠️ ADOPTION DIRECTION (committed 2026-07-15): audit-FIRST, not spec-first. The markdown the user hand-edits is the SOURCE OF TRUTH; enforcement of code-quality rules lands in the repo's NATIVE linter config (ruff/eslint), not the spec; the typed \`.spec.ts\` is an OPTIONAL authoring layer for harness-STRUCTURE rules only (subagent contracts, purity, railway, composition — what no linter can express). \`init\` is the GRADUATION to a spec, not the front door (\`audit\` is — see below); \`adopt\`/\`strengthen\` are skills, not verbs. The first pass writes nothing and asserts nothing false (ref-verification is advisory, never written into the file). \`eject\` always reverses. The rule: the spec AUTHORS, the native linter RUNS (same architecture as \`@vigiles/rule-enforcer\`) — Rule of Least Power applied to enforcement homes. [LEGACY, being retired: the earlier spec-first three-level ladder — inline/frontmatter/typed — and \`init\` adopting a CLAUDE.md into a spec-as-source-of-truth with the markdown as a build artifact. Treat as current-shipped, NOT the target.] See \`docs/verifying-instruction-files.md\`.
+    positioning: `testbud verifies the rule references in agent instruction files — that each linter rule exists AND is enabled, that file paths and scripts are real. ⚠️ ADOPTION DIRECTION (committed 2026-07-15): audit-FIRST, not spec-first. The markdown the user hand-edits is the SOURCE OF TRUTH; enforcement of code-quality rules lands in the repo's NATIVE linter config (ruff/eslint), not the spec; the typed \`.spec.ts\` is an OPTIONAL authoring layer for harness-STRUCTURE rules only (subagent contracts, purity, railway, composition — what no linter can express). \`init\` is the GRADUATION to a spec, not the front door (\`audit\` is — see below); \`adopt\`/\`strengthen\` are skills, not verbs. The first pass writes nothing and asserts nothing false (ref-verification is advisory, never written into the file). \`eject\` always reverses. The rule: the spec AUTHORS, the native linter RUNS (same architecture as \`@testbud/rule-enforcer\`) — Rule of Least Power applied to enforcement homes. [LEGACY, being retired: the earlier spec-first three-level ladder — inline/frontmatter/typed — and \`init\` adopting a CLAUDE.md into a spec-as-source-of-truth with the markdown as a build artifact. Treat as current-shipped, NOT the target.] See \`docs/verifying-instruction-files.md\`.
 
-Positioned in the harness engineering frame coined early 2026: Agent = Model + Harness. The harness has two enforcement modes — probabilistic compliance (prompts, instructions) and deterministic constraints (linters, types, hooks). vigiles is the deterministic-constraints layer for instruction files.
+Positioned in the harness engineering frame coined early 2026: Agent = Model + Harness. The harness has two enforcement modes — probabilistic compliance (prompts, instructions) and deterministic constraints (linters, types, hooks). testbud is the deterministic-constraints layer for instruction files.
 
-The sharper, structural form of "deterministic constraints" is the CATEGORY line: markdown is inert prose, but a typed \`.spec.ts\` is a PROGRAM, so the whole PL/formal-methods toolbox applies to the harness — and none of it can apply to a markdown file. vigiles is a COMPILER/VERIFIER for agent harnesses. What that buys, concretely: UNSAFE HARNESSES DON'T COMPILE — a config that leaks, exceeds its declared effect floor, hands off mismatched data, or mutates out of order is a TYPE error at edit time, not a runtime surprise a linter notices after the fact (SHIPPED: typed purity — \`purity:'pure'+'Bash'\` won't tsc — and typed composition); the keystone is TYPE-SAFE PIPELINING — \`pipe(producer, pipeStep(agent, needs({…})))\` cross-references at compile time that step N's ok SUPPLIES step N+1's needs, so a multi-agent pipeline DOESN'T COMPILE IF THE HANDOFFS DON'T LINE UP. The enforcement is GRADUATED/OPT-IN, never all-or-nothing — the Level 0/1/2 ladder, the plain \`agent()\` vs the opt-in typed \`vigiles/harness/claude-code\` import, the \`purity:'dangerously-unrestricted'\` escape hatch — progressive like TypeScript's \`strict\`, not a wall.
+The sharper, structural form of "deterministic constraints" is the CATEGORY line: markdown is inert prose, but a typed \`.spec.ts\` is a PROGRAM, so the whole PL/formal-methods toolbox applies to the harness — and none of it can apply to a markdown file. testbud is a COMPILER/VERIFIER for agent harnesses. What that buys, concretely: UNSAFE HARNESSES DON'T COMPILE — a config that leaks, exceeds its declared effect floor, hands off mismatched data, or mutates out of order is a TYPE error at edit time, not a runtime surprise a linter notices after the fact (SHIPPED: typed purity — \`purity:'pure'+'Bash'\` won't tsc — and typed composition); the keystone is TYPE-SAFE PIPELINING — \`pipe(producer, pipeStep(agent, needs({…})))\` cross-references at compile time that step N's ok SUPPLIES step N+1's needs, so a multi-agent pipeline DOESN'T COMPILE IF THE HANDOFFS DON'T LINE UP. The enforcement is GRADUATED/OPT-IN, never all-or-nothing — the Level 0/1/2 ladder, the plain \`agent()\` vs the opt-in typed \`testbud/harness/claude-code\` import, the \`purity:'dangerously-unrestricted'\` escape hatch — progressive like TypeScript's \`strict\`, not a wall.
 
-THE ADOPTION FRONT DOOR is \`vigiles audit\` — "Lighthouse for your harness": one zero-config command → SIX DETERMINISTIC category RINGS (\`src/audit-score.ts\` \`CategoryKey\`): FOUR are GRADED and sum into the A–F headline — Truthfulness/Triggering/Structure/SAFETY — and two are ADVISORY, printed and never summed (Tested, Evaluated; \`advisory: true\`), because a repo with no tests must read as unmeasured rather than as failing + each finding's fix inline + a shareable HTML report. A plain \`audit\` is a DETERMINISTIC READ — safe to run anywhere (even a prod-wired repo), IDENTICAL on every OS, none of the scanned repo's code executes (it asks the user's own git/npm/claude for versions, and \`lint\`, unlike audit, loads the linter configs: #1153). It is a LOCAL report (like Lighthouse), NOT a CI step — CI uses \`vigiles lint\`. The TWO executing checks — live MCP resolution (do referenced tools resolve on the real server?) + trigger-rate (do your skills FIRE?) — sit behind ONE CONSENT (the read-vs-run axis, \`src/scan-trigger-suggest.ts\` \`decideExecute\`): at a TTY \`audit\` ASKS on every run (a bundled prompt that DISCLOSES confinement + cost) and REMEMBERS only a no in \`.vigilesrc.json\` (\`audit.measure: false\`; a stale \`true\` is ignored with a warning); headless (\`--json\`/CI/non-interactive/agent) it stays a read + a one-line nudge (never hangs, never silently executes). It runs the executing checks only when a human can consent; AUTOMATION tests the harness via the \`vigiles\` testing API + skills, never the report verb. THE SAFETY BATTERY (do your hooks actually block?) is DELIBERATELY NOT an audit ring (narrowed 2026-06-27, founder "no half-made shit pre-release"): running ARBITRARY hooks safely needs cross-platform confinement and that's parked: that confinement now exists on both OSes (srt), but making the battery an audit ring is a separate decision not yet taken — so rather than ship a Linux-confined/Mac-unconfined ring, the battery lives in the \`vigiles/hook/testing\` testing API (\`guardrail-check\`/\`runGuardrail\`) where you opt in EXPLICITLY (a test you wrote, no zero-config-safety promise to break). ⚠️ THE BATTERY IS NOT THE SAFETY RING, and conflating them cost this file an untrue sentence for months: the Safety ring SHIPS TODAY, fed by the STATIC lethal-trifecta capability check (\`lethalTrifectaIssues\` → \`report.trifectaFindings\`), which reads a tool-SET and executes nothing, so no confinement gates it. What confinement gates is adding a RUN-BACKED input to that ring — do your hooks actually block? — and that is what stays parked. Everything renders FROM the versioned \`AuditReport\` JSON (\`src/audit-report.ts\`, \`schemaVersion\`), never from the HTML: the local React/shadcn single-file report and \`audit --json\` for CI. The report UI is a real Vite + React + shadcn app (\`report/\`) built to ONE self-contained file the CLI fills with the JSON (React runs in the reader's browser; the CLI ships only the built template + stays runtime-dep-light), and its components are presentational so any other renderer works off the same JSON contract.
+THE ADOPTION FRONT DOOR is \`testbud audit\` — "Lighthouse for your harness": one zero-config command → SIX DETERMINISTIC category RINGS (\`src/audit-score.ts\` \`CategoryKey\`): FOUR are GRADED and sum into the A–F headline — Truthfulness/Triggering/Structure/SAFETY — and two are ADVISORY, printed and never summed (Tested, Evaluated; \`advisory: true\`), because a repo with no tests must read as unmeasured rather than as failing + each finding's fix inline + a shareable HTML report. A plain \`audit\` is a DETERMINISTIC READ — safe to run anywhere (even a prod-wired repo), IDENTICAL on every OS, none of the scanned repo's code executes (it asks the user's own git/npm/claude for versions, and \`lint\`, unlike audit, loads the linter configs: #1153). It is a LOCAL report (like Lighthouse), NOT a CI step — CI uses \`testbud lint\`. The TWO executing checks — live MCP resolution (do referenced tools resolve on the real server?) + trigger-rate (do your skills FIRE?) — sit behind ONE CONSENT (the read-vs-run axis, \`src/scan-trigger-suggest.ts\` \`decideExecute\`): at a TTY \`audit\` ASKS on every run (a bundled prompt that DISCLOSES confinement + cost) and REMEMBERS only a no in \`.testbudrc.json\` (\`audit.measure: false\`; a stale \`true\` is ignored with a warning); headless (\`--json\`/CI/non-interactive/agent) it stays a read + a one-line nudge (never hangs, never silently executes). It runs the executing checks only when a human can consent; AUTOMATION tests the harness via the \`testbud\` testing API + skills, never the report verb. THE SAFETY BATTERY (do your hooks actually block?) is DELIBERATELY NOT an audit ring (narrowed 2026-06-27, founder "no half-made shit pre-release"): running ARBITRARY hooks safely needs cross-platform confinement and that's parked: that confinement now exists on both OSes (srt), but making the battery an audit ring is a separate decision not yet taken — so rather than ship a Linux-confined/Mac-unconfined ring, the battery lives in the \`testbud/hook/testing\` testing API (\`guardrail-check\`/\`runGuardrail\`) where you opt in EXPLICITLY (a test you wrote, no zero-config-safety promise to break). ⚠️ THE BATTERY IS NOT THE SAFETY RING, and conflating them cost this file an untrue sentence for months: the Safety ring SHIPS TODAY, fed by the STATIC lethal-trifecta capability check (\`lethalTrifectaIssues\` → \`report.trifectaFindings\`), which reads a tool-SET and executes nothing, so no confinement gates it. What confinement gates is adding a RUN-BACKED input to that ring — do your hooks actually block? — and that is what stays parked. Everything renders FROM the versioned \`AuditReport\` JSON (\`src/audit-report.ts\`, \`schemaVersion\`), never from the HTML: the local React/shadcn single-file report and \`audit --json\` for CI. The report UI is a real Vite + React + shadcn app (\`report/\`) built to ONE self-contained file the CLI fills with the JSON (React runs in the reader's browser; the CLI ships only the built template + stays runtime-dep-light), and its components are presentational so any other renderer works off the same JSON contract.
 
 The cross-referencing engine is what the tool is built on: \`enforce("@typescript-eslint/no-floating-promises")\` verifies the rule exists AND is enabled in your linter config. Same for ESLint, Ruff, Clippy, Pylint, RuboCop, Stylelint, Cedar policies (for AWS Bedrock AgentCore and other Cedar-using runtimes), and the JVM/Go ecosystem — detekt, ktlint, Checkstyle, golangci-lint. The rule name is resolved against each linter's own catalog rather than matched as a string, and the enabled state is read from the project's config.
 
-Authoring-time feedback comes two ways: \`generate-types\` emits a \`.d.ts\` so the TS compiler PROVES \`.spec.ts\` references at edit time, and \`generate-schema\` emits a JSON Schema so a YAML LSP autocompletes and squiggles \`vigiles:\` frontmatter rule names — same guarantee, no TypeScript required. Both scan all 11 catalog APIs, package.json, and project files.
+Authoring-time feedback comes two ways: \`generate-types\` emits a \`.d.ts\` so the TS compiler PROVES \`.spec.ts\` references at edit time, and \`generate-schema\` emits a JSON Schema so a YAML LSP autocompletes and squiggles \`testbud:\` frontmatter rule names — same guarantee, no TypeScript required. Both scan all 11 catalog APIs, package.json, and project files.
 
-Second layer — TESTING the harness (\`docs/harness-testing.md\` is the guide; do not restate it here). Three tiers, cheapest first: \`runHook\` pipes a synthesized event to a hook process (no model, no key, reaches every event); \`runHarnessTest\` drives the real agent binary against a scripted mock model; \`runEval\` drives a real model across arms x trials. THE DISCIPLINE, which constrains what you build rather than describing it: push every question that can be answered deterministically DOWN a tier, and let only the two irreducibly-real-model questions — does a description FIRE, does behaviour MOVE — touch a real model. The real-model tier runs on the user's own Claude subscription (vigiles drives their own \`claude\` CLI), which is why a team can afford harness evals at all; CI runs only the free deterministic tiers. Never claim the mock-model tier is itself distinctive — every code-defined SDK ships a fake model. What no SDK does is test the harness loaded AS IT SHIPS, enforce a subagent's tool contract deterministically, and put a real-model tier on the sub.
+Second layer — TESTING the harness (\`docs/harness-testing.md\` is the guide; do not restate it here). Three tiers, cheapest first: \`runHook\` pipes a synthesized event to a hook process (no model, no key, reaches every event); \`runHarnessTest\` drives the real agent binary against a scripted mock model; \`runEval\` drives a real model across arms x trials. THE DISCIPLINE, which constrains what you build rather than describing it: push every question that can be answered deterministically DOWN a tier, and let only the two irreducibly-real-model questions — does a description FIRE, does behaviour MOVE — touch a real model. The real-model tier runs on the user's own Claude subscription (testbud drives their own \`claude\` CLI), which is why a team can afford harness evals at all; CI runs only the free deterministic tiers. Never claim the mock-model tier is itself distinctive — every code-defined SDK ships a fake model. What no SDK does is test the harness loaded AS IT SHIPS, enforce a subagent's tool contract deterministically, and put a real-model tier on the sub.
 
-Third layer — COMPILED HOOKS, the GATE instrument (\`vigiles/hook\`, src/core/hook-program.ts; \`docs/compiled-hooks.md\` is the guide and \`docs/experimental.md\` holds the exit criteria — do not restate either here). A hook is authored as a PURE typed \`(event) => Decision\` over a CLOSED vocabulary and compiled to the harness protocol, so whole classes of hook bug become unrepresentable: the author never writes the exit code or JSON field, the matcher is AST-backed rather than a glob over the command string, an import outside \`vigiles/hook\` does not compile, the artifact is SHA-stamped and a hand-edit is refused fail-closed by a tool-call gate and warned about and skipped by any other hook, and a category mistake is a tsc error. THREE THINGS TO KEEP SAYING, because each is a claim someone will overstate: the entry points are exported \`experimental_*\` and renaming one is not a breaking change; compile and verify fix AUTHORING and LOGIC, never the harness's DELIVERY; and a model can route around a tool entirely (#45427/#32376), so a gate is a STRONG DEFAULT and never an unbypassable wall. The old subagent-bypass limit (#34692) is FIXED as of CC 2.1.241 and pinned by src/subagent-delivery.test.ts — prose cannot notice that someone else's product moved, a test can.
+Third layer — COMPILED HOOKS, the GATE instrument (\`testbud/hook\`, src/core/hook-program.ts; \`docs/compiled-hooks.md\` is the guide and \`docs/experimental.md\` holds the exit criteria — do not restate either here). A hook is authored as a PURE typed \`(event) => Decision\` over a CLOSED vocabulary and compiled to the harness protocol, so whole classes of hook bug become unrepresentable: the author never writes the exit code or JSON field, the matcher is AST-backed rather than a glob over the command string, an import outside \`testbud/hook\` does not compile, the artifact is SHA-stamped and a hand-edit is refused fail-closed by a tool-call gate and warned about and skipped by any other hook, and a category mistake is a tsc error. THREE THINGS TO KEEP SAYING, because each is a claim someone will overstate: the entry points are exported \`experimental_*\` and renaming one is not a breaking change; compile and verify fix AUTHORING and LOGIC, never the harness's DELIVERY; and a model can route around a tool entirely (#45427/#32376), so a gate is a STRONG DEFAULT and never an unbypassable wall. The old subagent-bypass limit (#34692) is FIXED as of CC 2.1.241 and pinned by src/subagent-delivery.test.ts — prose cannot notice that someone else's product moved, a test can.
 
-Multi-harness by design (a hard requirement). vigiles targets Claude Code today but the core is harness-agnostic: every Claude-Code-specific fact lives behind one of five injectable ports — \`HarnessDialect\`/\`PluginLayout\`/\`HarnessRuntime\`/\`HookProtocol\`/\`ModelMock\` — bundled per harness as a \`HarnessAdapter\`. Adding a harness (Codex likely next, then OpenCode/Crush/Gemini) is writing one adapter object and registering it; the boundary rule (core ⊄ adapter) keeps the core untouched. Third-party adapters are a first-class, supported extension point: \`vigiles/harness/kit\` exports the five ports plus a conformance kit, documented in \`docs/authoring-an-adapter.md\`. Backwards compatibility is non-negotiable, so an existing call keeps its Claude Code default (the CLI auto-detects; the library selects by import) and adding adapters never breaks existing consumers. Claude Code is the MAIN harness because it is the most used one, never a privileged one: a new capability takes its adapter as an argument, and a built-in adapter gets nothing a third-party adapter cannot have. See \`docs/harnesses.md\`.
+Multi-harness by design (a hard requirement). testbud targets Claude Code today but the core is harness-agnostic: every Claude-Code-specific fact lives behind one of five injectable ports — \`HarnessDialect\`/\`PluginLayout\`/\`HarnessRuntime\`/\`HookProtocol\`/\`ModelMock\` — bundled per harness as a \`HarnessAdapter\`. Adding a harness (Codex likely next, then OpenCode/Crush/Gemini) is writing one adapter object and registering it; the boundary rule (core ⊄ adapter) keeps the core untouched. Third-party adapters are a first-class, supported extension point: \`testbud/harness/kit\` exports the five ports plus a conformance kit, documented in \`docs/authoring-an-adapter.md\`. Backwards compatibility is non-negotiable, so an existing call keeps its Claude Code default (the CLI auto-detects; the library selects by import) and adding adapters never breaks existing consumers. Claude Code is the MAIN harness because it is the most used one, never a privileged one: a new capability takes its adapter as an argument, and a built-in adapter gets nothing a third-party adapter cannot have. See \`docs/harnesses.md\`.
 
 Cross-platform by requirement (macOS + Linux, as equals). Most devs are on a Mac, so nothing may be Linux-only. Confinement is ONE backend on both OSes behind the \`Confiner\` port (\`src/core/confine.ts\`): srt (\`@anthropic-ai/sandbox-runtime\`, \`src/host/srt-confiner.io.ts\`), which drives Seatbelt on macOS and bubblewrap on Linux, with our own egress proxy so per-host egress works on both; no usable sandbox means refuse. Two ORTHOGONAL protections, not one switch: HOST protection (can the code read my secrets / escape?) confines every hook test, script, harness test and local eval (bar an \`inherit: "all"\` eval), your own code included; with no usable sandbox they are refused unless the author names the opt-out (\`sandbox: { dangerouslyUnsandboxed }\`), and only an inline harness test of your own project runs unconfined, saying so on stderr; STATE protection (does RUNNING a model-driven skill mutate my world?) is UNCONDITIONAL — a fresh ephemeral run environment (throwaway CWD+HOME, scrubbed env), because the model, not the author, chooses the actions. The one honest gap: macOS has no process namespace, so a background process a confined command starts can outlive the run. Parity is held by CI, not prose — see the test-both-platforms rule. See \`docs/safety.md\`.
 
-vigiles does NOT do architectural linting. Use ast-grep, Dependency Cruiser, Steiger, or eslint-plugin-boundaries for that. vigiles can reference their rules via \`enforce()\`.`,
+testbud does NOT do architectural linting. Use ast-grep, Dependency Cruiser, Steiger, or eslint-plugin-boundaries for that. testbud can reference their rules via \`enforce()\`.`,
 
-    direction: `vigiles is ONE LOOP, not a bag of features: DECLARE what the harness should do (the typed spec) → CHECK reality against that declaration. Four instruments are FACETS of the same loop, never a menu — VERIFY (lint/cross-ref/compile, author-time, free), GATE (compiled hooks, loop-time, free), MEASURE (evals on your subscription), OBSERVE (a local record of what the instruments saw). A feature belongs here only if it is a facet of declare→check.
+    direction: `testbud is ONE LOOP, not a bag of features: DECLARE what the harness should do (the typed spec) → CHECK reality against that declaration. Four instruments are FACETS of the same loop, never a menu — VERIFY (lint/cross-ref/compile, author-time, free), GATE (compiled hooks, loop-time, free), MEASURE (evals on your subscription), OBSERVE (a local record of what the instruments saw). A feature belongs here only if it is a facet of declare→check.
 
 DECIDABILITY DECIDES WHICH INSTRUMENT FITS WHICH SURFACE. On deterministic surfaces (a hook decision, a subagent's tool contract, a file/rule reference, a declared effect) the "supposed to" is DECLARED by the spec, so "did reality match?" is a deterministic check — precise, free, no model. On behavioural surfaces (does a skill FIRE here?) that question is undecidable statically, so it needs an authored expectation measured on a real model (\`measureTriggerRate\`) — never claim a passive record catches a MISS. Prose like "write clean code" is neither and stays prose. The rule underneath: you can check a DECISION, you cannot check "does this fire" without running it.`,
 
     architecture: `Three rule types in specs:
 
-- \`enforce()\` — delegated to external tool (linter, ast-grep, dependency-cruiser). vigiles verifies the rule exists and is enabled.
-- \`guard()\` — a path→command guard (e.g. \`*.spec.ts\` → \`npx vigiles compile\`), compiles to \`**Guard:**\` and wires spec-driven automation into hook engines.
+- \`enforce()\` — delegated to external tool (linter, ast-grep, dependency-cruiser). testbud verifies the rule exists and is enabled.
+- \`guard()\` — a path→command guard (e.g. \`*.spec.ts\` → \`npx testbud compile\`), compiles to \`**Guard:**\` and wires spec-driven automation into hook engines.
 - \`guidance()\` — prose only, compiles to \`**Guidance only**\` in markdown.
 
 Architectural linting (file pairing, import boundaries, AST patterns) belongs in external tools — reference them via \`enforce()\`.
@@ -61,7 +61,7 @@ Harness-adapter layout (hexagonal — see \`docs/harnesses.md\`). The tree is sp
 - \`src/rules/\` — the RULE layer, outer like the adapters: one module per lint rule (\`src/rules/<id>.ts\`, implementing core's \`RuleSpec\` port in \`src/core/rule.ts\`), the group record (\`groups.ts\`) and the set (\`index.ts\`). Only a composition root imports the set and hands it to core (\`configFor\`, \`applyRules\`); core and app never import a rule, spell a rule id or name a group.
 - \`src/\` root — the application/composition layer AND the harness-testing LIBRARY: cli, scan, the harness-agnostic \`plugin-loader\` (layout-injected; the CC wrapper + every other adapter delegate to it, so no adapter imports a sibling), the deterministic runners (\`harness-test\`/\`run-hook\`/\`eval\` + \`mock-model\`/\`sandbox\`/\`egress\`/\`judge\`) that default to Claude Code via an injected \`{ adapter }\`, and the \`testing\`/\`unit\`/\`integration\`/\`e2e\` barrels that route through the runners and NEVER import an adapter directly.
 
-The layers are enforced in \`eslint.config.mjs\` and dogfooded via \`enforce("boundaries/dependencies")\`: every file belongs to a layer (\`src/core\` domain, \`src/adapters/<h>/\` one adapter each, \`src/cli{,-main}.ts\` root, rest of \`src/\` app) and imports point inward only — no adapter→adapter, and only the root wires an adapter in. \`local/no-harness-names\` stops any file, tests included, from spelling a harness other than its own adapter's (name, directory, env vars). The rule layer is fenced the same way: a \`boundaries\` slot (core, app and adapters ✗→ a rule or the set; a rule → core only; only the root → the set), \`local/no-rule-ids\` (a rule id only in its own module) and \`local/no-group-names\`. Old violations are grandfathered. The architecture invariant is a verified reference, not a convention. Consumers select a harness by import (\`vigiles/harness/claude-code\` beside the agnostic \`vigiles\`/\`vigiles/eval\`), not a runtime config key; the CLI selects per repo — auto-detect, a \`--harness=\` override, or a \`harnesses\` key in \`.vigilesrc.json\` written by \`init\` (the project-level declaration, distinct from the library's import-time selection). That key is an OBJECT keyed by harness name — \`{"claude-code": {"roots": [".ai"]}, "codex": {}}\` — and it REPLACED the flat \`harness\` + \`surfaceRoots\` pair outright, no alias: the old harness ARRAY's order silently decided which single layout everything was read under, so a repo declaring both got its skills OR its instruction file depending on which name it listed first, and no order gave it both (#240). Scoping each extra surface ROOT inside the harness that reads it removes the order, and a root under a harness whose layout reads nothing there is a hard error rather than a line that changes nothing. A repo declaring several harnesses still drives a byte-identical \`CLAUDE.md\`⇄\`AGENTS.md\` mirror when no sync tool fans it out. The config's SHAPE, its defaults and its error messages are ONE Zod schema, built by \`configFor\` (\`src/core/config-schema.ts\`) from the rule set the root hands in, and the config type is derived from the same declarations, so a key cannot exist in the type and be absent from the validator.
+The layers are enforced in \`eslint.config.mjs\` and dogfooded via \`enforce("boundaries/dependencies")\`: every file belongs to a layer (\`src/core\` domain, \`src/adapters/<h>/\` one adapter each, \`src/cli{,-main}.ts\` root, rest of \`src/\` app) and imports point inward only — no adapter→adapter, and only the root wires an adapter in. \`local/no-harness-names\` stops any file, tests included, from spelling a harness other than its own adapter's (name, directory, env vars). The rule layer is fenced the same way: a \`boundaries\` slot (core, app and adapters ✗→ a rule or the set; a rule → core only; only the root → the set), \`local/no-rule-ids\` (a rule id only in its own module) and \`local/no-group-names\`. Old violations are grandfathered. The architecture invariant is a verified reference, not a convention. Consumers select a harness by import (\`testbud/harness/claude-code\` beside the agnostic \`testbud\`/\`testbud/eval\`), not a runtime config key; the CLI selects per repo — auto-detect, a \`--harness=\` override, or a \`harnesses\` key in \`.testbudrc.json\` written by \`init\` (the project-level declaration, distinct from the library's import-time selection). That key is an OBJECT keyed by harness name — \`{"claude-code": {"roots": [".ai"]}, "codex": {}}\` — and it REPLACED the flat \`harness\` + \`surfaceRoots\` pair outright, no alias: the old harness ARRAY's order silently decided which single layout everything was read under, so a repo declaring both got its skills OR its instruction file depending on which name it listed first, and no order gave it both (#240). Scoping each extra surface ROOT inside the harness that reads it removes the order, and a root under a harness whose layout reads nothing there is a hard error rather than a line that changes nothing. A repo declaring several harnesses still drives a byte-identical \`CLAUDE.md\`⇄\`AGENTS.md\` mirror when no sync tool fans it out. The config's SHAPE, its defaults and its error messages are ONE Zod schema, built by \`configFor\` (\`src/core/config-schema.ts\`) from the rule set the root hands in, and the config type is derived from the same declarations, so a key cannot exist in the type and be absent from the validator.
 
 ARCHITECTURE TARGET, not shipped yet (each rung's status is in \`src/CLAUDE.md\`): DISCOVER once → PARSE once → DERIVE one model → CHECK (rules, pure over the model) → FIX (an edit, proven by relinting). DISCOVER, PARSE and DERIVE are adapter ports; CHECK is the rule layer. New code moves toward it; code that does not meet it is grandfathered and shrinks.`,
 
@@ -69,7 +69,7 @@ ARCHITECTURE TARGET, not shipped yet (each rung's status is in \`src/CLAUDE.md\`
 
 THE LIBRARY (the one compiled thing):
 
-- \`src/\` — all TypeScript source, compiled to \`dist/\`. The ONLY thing \`eslint src/\` lints, vitest sweeps (\`src/**/*.test.ts\`), and the 100% coverage gate covers. Hexagonal: \`src/core/\` (domain) · \`src/adapters/<harness>/\` (ports) · \`src/host/\` (the adapter for the machine itself — files and processes no harness owns; not a harness, so harness lists skip it) · \`src/entries/\` (every package entry module, mirroring its export path — \`vigiles/hook/testing\` is \`src/entries/hook/testing.ts\`; they are COMPOSITION ROOTS that only re-export, each wiring core + an adapter for one \`exports\` subpath; rules in \`src/entries/CLAUDE.md\`) · \`src/*.ts\` (composition root + library). Also \`src/schemas/\` = DEPRECATED mdschema presets, parked (see \`src/schemas/DEPRECATED.md\`). A module's test sits BESIDE it as \`<module>.test.ts\` — found by name, and what it proves is in its own header.
+- \`src/\` — all TypeScript source, compiled to \`dist/\`. The ONLY thing \`eslint src/\` lints, vitest sweeps (\`src/**/*.test.ts\`), and the 100% coverage gate covers. Hexagonal: \`src/core/\` (domain) · \`src/adapters/<harness>/\` (ports) · \`src/host/\` (the adapter for the machine itself — files and processes no harness owns; not a harness, so harness lists skip it) · \`src/entries/\` (every package entry module, mirroring its export path — \`testbud/hook/testing\` is \`src/entries/hook/testing.ts\`; they are COMPOSITION ROOTS that only re-export, each wiring core + an adapter for one \`exports\` subpath; rules in \`src/entries/CLAUDE.md\`) · \`src/*.ts\` (composition root + library). Also \`src/schemas/\` = DEPRECATED mdschema presets, parked (see \`src/schemas/DEPRECATED.md\`). A module's test sits BESIDE it as \`<module>.test.ts\` — found by name, and what it proves is in its own header.
 - \`dist/\` — compiled JS output (gitignored; the published artifact + the audit-report template).
 
 THE SHIPPED PLUGIN (root-level by Claude Code plugin convention — these MUST sit at the repo root beside the manifest; they are markdown/shell consumed verbatim by the harness, never compiled):
@@ -85,9 +85,9 @@ THIS REPO'S OWN HARNESS (how Claude Code behaves when a CONTRIBUTOR works in-rep
 
 AUXILIARY PACKAGES (separate npm packages with their OWN \`package.json\`, NOT part of \`src/\`):
 
-- \`rule-enforcer/\` — \`@vigiles/rule-enforcer\`, the opt-in rule-SYNTHESIS engine + its two-stage blind-gold TRUST GATE (\`gate.js\`). Folded in from a former standalone repo; CI runs its gate (dogfood). The \`pr-to-lint-rule\` skill's engine.
-- \`report/\` — \`@vigiles/report\`, the Vite + Tailwind audit-report app that CONSUMES \`@vigiles/report-view\` and builds it to one self-contained HTML template the CLI fills. Kept out of the CLI's runtime deps.
-- \`packages/report-view/\` — \`@vigiles/report-view\`, the SHARED source-only report view (presentational components + AuditReport schema + band tokens + theme.css) rendered by \`report/\` (and later \`site/\` + the in-browser demo) from the same AuditReport JSON. Wired as npm WORKSPACES (\`packages/*\`, \`report\`, \`site\`) — deps hoist to root, the published package's CI stays green.
+- \`rule-enforcer/\` — \`@testbud/rule-enforcer\`, the opt-in rule-SYNTHESIS engine + its two-stage blind-gold TRUST GATE (\`gate.js\`). Folded in from a former standalone repo; CI runs its gate (dogfood). The \`pr-to-lint-rule\` skill's engine.
+- \`report/\` — \`@testbud/report\`, the Vite + Tailwind audit-report app that CONSUMES \`@testbud/report-view\` and builds it to one self-contained HTML template the CLI fills. Kept out of the CLI's runtime deps.
+- \`packages/report-view/\` — \`@testbud/report-view\`, the SHARED source-only report view (presentational components + AuditReport schema + band tokens + theme.css) rendered by \`report/\` (and later \`site/\` + the in-browser demo) from the same AuditReport JSON. Wired as npm WORKSPACES (\`packages/*\`, \`report\`, \`site\`) — deps hoist to root, the published package's CI stays green.
 
 DOCS (see the doc-tiers rule):
 
@@ -104,7 +104,7 @@ BUILD + TOOLING + GENERATED:
 - \`scripts/\` — the BUILD pipeline only (\`api-extractor.mjs\`, \`build-report.mjs\`), invoked by \`npm run build\`/CI.
 - \`tools/\` — HUMAN-run maintenance scripts, never in CI. Each documented in \`tools/README.md\` (what + WHEN-run + live/dead status): live corpus-maintenance (\`refresh-vendor.sh\`, \`dogfood-sweep.sh\`), pre-launch \`fp-sweep.sh\`, and the demo-asset tooling (\`demo.sh\`, \`make-demo-gif.py\`) for the demo assets.
 - \`api-surface/\` — the committed public-API surface snapshots (\`*.api.md\`), one per exported entry point. A generated CONTRACT (lockfile-class), reviewed as a diff, never hand-edited: CI diffs the live \`.d.ts\` surface against these (the API surface gate) and fails a PR that changes a public export until \`npm run api:report\` regenerates + commits it. Distinct from the human API REFERENCE (TypeDoc → GitHub Pages).
-- \`.github/\` — CI workflows (\`ci.yml\` is the gate). \`.vigiles/\` — vigiles's own output: runtime state is gitignored (hook observations, the runs ledger, caches); \`generated.d.ts\`, the compiled hooks and the eval locks are committed.`,
+- \`.github/\` — CI workflows (\`ci.yml\` is the gate). \`.testbud/\` — testbud's own output: runtime state is gitignored (hook observations, the runs ledger, caches); \`generated.d.ts\`, the compiled hooks and the eval locks are committed.`,
   },
   commands: {
     "npm run build": "Compile TypeScript to dist/",
@@ -155,13 +155,13 @@ BUILD + TOOLING + GENERATED:
 
     "adapters-use-only-the-kit": enforce(
       "boundaries/dependencies",
-      "core → kit → adapter: a built-in adapter imports vigiles only through vigiles/harness/kit (src/entries/harness/kit.ts), the API a third-party adapter gets, and the kit never imports an adapter. A symbol the adapter needs and the kit lacks is added to the kit. Older imports are grandfathered in eslint-suppressions.json and only shrink (#993).",
+      "core → kit → adapter: a built-in adapter imports testbud only through testbud/harness/kit (src/entries/harness/kit.ts), the API a third-party adapter gets, and the kit never imports an adapter. A symbol the adapter needs and the kit lacks is added to the kit. Older imports are grandfathered in eslint-suppressions.json and only shrink (#993).",
       { render: "line" },
     ),
 
     "never-parse-hook-lines": enforce(
       "eslint/no-restricted-imports",
-      "Never parse a hook command line, or anything else vigiles writes: it is recognised by its stamp and judged by identity (a self-hash for compiled files, string equality with the plan for hook lines).",
+      "Never parse a hook command line, or anything else testbud writes: it is recognised by its stamp and judged by identity (a self-hash for compiled files, string equality with the plan for hook lines).",
       {
         render: "line",
         details: file("docs/contributing/rules.md"),
@@ -187,7 +187,7 @@ BUILD + TOOLING + GENERATED:
     }),
 
     "zero-config-by-default": guidance(
-      "`vigiles compile` should work with just a .spec.ts file.",
+      "`testbud compile` should work with just a .spec.ts file.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "zero-config-by-default",
@@ -225,7 +225,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "public-exports-are-opt-in": guidance(
-      "Public exports are opt-in and gated: a new export lives in ONE entry (`package.json` `exports`), carries a release tag, fits `api-surface/budget.json`, and a new entry gets a row in the `docs/api/README.md` entry table; `vigiles/hook` stays effect-free.",
+      "Public exports are opt-in and gated: a new export lives in ONE entry (`package.json` `exports`), carries a release tag, fits `api-surface/budget.json`, and a new entry gets a row in the `docs/api/README.md` entry table; `testbud/hook` stays effect-free.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "public-exports-are-opt-in",
@@ -273,7 +273,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "the-dialect-is-the-schema": guidance(
-      "Where a harness publishes no schema for a field vigiles checks, the adapter's dialect is the schema (honoured, ignored, rejected); a field outside it is reported by its effect.",
+      "Where a harness publishes no schema for a field testbud checks, the adapter's dialect is the schema (honoured, ignored, rejected); a field outside it is reported by its effect.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "the-dialect-is-the-schema",
@@ -313,7 +313,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "test-both-harnesses": guidance(
-      "vigiles is MULTI-HARNESS, so a test of a HARNESS-FACING capability must cover BOTH adapters (Claude Code AND Codex), never just Claude Code by default.",
+      "testbud is MULTI-HARNESS, so a test of a HARNESS-FACING capability must cover BOTH adapters (Claude Code AND Codex), never just Claude Code by default.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "test-both-harnesses",
@@ -321,7 +321,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "test-both-platforms": guidance(
-      "vigiles runs on macOS AND Linux as equals: every test runs on both CI platforms, and a test that cannot run on one is listed in \`test/platform-skips/\` with its reason.",
+      "testbud runs on macOS AND Linux as equals: every test runs on both CI platforms, and a test that cannot run on one is listed in \`test/platform-skips/\` with its reason.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "test-both-platforms",
@@ -329,7 +329,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "compose-with-sync-tools": guidance(
-      "vigiles is the author+verify layer, not the fan-out layer.",
+      "testbud is the author+verify layer, not the fan-out layer.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "compose-with-sync-tools",
@@ -337,7 +337,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "smooth-adoption": guidance(
-      "`npx vigiles init` works on the first run with zero config, sets up both layers (lint and test) on a new repo, and never hangs on a prompt in agent, CI or piped runs; zero config means a person at a terminal or a harness's own files, and headless with neither it refuses with the fix rather than guess a harness.",
+      "`npx testbud init` works on the first run with zero config, sets up both layers (lint and test) on a new repo, and never hangs on a prompt in agent, CI or piped runs; zero config means a person at a terminal or a harness's own files, and headless with neither it refuses with the fix rather than guess a harness.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "smooth-adoption",
@@ -345,7 +345,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "great-agent-flow": guidance(
-      "An agent handed 'install vigiles and test my skills' must succeed from the README alone, without friction.",
+      "An agent handed 'install testbud and test my skills' must succeed from the README alone, without friction.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "great-agent-flow",
@@ -353,7 +353,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "install-enforcement-model": guidance(
-      "`vigiles init` enforces through rule groups keyed by confidence, not a menu of strictness presets.",
+      "`testbud init` enforces through rule groups keyed by confidence, not a menu of strictness presets.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "install-enforcement-model",
@@ -369,7 +369,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "hooks-are-safe-to-adopt": guidance(
-      "A hook vigiles compiles or ships never locks a user out of their own session: only its own `deny` exits 2; its own failure exits 1 with one stderr line naming the fix, and the wiring's failure policy blocks on it only for a gate on a tool call the agent can repair in the same loop.",
+      "A hook testbud compiles or ships never locks a user out of their own session: only its own `deny` exits 2; its own failure exits 1 with one stderr line naming the fix, and the wiring's failure policy blocks on it only for a gate on a tool call the agent can repair in the same loop.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "hooks-are-safe-to-adopt",
@@ -425,7 +425,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "lead-with-easy-adoption": guidance(
-      "Public docs — and the README's FIRST SCREEN especially — must make CLEAR and UP-FRONT that adopting vigiles is LOW-FRICTION because SKILLS + HOOKS do the mechanical work for you.",
+      "Public docs — and the README's FIRST SCREEN especially — must make CLEAR and UP-FRONT that adopting testbud is LOW-FRICTION because SKILLS + HOOKS do the mechanical work for you.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "lead-with-easy-adoption",
@@ -433,7 +433,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "progressive-adoption": guidance(
-      "vigiles must be adoptable incrementally, like TypeScript — but progressive about ENFORCEMENT DEPTH, NOT about whether obvious breakage fails.",
+      "testbud must be adoptable incrementally, like TypeScript — but progressive about ENFORCEMENT DEPTH, NOT about whether obvious breakage fails.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "progressive-adoption",
@@ -449,7 +449,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "no-product-strategy-here": guidance(
-      "This repo is public: never commit roadmap, competitive analysis, go-to-market or design documents for capabilities that are not yet shipped — the line is built vs unbuilt. One exception: the architecture target for vigiles's own internals, in `src/CLAUDE.md`.",
+      "This repo is public: never commit roadmap, competitive analysis, go-to-market or design documents for capabilities that are not yet shipped — the line is built vs unbuilt. One exception: the architecture target for testbud's own internals, in `src/CLAUDE.md`.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "no-product-strategy-here",
@@ -481,7 +481,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "doc-per-rule": guidance(
-      "Every validation rule in .vigilesrc.json must have a corresponding doc in docs/rules/<rule-name>.md.",
+      "Every validation rule in .testbudrc.json must have a corresponding doc in docs/rules/<rule-name>.md.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "doc-per-rule",
@@ -588,7 +588,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "prod-grade-gha-cli": guidance(
-      "The CLI and the GitHub Action are production-grade, first-class surfaces — for most users CI is how vigiles actually runs — and must be kept that way, not treated as afterthoughts. The Action holds no logic: its bash maps inputs to CLI flags and posts what the CLI printed.",
+      "The CLI and the GitHub Action are production-grade, first-class surfaces — for most users CI is how testbud actually runs — and must be kept that way, not treated as afterthoughts. The Action holds no logic: its bash maps inputs to CLI flags and posts what the CLI printed.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "prod-grade-gha-cli",
@@ -596,7 +596,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "cohesive-cli-surface": guidance(
-      "vigiles is ONE cohesive organism, not a pile of stray commands — the CLI, the GitHub Action, and the agentic-coding flow are three FACES of the same capability set and must stay coherent.",
+      "testbud is ONE cohesive organism, not a pile of stray commands — the CLI, the GitHub Action, and the agentic-coding flow are three FACES of the same capability set and must stay coherent.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "cohesive-cli-surface",
@@ -644,7 +644,7 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "audit-side-effect-free": guidance(
-      "`vigiles audit` and every default lint/report path is safe to run anywhere: it never mutates the user's world or runs a stranger's code unconfined, and every executing check — live MCP, trigger-rate, and the ESLint rule catalog (`src/core/rule-catalog.ts`, which loads the repo's ESLint config) — sits behind the one consent.",
+      "`testbud audit` and every default lint/report path is safe to run anywhere: it never mutates the user's world or runs a stranger's code unconfined, and every executing check — live MCP, trigger-rate, and the ESLint rule catalog (`src/core/rule-catalog.ts`, which loads the repo's ESLint config) — sits behind the one consent.",
       {
         details: file("docs/contributing/rules.md"),
         anchor: "audit-side-effect-free",
@@ -652,20 +652,20 @@ BUILD + TOOLING + GENERATED:
     ),
 
     "no-orphan-docs": enforce(
-      "vigiles/orphan-docs",
-      "Every `.md` in an opted-in directory (vigiles scans `docs/`, declared via the `.vigilesrc.json` `orphans` block) must be referenced from at least one other markdown file — README, a compiled instruction file, or another doc. Orphan docs rot silently because nothing tells the agent they're still load-bearing. The rule is OPT-IN (off unless the `orphans` block is declared; `include` defaults to `docs/`) because 'unreferenced' only signals rot in a hand-cross-linked corpus, not a nav-managed doc site (Docusaurus/MkDocs) where the page graph lives in config — an OSS sweep confirmed ~100% false positives there. Inverse of stale-reference detection: stale-ref catches specs pointing at missing files, orphan detection catches existing files that no spec points at. Mechanical check in `src/core/orphans.ts`, surfaced by `vigiles lint`.",
+      "testbud/orphan-docs",
+      "Every `.md` in an opted-in directory (testbud scans `docs/`, declared via the `.testbudrc.json` `orphans` block) must be referenced from at least one other markdown file — README, a compiled instruction file, or another doc. Orphan docs rot silently because nothing tells the agent they're still load-bearing. The rule is OPT-IN (off unless the `orphans` block is declared; `include` defaults to `docs/`) because 'unreferenced' only signals rot in a hand-cross-linked corpus, not a nav-managed doc site (Docusaurus/MkDocs) where the page graph lives in config — an OSS sweep confirmed ~100% false positives there. Inverse of stale-reference detection: stale-ref catches specs pointing at missing files, orphan detection catches existing files that no spec points at. Mechanical check in `src/core/orphans.ts`, surfaced by `testbud lint`.",
       { render: "line" },
     ),
 
     "recompile-on-spec-change": guard(
-      { watch: "*.spec.ts", run: "npx vigiles compile" },
+      { watch: "*.spec.ts", run: "npx testbud compile" },
       "Recompile instruction files when any spec changes.",
     ),
 
     "regen-types-on-config-change": guard(
       {
         watch: ["eslint.config.*", "package.json", "pyproject.toml"],
-        run: "npx vigiles generate types",
+        run: "npx testbud generate types",
       },
       "Regenerate type definitions when linter configs or package.json change.",
     ),

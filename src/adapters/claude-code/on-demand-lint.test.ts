@@ -59,7 +59,7 @@ function sized(chars: number): string {
 
 beforeEach(() => {
   dir = makeTmpDir("on-demand-lint-cc");
-  put(".vigilesrc.json", JSON.stringify({ harnesses: { "claude-code": {} } }));
+  put(".testbudrc.json", JSON.stringify({ harnesses: { "claude-code": {} } }));
   put("CLAUDE.md", "# Project\n\nUse the npm scripts in package.json.\n");
   put("pkg/a.ts", "export {};\n");
 });
@@ -138,9 +138,9 @@ describe("a copy no session should load", () => {
     );
   });
 
-  it("excluded in .vigilesrc.json: lint passes", () => {
+  it("excluded in .testbudrc.json: lint passes", () => {
     put(
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({
         harnesses: { "claude-code": {} },
         exclude: ["data/**"],
@@ -235,10 +235,10 @@ describe("audit shows the same check", () => {
   });
 });
 
-describe("settings decide loading whatever vigiles excludes", () => {
-  it("claudeMdExcludes still applies when .vigilesrc.json excludes .claude", () => {
+describe("settings decide loading whatever testbud excludes", () => {
+  it("claudeMdExcludes still applies when .testbudrc.json excludes .claude", () => {
     put(
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({
         harnesses: { "claude-code": {} },
         exclude: [".claude/**"],
@@ -250,14 +250,14 @@ describe("settings decide loading whatever vigiles excludes", () => {
     );
     put("data/vendor-x/CLAUDE.md", sized(LIMIT + 1));
     const r = run(["lint"]);
-    // Guards: what the harness loads follows its settings, not vigiles's exclude.
+    // Guards: what the harness loads follows its settings, not testbud's exclude.
     expect(r.code).toBe(0);
     expect(failures(r.out)).toEqual([]);
   });
 
   it("a path-scoped rule under an excluded .claude is not reported", () => {
     put(
-      ".vigilesrc.json",
+      ".testbudrc.json",
       JSON.stringify({
         harnesses: { "claude-code": {} },
         exclude: [".claude/**"],
@@ -268,7 +268,7 @@ describe("settings decide loading whatever vigiles excludes", () => {
       `---\npaths:\n  - "src/api/**"\n---\n${sized(LIMIT + 1)}`,
     );
     const r = run(["lint"]);
-    // Guards: vigiles's exclude still decides which files it reports on.
+    // Guards: testbud's exclude still decides which files it reports on.
     expect(failures(r.out)).toEqual([]);
   });
 });
@@ -278,7 +278,7 @@ describe("exclude never hides what decides loading", () => {
     "a superseding file excluded by %s still supersedes",
     (pattern) => {
       put(
-        ".vigilesrc.json",
+        ".testbudrc.json",
         JSON.stringify({
           harnesses: { "claude-code": {} },
           exclude: [pattern],

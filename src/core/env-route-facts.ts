@@ -1,6 +1,6 @@
 /**
  * The facts a route reads from the environment alone, without starting the
- * sandbox probe: the caller's `VIGILES_EXPECT_SANDBOX=1` promise, whether this
+ * sandbox probe: the caller's `TESTBUD_EXPECT_SANDBOX=1` promise, whether this
  * is a GitHub-hosted runner, and whether a container marker is present. Pure:
  * the host layer reads the env and the marker files and hands them in.
  *
@@ -10,7 +10,7 @@
 
 /** The probe-free facts. */
 export interface EnvRouteFacts {
-  /** `VIGILES_EXPECT_SANDBOX=1`: see `RouteFacts.expectSandbox`. */
+  /** `TESTBUD_EXPECT_SANDBOX=1`: see `RouteFacts.expectSandbox`. */
   readonly expectSandbox: boolean;
   /** A GitHub-hosted runner (not a self-hosted one). */
   readonly githubHosted: boolean;
@@ -32,9 +32,9 @@ export const CONTAINER_MARKER_ENV = [
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** Whether `env` makes the `VIGILES_EXPECT_SANDBOX=1` promise. */
+/** Whether `env` makes the `TESTBUD_EXPECT_SANDBOX=1` promise. */
 export function expectsSandbox(env: Env): boolean {
-  return env.VIGILES_EXPECT_SANDBOX === "1";
+  return env.TESTBUD_EXPECT_SANDBOX === "1";
 }
 
 /** A GitHub-hosted runner: GitHub Actions, and not a self-hosted machine. */

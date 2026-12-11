@@ -38,7 +38,7 @@
  * TYPES ARE EXEMPT, BY DESIGN, NOT BY OVERSIGHT. The prefix warns about calling
  * something. A type is never called and can never bill or misbehave, so
  * `paid_EvalReport` would be noise on a symbol that cannot do the thing being
- * warned about — and the report types live on the free root `vigiles`, where a
+ * warned about — and the report types live on the free root `testbud`, where a
  * `paid_` name would be false. This script reads the built `.d.ts` with the TypeScript
  * compiler rather than grepping the source precisely so that it can tell a value
  * from a type instead of guessing.

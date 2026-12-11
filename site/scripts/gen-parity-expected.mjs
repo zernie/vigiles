@@ -2,7 +2,7 @@
  * Regenerate the browser-parity EXPECTED fixture.
  *
  * Runs the engine in NODE over the sample file-map and writes the resulting
- * AuditReport — exactly what `runAudit` produces (same vigilesVersion + the
+ * AuditReport — exactly what `runAudit` produces (same testbudVersion + the
  * meta.dir slug override). The browser-parity test then computes the SAME report
  * in-browser and asserts deep equality. Run:  node site/scripts/gen-parity-expected.mjs
  */
@@ -37,7 +37,7 @@ const shown = applyRules(
 );
 const audit = buildAuditReport(shown, {
   harness: "claude-code",
-  vigilesVersion: "live",
+  testbudVersion: "live",
 });
 // Mirror runAudit's meta.dir override.
 const withSlug = { ...audit, meta: { ...audit.meta, dir: SLUG } };

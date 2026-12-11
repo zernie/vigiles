@@ -1,5 +1,5 @@
 /**
- * How `vigiles init` gets the vigiles package itself into the repo (#751),
+ * How `testbud init` gets the testbud package itself into the repo (#751),
  * decided from facts the host reads (`src/host/package-manager.io.ts`): which
  * step the package manager runs, whether an add needs "the workspace root",
  * whether the manager can hold the hooks at all (Yarn Plug'n'Play cannot), and
@@ -10,9 +10,9 @@
 import { load as loadYaml } from "js-yaml";
 
 /** The issue a Yarn Plug'n'Play repo is pointed at. */
-export const PNP_ISSUE = "https://github.com/zernie/vigiles/issues/934";
+export const PNP_ISSUE = "https://github.com/zernie/testbud/issues/934";
 
-/** What the package step does about vigiles. */
+/** What the package step does about testbud. */
 export type InstallStep =
   /** Not declared: the package manager adds it, writing the lockfile too. */
   | { readonly kind: "add"; readonly spec: string; readonly workspace: boolean }
@@ -21,7 +21,7 @@ export type InstallStep =
   /** Declared and installed: nothing, and the declared version is kept (#750). */
   | { readonly kind: "none" };
 
-/** The step for a package, from whether vigiles is declared and installed. */
+/** The step for a package, from whether testbud is declared and installed. */
 export function installStep(
   facts: Readonly<{
     declared: boolean;
@@ -83,8 +83,8 @@ export function pnpRefusal(facts: ManagerFacts): string | null {
   if (major === undefined || major < 2) return null;
   if (nodeLinker(facts.yarnrcYml) === "node-modules") return null;
   return [
-    "✗ This repo uses Yarn Plug'n'Play, which vigiles's hooks do not support yet: they run from node_modules.",
-    `  Set \`nodeLinker: node-modules\` in .yarnrc.yml, run \`yarn install\`, then run \`npx vigiles init\` again (${PNP_ISSUE}).`,
+    "✗ This repo uses Yarn Plug'n'Play, which testbud's hooks do not support yet: they run from node_modules.",
+    `  Set \`nodeLinker: node-modules\` in .yarnrc.yml, run \`yarn install\`, then run \`npx testbud init\` again (${PNP_ISSUE}).`,
   ].join("\n");
 }
 
@@ -101,10 +101,10 @@ export function atWorkspaceRoot(facts: ManagerFacts): boolean {
 
 /**
  * The package.json `init` creates where there is none: private, so it is never
- * published by accident, and declaring only vigiles.
+ * published by accident, and declaring only testbud.
  */
 export function privatePackageJson(spec: string): string {
-  const pkg = { private: true, devDependencies: { vigiles: spec } };
+  const pkg = { private: true, devDependencies: { testbud: spec } };
   return JSON.stringify(pkg, null, 2) + "\n";
 }
 

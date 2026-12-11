@@ -1,5 +1,5 @@
 /**
- * vigiles — **`runScript`**: run a program and report what it did.
+ * testbud — **`runScript`**: run a program and report what it did.
  *
  * This is the PRIMITIVE under the hook unit tier. A program is spawned through a
  * shell, optionally fed stdin, optionally confined by the sandbox (srt: Seatbelt
@@ -12,7 +12,7 @@
  * used to run the other way — the hook-shaped name owned the general machinery —
  * which meant someone testing an ordinary helper script had no name to look for
  * and hand-rolled an `execFileSync` runner instead. That runner returns stdout
- * ALONE on success, so advisory output (which tools, including vigiles's own
+ * ALONE on success, so advisory output (which tools, including testbud's own
  * compiled-hook `notice()`, write to stderr) vanished and healthy react hooks
  * reported as dead — three times in one repo.
  *
@@ -101,7 +101,7 @@ export interface RunScriptOptions {
    * `{ dangerouslyUnsandboxed: "<why>" }`: run without it, and say why (your
    * reason is the record). `{ external: "<what isolates it>" }`: run without
    * it because something else isolates the run; under
-   * `VIGILES_EXPECT_SANDBOX=1` a container marker or a GitHub-hosted runner
+   * `TESTBUD_EXPECT_SANDBOX=1` a container marker or a GitHub-hosted runner
    * must confirm it. An opt-out beside `recordEgress`, `egress` or `writable`
    * is a `TypeError`: each needs the sandbox. The same option, and the same
    * shape, as every other runner's (`docs/safety.md`).
@@ -116,7 +116,7 @@ export interface RunScriptOptions {
   readonly writable?: readonly string[];
   /**
    * Record the hook's network egress. Implies confinement (the sandbox's only
-   * route out is vigiles's host-side proxy, so this forces a sandboxed run and
+   * route out is testbud's host-side proxy, so this forces a sandboxed run and
    * refuses if no sandbox is available). The proxy records every `host:port` a
    * proxy-honoring tool (npm/pip/curl/fetch) tries to reach — surfaced as
    * {@link HookRunResult.egress} — and refuses all of it (nothing actually
@@ -128,7 +128,7 @@ export interface RunScriptOptions {
   readonly recordEgress?: boolean;
   /**
    * Allowlisted egress: let the hook actually reach the network, but ONLY the
-   * listed hosts. vigiles's host-side proxy is the sandbox's only route out and
+   * listed hosts. testbud's host-side proxy is the sandbox's only route out and
    * decides **per request** (a CONNECT or absolute-URI request names the host),
    * so a request to an off-list host is refused. The sandbox itself blocks every
    * other route, raw sockets included, but the allowlist is not a packet filter:
@@ -183,7 +183,7 @@ export interface ScriptRunResult {
    */
   readonly confinement?: Confinement;
   /**
-   * How it ended: its exit, a signal, or vigiles's own timeout — never
+   * How it ended: its exit, a signal, or testbud's own timeout — never
    * inferred from the exit code (a timed-out run's `exitCode` is 1).
    * Undefined only for a hook that was never spawned.
    */
@@ -247,7 +247,7 @@ export interface RunScriptDeps {
   readonly confiner: () => Confiner;
   /**
    * The machine as the route reads it. Absent: read off `confiner` alone (a
-   * fake or third-party confiner), with no `VIGILES_EXPECT_SANDBOX`.
+   * fake or third-party confiner), with no `TESTBUD_EXPECT_SANDBOX`.
    */
   readonly facts?: () => RouteFacts;
   /** Where a run's one-line sandbox notice goes. Default: stderr. */
@@ -264,7 +264,7 @@ export function hostOf(deps: RunScriptDeps): ScriptHost {
 }
 
 /**
- * A result vigiles spawned itself: it always knows how the run was confined
+ * A result testbud spawned itself: it always knows how the run was confined
  * and how it ended. Internal; the public result keeps both optional.
  */
 export type SpawnedRunResult = ScriptRunResult &
@@ -410,7 +410,7 @@ export function runScriptConsented(
 
 /**
  * {@link runScriptWith} without the check count and the coverage probe: the
- * run vigiles makes on its own behalf (the canary), which is not a check the
+ * run testbud makes on its own behalf (the canary), which is not a check the
  * caller wrote and exercises no new surface. It runs unconfined only on a
  * parsed opt-out; a run without one is `"auto"`, never a silent unconfined
  * run.
@@ -457,7 +457,7 @@ function consented(sandbox: ParsedSandbox): UnconfinedConsent {
   if (isOptedOut(sandbox)) return sandbox.consent;
   /* v8 ignore start */
   throw new Error(
-    "vigiles: internal error: an unconfined run without the caller's sandbox opt-out; nothing ran. Please report this.",
+    "testbud: internal error: an unconfined run without the caller's sandbox opt-out; nothing ran. Please report this.",
   );
   /* v8 ignore stop */
 }
@@ -519,7 +519,7 @@ function noticeOnce(line: string, notice: (line: string) => void): void {
 }
 
 /**
- * Run one of vigiles's OWN fixed commands (`git`, a provider's read-only
+ * Run one of testbud's OWN fixed commands (`git`, a provider's read-only
  * query) directly. Never a hook's, a script's or any caller-given command:
  * those reach the unconfined spawn only through {@link UnconfinedSpawner},
  * on the caller's consent.
@@ -581,9 +581,9 @@ export const REAL_DEPS: RunScriptDeps = {
  * {@link RunScriptOptions.trusted}); running something you didn't write? Pass
  * `trusted: false` to isolate it.
  *
- * No warranty: vigiles is provided as is (MIT). The sandbox is best effort,
+ * No warranty: testbud is provided as is (MIT). The sandbox is best effort,
  * not a security boundary; what it stops and what it does not is in
- * https://github.com/zernie/vigiles/blob/main/docs/safety.md
+ * https://github.com/zernie/testbud/blob/main/docs/safety.md
  *
  * @public
  */

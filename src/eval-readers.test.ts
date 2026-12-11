@@ -1,5 +1,5 @@
 /**
- * The eval-report readers that live on `vigiles/eval`: one `compare` for "how
+ * The eval-report readers that live on `testbud/eval`: one `compare` for "how
  * far apart are two arms, and is it beyond the noise", `assertRates` with
  * `passK` for "worked every time", and `assertImproves({ significant })` for
  * the computed noise floor. Fake reports, no model.

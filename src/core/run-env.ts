@@ -89,7 +89,7 @@ export function withoutSessionIdentity(
 
 /**
  * Variables that point a client at a CA bundle. A confined run reaches the
- * model through vigiles's proxy and, behind a corporate proxy, that proxy's
+ * model through testbud's proxy and, behind a corporate proxy, that proxy's
  * own; a proxy that decrypts HTTPS signs with a CA only these name, so a run
  * without them fails its TLS handshake. They name files, never hold secrets.
  */

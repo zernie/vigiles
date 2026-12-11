@@ -1,5 +1,5 @@
 /**
- * vigiles — the Python / Ruby / Rust parsers, as WebAssembly, on the main thread.
+ * testbud — the Python / Ruby / Rust parsers, as WebAssembly, on the main thread.
  *
  * WHY WASM (#257). These three used to be `@ast-grep/lang-*` native grammars, the only packages
  * in our tree with a `postinstall`; since pnpm 10 an unapproved dependency build script fails a

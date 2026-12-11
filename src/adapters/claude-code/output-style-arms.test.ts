@@ -54,7 +54,7 @@ function writeFakeAgent(dir: string, record: string): string {
   return fake;
 }
 
-// Guards: vigiles#984 — where CI requires claude, a missing or broken claude
+// Guards: testbud#984 — where CI requires claude, a missing or broken claude
 // fails these tests by name instead of skipping them.
 const maybe = testWithBinary(claudeCodeRuntime.agentBinary);
 
@@ -124,7 +124,7 @@ const DIRECT_HOST = {
 
 describe("the free preflight runs in a throwaway HOME, never as the caller's session", () => {
   test("the agent it spawns gets a fresh HOME, no parent session identity, no caller secrets", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-preflight-env-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-preflight-env-"));
     const record = join(dir, "env.json");
     const fake = writeFakeAgent(dir, record);
     const baseDriver = await claudeCodeAdapter.harnessTestDriver();
@@ -147,10 +147,10 @@ describe("the free preflight runs in a throwaway HOME, never as the caller's ses
       GH_TOKEN: "ghp_caller_secret",
     };
     // The direct path is driven on purpose (DIRECT_HOST), so CI's
-    // VIGILES_EXPECT_SANDBOX=1 would refuse it before the env is scrubbed.
+    // TESTBUD_EXPECT_SANDBOX=1 would refuse it before the env is scrubbed.
     for (const [k, v] of Object.entries({
       ...parent,
-      VIGILES_EXPECT_SANDBOX: "",
+      TESTBUD_EXPECT_SANDBOX: "",
     }))
       vi.stubEnv(k, v);
     try {

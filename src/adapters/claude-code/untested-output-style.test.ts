@@ -1,6 +1,6 @@
 /**
  * `untested-output-style` on Claude Code, through the real built CLI — the rule's severity and
- * on/off switch, as `.vigilesrc.json` carries them into `vigiles lint`.
+ * on/off switch, as `.testbudrc.json` carries them into `testbud lint`.
  *
  * Both halves of the check: it fires on an output style with no test beside it,
  * and is silent once a colocated harness exists. Its severity is ITS OWN, not a
@@ -39,7 +39,7 @@ function lint(): { code: number; out: string } {
 }
 
 function rules(r: Record<string, unknown>): void {
-  write(".vigilesrc.json", JSON.stringify({ rules: r }));
+  write(".testbudrc.json", JSON.stringify({ rules: r }));
 }
 
 beforeEach(() => {
@@ -103,7 +103,7 @@ test("the audit inventory counts the style", () => {
 test("an exempt style is still counted: the marker waives the test, not the style", () => {
   write(
     STYLE,
-    "---\nname: Status Block\n---\nEnd with a block.\n<!-- vigiles:ignore-test -->\n",
+    "---\nname: Status Block\n---\nEnd with a block.\n<!-- testbud:ignore-test -->\n",
   );
   const r = spawnSync("node", [CLI, "audit", "."], {
     cwd: dir,

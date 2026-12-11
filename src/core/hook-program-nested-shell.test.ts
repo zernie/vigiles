@@ -1,5 +1,5 @@
 /**
- * vigiles#460 — a command handed to another program to run.
+ * testbud#460 — a command handed to another program to run.
  *
  * A gate that blocks `git push -f` let `bash -c "git push -f"` through: the
  * matcher saw the leaf `bash`, and the quoted string was data to it. Two

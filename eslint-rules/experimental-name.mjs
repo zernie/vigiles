@@ -8,10 +8,10 @@
  * WHY THIS EXISTS, measured. The prefix convention already existed —
  * `experimental_emitTool`, `experimental_parseEmitted`, `experimental_withServices`
  * were all named that way on purpose. It was written down nowhere and enforced by
- * nothing, so `skill()` shipped from `vigiles/spec` under a stable name while
+ * nothing, so `skill()` shipped from `testbud/spec` under a stable name while
  * `docs/skills.md` opened with "**`skill()` is experimental**". Prose said one
- * thing, the API said the other — the exact defect class vigiles exists to catch,
- * in vigiles. A convention that is only a habit gets violated by the next author,
+ * thing, the API said the other — the exact defect class testbud exists to catch,
+ * in testbud. A convention that is only a habit gets violated by the next author,
  * and the reader who trusts the NAME (the thing an editor autocompletes) never
  * reads the doc that would have warned them.
  *
@@ -75,17 +75,17 @@
  * against 1 real finding, and a gate that arrives 86% noise is muted the same day.
  *
  * A `@module` tag documents the FILE, not one symbol — a file-level
- * `@module vigiles/eval (services)` must not condemn every export beneath it.
+ * `@module testbud/eval (services)` must not condemn every export beneath it.
  *
  * OPT OUT on the declaration, with a reason on the SAME line:
- *   `vigiles:experimental-name-ok <why>`
+ *   `testbud:experimental-name-ok <why>`
  * The same-line requirement is not fussiness: `\s+\S` is satisfied by a newline
  * plus the JSDoc continuation `*`, so a bare marker followed by any further tag
  * would read as "explained".
  */
 
 const PREFIX = "experimental_";
-const ALLOW = /vigiles:experimental-name-ok[^\S\n]+\S/;
+const ALLOW = /testbud:experimental-name-ok[^\S\n]+\S/;
 
 /** A tag with or without prose after it — real tags carry prose. */
 const tagRe = (tag) => new RegExp(`^\\s*\\*?\\s*@${tag}\\b`, "m");
@@ -155,7 +155,7 @@ export default {
         "`{{name}}` is tagged @experimental but is not named `experimental_{{name}}`. " +
         "The tag warns a reader who opens the doc; the name warns the one who does not — " +
         "and that is most of them. Rename it, or opt out on the declaration with " +
-        "`vigiles:experimental-name-ok <reason>`.",
+        "`testbud:experimental-name-ok <reason>`.",
       aliasedAway:
         "this re-export renames `{{local}}` to `{{exported}}`, stripping the " +
         "`experimental_` prefix. Consumers would then call an unstable API through " +
@@ -163,7 +163,7 @@ export default {
         "the one that made a marker survive at 0 of 5 call sites when it was done at " +
         "an import. Export the prefixed spelling, or, if this IS a deliberate " +
         "compatibility alias, say so with `@deprecated` on the specifier (or " +
-        "`vigiles:experimental-name-ok <reason>`).",
+        "`testbud:experimental-name-ok <reason>`).",
       // A separate message on purpose: nothing is being RENAMED here, so the
       // aliasing wording would read as nonsense ("renames `widget` to `widget`").
       // The defect is the same — an unstable callable reaching consumers under a
@@ -175,7 +175,7 @@ export default {
         "exporting it separately reaches consumers exactly as an aliased " +
         "re-export would — the declaration simply never had the marker to strip. " +
         "Rename the declaration, or opt out with " +
-        "`vigiles:experimental-name-ok <reason>`.",
+        "`testbud:experimental-name-ok <reason>`.",
     },
   },
   create(context) {

@@ -17,7 +17,7 @@ import {
 
 const CLI = resolve(REPO_ROOT, "dist", "cli.js");
 const CONFIG = ".codex/config.toml";
-const GUARD = ".vigiles/hooks/guard.hook.mjs";
+const GUARD = ".testbud/hooks/guard.hook.mjs";
 
 const USER_TOML = `# my note about this config
 model = "o3" # inline note
@@ -27,7 +27,7 @@ model = "o3" # inline note
 model_reasoning_effort = "low"
 `;
 
-const GATE = `import { experimental_defineHook, deny, allow } from "vigiles/hook";
+const GATE = `import { experimental_defineHook, deny, allow } from "testbud/hook";
 export default experimental_defineHook({
   on: "PreToolUse",
   decide: (e) =>
@@ -63,8 +63,8 @@ test("compile --harness=codex keeps the comments in an existing config.toml", ()
   try {
     writeFileSync(resolve(dir, "AGENTS.md"), "# Project\n");
     mkdirSync(resolve(dir, "node_modules"), { recursive: true });
-    symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "vigiles"));
-    mkdirSync(resolve(dir, ".vigiles/hooks"), { recursive: true });
+    symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "testbud"));
+    mkdirSync(resolve(dir, ".testbud/hooks"), { recursive: true });
     writeFileSync(resolve(dir, GUARD), GATE);
     writeUserConfig(dir);
     const r = spawnSync("node", [CLI, "compile", GUARD, "--harness=codex"], {
@@ -89,7 +89,7 @@ test("init --harness=codex keeps the comments in an existing config.toml", () =>
     // `--no-install` skips the npm install (the slow part); the linked package
     // stands in for it, and without it init writes no hook row at all.
     mkdirSync(resolve(dir, "node_modules"), { recursive: true });
-    symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "vigiles"));
+    symlinkSync(REPO_ROOT, resolve(dir, "node_modules", "testbud"));
     writeUserConfig(dir);
     const r = spawnSync(
       "node",

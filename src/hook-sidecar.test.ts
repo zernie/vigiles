@@ -13,8 +13,8 @@ type Files = Readonly<Record<string, string>>;
 /** The names a scan lists in the hooks directory, and a reader over `files`. */
 function sourcesOf(files: Files) {
   const names = Object.keys(files)
-    .filter((k) => k.startsWith(".vigiles/hooks/"))
-    .map((k) => k.slice(".vigiles/hooks/".length));
+    .filter((k) => k.startsWith(".testbud/hooks/"))
+    .map((k) => k.slice(".testbud/hooks/".length));
   return hookSources(names, (ref) => files[ref]).map((s) => ({
     ref: s.ref,
     role: s.role,
@@ -60,10 +60,10 @@ describe("hookSources", () => {
   test("a hook in the hooks directory is a source, with the role its sidecar records", () => {
     expect(
       sourcesOf({
-        ".vigiles/hooks/a.hook.mjs": "",
-        ".vigiles/hooks/a.hook.mjs.json": sidecar({ role: "bash-gate" }),
+        ".testbud/hooks/a.hook.mjs": "",
+        ".testbud/hooks/a.hook.mjs.json": sidecar({ role: "bash-gate" }),
       }),
-    ).toEqual([{ ref: ".vigiles/hooks/a.hook.mjs", role: "bash-gate" }]);
+    ).toEqual([{ ref: ".testbud/hooks/a.hook.mjs", role: "bash-gate" }]);
   });
 });
 
@@ -74,9 +74,9 @@ describe("hookSources: a sidecar belongs to the hook it is named for", () => {
     // reading as hand-written.
     expect(
       sourcesOf({
-        ".vigiles/hooks/a.hook.ts.json": sidecar({ role: "bash-gate" }),
+        ".testbud/hooks/a.hook.ts.json": sidecar({ role: "bash-gate" }),
       }),
-    ).toEqual([{ ref: ".vigiles/hooks/a.hook.ts", role: "bash-gate" }]);
+    ).toEqual([{ ref: ".testbud/hooks/a.hook.ts", role: "bash-gate" }]);
   });
 
   test("a sidecar's `file` field moves nothing", () => {
@@ -85,28 +85,28 @@ describe("hookSources: a sidecar belongs to the hook it is named for", () => {
     for (const file of ["hooks/a.hook.mjs", "package.json", "/abs/a.hook.mjs"])
       expect(
         sourcesOf({
-          ".vigiles/hooks/a.hook.mjs": "",
-          ".vigiles/hooks/a.hook.mjs.json": sidecar({
+          ".testbud/hooks/a.hook.mjs": "",
+          ".testbud/hooks/a.hook.mjs.json": sidecar({
             file,
             role: "bash-gate",
           }),
         }),
         file,
-      ).toEqual([{ ref: ".vigiles/hooks/a.hook.mjs", role: "bash-gate" }]);
+      ).toEqual([{ ref: ".testbud/hooks/a.hook.mjs", role: "bash-gate" }]);
   });
 
   test("a sidecar cannot name another hook's source and take its role", () => {
     // Guards: a decoy `z.hook.mjs.json` naming `a.hook.mjs` must not replace
     // the role `a.hook.mjs`'s own sidecar records (a gate read as a react).
-    const a = ".vigiles/hooks/a.hook.mjs";
+    const a = ".testbud/hooks/a.hook.mjs";
     const files: Files = {
       [a]: "",
       [`${a}.json`]: sidecar({ file: a, role: "bash-gate" }),
-      ".vigiles/hooks/z.hook.mjs.json": sidecar({ file: a, role: "react" }),
+      ".testbud/hooks/z.hook.mjs.json": sidecar({ file: a, role: "react" }),
     };
     const expected = [
       { ref: a, role: "bash-gate" },
-      { ref: ".vigiles/hooks/z.hook.mjs", role: "react" },
+      { ref: ".testbud/hooks/z.hook.mjs", role: "react" },
     ];
     expect(sourcesOf(files)).toEqual(expected);
     // The answer does not depend on the order the directory lists.
@@ -123,15 +123,15 @@ describe("hookSources: a sidecar belongs to the hook it is named for", () => {
 describe("hookSources: what is not a sidecar", () => {
   test("an unreadable sidecar keeps its source by name, with no role", () => {
     expect(
-      sourcesOf({ ".vigiles/hooks/a.hook.ts.json": "{ not json" }),
-    ).toEqual([{ ref: ".vigiles/hooks/a.hook.ts", role: undefined }]);
+      sourcesOf({ ".testbud/hooks/a.hook.ts.json": "{ not json" }),
+    ).toEqual([{ ref: ".testbud/hooks/a.hook.ts", role: undefined }]);
   });
 
   test("names that are neither a hook nor a hook's sidecar are not sources", () => {
     expect(
       sourcesOf({
-        ".vigiles/hooks/notes.md": "",
-        ".vigiles/hooks/a.harness.mjs.json": sidecar({ role: "react" }),
+        ".testbud/hooks/notes.md": "",
+        ".testbud/hooks/a.harness.mjs.json": sidecar({ role: "react" }),
       }),
     ).toEqual([]);
   });
@@ -139,13 +139,13 @@ describe("hookSources: what is not a sidecar", () => {
 
 describe("hookLinePlan over decoded sources", () => {
   const TOKENS = ["${PROJECT_DIR}"];
-  const REF = ".vigiles/hooks/x.hook.mjs";
+  const REF = ".testbud/hooks/x.hook.mjs";
   const read = (files: Files) => (ref: string) => files[ref];
 
   test("plans from the role a sidecar records and the runtime package.json names", () => {
     const files: Files = {
       [`${REF}.json`]: sidecar({ stamp: "s", role: "file-gate" }),
-      "package.json": JSON.stringify({ name: "vigiles", bin: "dist/cli.js" }),
+      "package.json": JSON.stringify({ name: "testbud", bin: "dist/cli.js" }),
     };
     const plan = hookLinePlan(
       hookSources(["x.hook.mjs.json"], read(files)),
@@ -154,7 +154,7 @@ describe("hookLinePlan over decoded sources", () => {
     );
     expect(plan.sources).toEqual([REF]);
     expect(plan.lines[0]?.command).toBe(
-      'node "${PROJECT_DIR}/dist/cli.js" hook-runtime run-program "${PROJECT_DIR}/.vigiles/hooks/x.hook.mjs" || exit 2',
+      'node "${PROJECT_DIR}/dist/cli.js" hook-runtime run-program "${PROJECT_DIR}/.testbud/hooks/x.hook.mjs" || exit 2',
     );
   });
 

@@ -113,7 +113,7 @@ export interface Finding {
  * What a rule module reads off a scan — the part of the loaded harness that
  * migrated rules need, typed HERE so a rule module never imports the app's
  * `ScanReport` (`boundaries` refuses rule → app, type imports included). It
- * grows as rules migrate (vigiles#390), only ever by what the loaded plugin
+ * grows as rules migrate (testbud#390), only ever by what the loaded plugin
  * already carries, never by a field named after one rule: it carries FACTS (a
  * model a rule judges by calling core's detector), and `eslint.config.mjs`
  * lets it import types only from the model modules in `RULE_PORT_MODELS`.
@@ -146,7 +146,7 @@ export interface ScanInput {
  * findings read.
  */
 export interface RuleSpec {
-  /** The rule's id: its key in `.vigilesrc.json#rules` and its doc's file name. */
+  /** The rule's id: its key in `.testbudrc.json#rules` and its doc's file name. */
   readonly id: string;
   /**
    * The rule's GROUP — a key of the group record the root hands in
@@ -190,7 +190,7 @@ export interface RuleSpec {
   readonly legacy?: { readonly scanField: string };
   /**
    * For a rule MODULE in a GRADED group: how to narrow the scan fields the
-   * scorers count its findings from (until vigiles#390 moves them onto rule
+   * scorers count its findings from (until testbud#390 moves them onto rule
    * results) to what the rule fires on. `applyRules` calls it with the config's
    * per-path answer (`firesAt`: false everywhere when the rule is off, false
    * under an override that turns it off for a folder), so neither an off rule
@@ -225,14 +225,14 @@ export interface RuleGroupSpec {
   readonly blurb?: string;
   /**
    * The preset that turns the group up, and the severity it sets. A preset is
-   * a name `.vigilesrc.json#extends` and `--preset=` accept.
+   * a name `.testbudrc.json#extends` and `--preset=` accept.
    */
   readonly preset?: {
     readonly name: `${string}:${string}`;
     readonly severity: "error" | "warn";
   };
   /**
-   * What `vigiles init` does with the group: `"extends"` — writes its preset
+   * What `testbud init` does with the group: `"extends"` — writes its preset
    * into `extends` (the group a fresh repo gates on); `"--strict"` — writes its
    * rules at `error` only under that flag. Absent: `init` writes nothing.
    */
@@ -266,7 +266,7 @@ export function defaultSeverities(
 }
 
 /**
- * What `vigiles init` writes, derived from the groups' `init` fields — so
+ * What `testbud init` writes, derived from the groups' `init` fields — so
  * `init` follows the group record instead of carrying its own lists.
  */
 export interface InitPolicy {

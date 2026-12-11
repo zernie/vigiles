@@ -1,6 +1,6 @@
 /**
  * `resolveExternal`: `sandbox: { external }` runs unconfined whatever the
- * machine, and only `VIGILES_EXPECT_SANDBOX=1` with no container or
+ * machine, and only `TESTBUD_EXPECT_SANDBOX=1` with no container or
  * hosted-runner marker refuses it.
  */
 import { expect, test } from "vitest";
@@ -44,6 +44,6 @@ test("the refusal names the promise and the markers it checked", () => {
   });
   const message = route.kind === "refuse" ? route.message : "";
   // Guards: the user learns which promise refused it and what would confirm it.
-  expect(message).toContain("VIGILES_EXPECT_SANDBOX=1");
+  expect(message).toContain("TESTBUD_EXPECT_SANDBOX=1");
   expect(message).toContain("/.dockerenv");
 });

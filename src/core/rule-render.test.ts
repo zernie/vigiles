@@ -3,7 +3,7 @@
  * coverage and audit read it, and is rendered SHORT in the always-loaded file.
  *
  * Before this, the only way to pay less for a rule in every request was to
- * delete it from the spec, which also removed it from everything vigiles can
+ * delete it from the spec, which also removed it from everything testbud can
  * check. The render policy separates the two: the model of the rule is
  * unchanged; only its markdown is shorter, and the long text lives in a file
  * whose existence `compile` verifies like any other `file()` reference.

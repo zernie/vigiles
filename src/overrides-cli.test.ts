@@ -1,5 +1,5 @@
 /**
- * `.vigilesrc.json#overrides` through the REAL built CLI (`node dist/cli.js
+ * `.testbudrc.json#overrides` through the REAL built CLI (`node dist/cli.js
  * lint`), in both directions: a folder an override turns a rule off for
  * produces no finding, while a sibling folder still does.
  *
@@ -53,17 +53,17 @@ afterEach(() => {
  */
 const ownSettings = adapterForInstructionFile("CLAUDE.md")?.layout.settingsPath;
 
-/** A scratch repo with these files, `.vigilesrc.json` serialized from `config`. */
+/** A scratch repo with these files, `.testbudrc.json` serialized from `config`. */
 function repo(
   config: unknown,
   files: Readonly<Record<string, string>>,
 ): string {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-overrides-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-overrides-e2e-"));
   dirs.push(dir);
   assert.ok(ownSettings);
   const all = {
     [ownSettings]: "{}\n",
-    ".vigilesrc.json": JSON.stringify(config),
+    ".testbudrc.json": JSON.stringify(config),
     ...files,
   };
   Object.entries(all).forEach(([rel, text]) => {
@@ -73,7 +73,7 @@ function repo(
   return dir;
 }
 
-/** `vigiles lint` in `cwd`: combined output and exit code. */
+/** `testbud lint` in `cwd`: combined output and exit code. */
 function lint(
   cwd: string,
   extra: readonly string[] = [],
@@ -105,11 +105,11 @@ function lint(
 
 const HAND = "# Notes\n\nHand-written on purpose.\n";
 
-describe("require-instructions-spec under vigiles:recommended", () => {
+describe("require-instructions-spec under testbud:recommended", () => {
   it("an overridden folder has no finding; a sibling folder still errors, saying what to do", () => {
     const dir = repo(
       {
-        extends: "vigiles:recommended",
+        extends: "testbud:recommended",
         overrides: [
           {
             files: ["notes/**"],
@@ -135,7 +135,7 @@ describe("require-instructions-spec under vigiles:recommended", () => {
   it("with every hand-written folder overridden, lint is clean of it", () => {
     const dir = repo(
       {
-        extends: "vigiles:recommended",
+        extends: "testbud:recommended",
         overrides: [
           {
             files: ["notes", "pkg"],
@@ -256,7 +256,7 @@ describe("lint from a subdirectory reads the same project (#371)", () => {
   it("finds the root config, overrides and integrity exactly as from the root", () => {
     const dir = repo(
       {
-        extends: "vigiles:recommended",
+        extends: "testbud:recommended",
         overrides: [
           {
             files: ["notes/**"],
@@ -266,7 +266,7 @@ describe("lint from a subdirectory reads the same project (#371)", () => {
       },
       {
         "CLAUDE.md.spec.ts":
-          'import { instructionFile, guidance } from "vigiles/spec";\n' +
+          'import { instructionFile, guidance } from "testbud/spec";\n' +
           'export default instructionFile({ rules: { a: guidance("Be brief.") } });\n',
         "notes/CLAUDE.md": HAND,
         "pkg/CLAUDE.md": HAND,

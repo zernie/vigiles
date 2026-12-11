@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { AuditReport } from "@vigiles/report-view";
+import type { AuditReport } from "@testbud/report-view";
 import {
   formatAuditScore,
   type AuditScore,
@@ -8,7 +8,7 @@ import {
 import { groupLine } from "@engine/core/finding-groups";
 
 /**
- * An EXCERPT of what `npx vigiles audit` prints, made by the CLI's own printers
+ * An EXCERPT of what `npx testbud audit` prints, made by the CLI's own printers
  * from the same AuditReport fields, so no line is retyped here. Lines are cut,
  * never edited: the "Harness audit" header, the advisory Tested and Evaluated
  * rings (the Tests and Evals section's subject), every finding after the first
@@ -151,7 +151,7 @@ export function auditLines(report: AuditReport, ink: Ink): string[] {
   };
   // The first two lines are the "Harness audit" header and a blank: cut.
   const rings = formatAuditScore(graded, ink).split("\n").slice(2);
-  return [`${ink("muted", "$")} npx vigiles audit`, ...rings];
+  return [`${ink("muted", "$")} npx testbud audit`, ...rings];
 }
 
 /** The excerpt with no colour, for the Copy button. */

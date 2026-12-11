@@ -29,11 +29,11 @@ const pkg = (dir: string, name: string): Record<string, string> => ({
 });
 
 describe("installedPackageOf: installed", () => {
-  const store = `${ROOT}/node_modules/.pnpm/vigiles@1.0.0/node_modules/vigiles`;
+  const store = `${ROOT}/node_modules/.pnpm/testbud@1.0.0/node_modules/testbud`;
   it.each([
-    ["an npm install", `${ROOT}/node_modules/vigiles`, "vigiles"],
+    ["an npm install", `${ROOT}/node_modules/testbud`, "testbud"],
     ["a scoped package", `${ROOT}/node_modules/@acme/kit`, "@acme/kit"],
-    ["a pnpm store path", store, "vigiles"],
+    ["a pnpm store path", store, "testbud"],
   ])("names the package for %s", (_w, dir, name) => {
     expect(packageFor({ real: `${dir}/skills/x`, files: pkg(dir, name) })).toBe(
       name,
@@ -48,7 +48,7 @@ describe("installedPackageOf: the repo's own", () => {
     // Guards: the review's P0 — a committed folder that only spells node_modules.
     ["a committed tools/node_modules folder", `${ROOT}/tools/node_modules/t`],
     // Guards: a hoisted workspace root lies outside the scanned root.
-    ["an install outside the root", "/elsewhere/node_modules/vigiles"],
+    ["an install outside the root", "/elsewhere/node_modules/testbud"],
   ])("keeps %s as the repo's own", (_w, dir) => {
     const files = pkg(dir, "some-name");
     expect(packageFor({ real: `${dir}/skills/x`, files })).toBeUndefined();

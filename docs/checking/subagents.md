@@ -10,7 +10,7 @@ Cheapest first:
 | 2. test   | the tool-contract rail allows and denies right; a typed outcome validates | nothing, or harness CLI |
 | 3. eval   | a real model dispatches the subagent and it does the work                 | a real model            |
 
-## 1. Static: `vigiles lint` / `vigiles audit`
+## 1. Static: `testbud lint` / `testbud audit`
 
 Reads the agent files. Nothing runs.
 
@@ -28,7 +28,7 @@ can make: a pipeline whose handoffs do not line up does not compile.
 
 ## 2. Test: deterministic, no model
 
-**The tool-contract rail.** `vigiles hook-runtime agent` is a generated
+**The tool-contract rail.** `testbud hook-runtime agent` is a generated
 `PreToolUse` hook that enforces the declared `tools:` list. Being a hook, it
 is tested with `runHook` like any other
 ([`runHook`](../harness-testing.md#test-a-hook-in-isolation-runhook)).
@@ -37,7 +37,7 @@ tell hooks which subagent is active, so arming it in a live session is not
 solved ([testing tiers](../harness-testing.md#whats-covered-today)).
 
 **A typed outcome.** Give the subagent a `result()` contract and it ends its
-turn with a `vigiles:ok` or `vigiles:err` block. `experimental_assertAgentOk`
+turn with a `testbud:ok` or `testbud:err` block. `experimental_assertAgentOk`
 validates that block: a deterministic assert where you would otherwise pay a
 model judge. It runs over plain text, or over `r.output` from
 `runHarnessTest` (harness CLI, no key).
@@ -45,7 +45,7 @@ model judge. It runs over plain text, or over `r.output` from
 [Test the outcome deterministically](../railway-subagents.md#test-the-outcome-deterministically)
 
 ```ts
-import { experimental_agent, experimental_assertAgentOk } from "vigiles/spec";
+import { experimental_agent, experimental_assertAgentOk } from "testbud/spec";
 const { result } = experimental_agent;
 
 const implementer = result(

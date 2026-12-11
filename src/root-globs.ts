@@ -1,10 +1,10 @@
 /**
- * Root-relative globs as `.vigilesrc.json` spells them — THE one glob semantics
+ * Root-relative globs as `.testbudrc.json` spells them — THE one glob semantics
  * for the config's path lists: top-level `exclude` (`./exclude.ts`) and
  * `overrides[].files` (`./overrides.ts`) both match through this, so "which
  * paths does this pattern cover" cannot differ between the two.
  *
- * The rules: a path is relative to the repository root (where `.vigilesrc.json`
+ * The rules: a path is relative to the repository root (where `.testbudrc.json`
  * lives), `\` and a leading `./` are normalized away, dotfiles match, and a
  * bare directory name covers its subtree (`bench` → `bench`, `bench/**`), as
  * tsconfig and ESLint read it.

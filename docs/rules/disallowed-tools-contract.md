@@ -4,7 +4,7 @@ Cross-reference a subagent's **`disallowedTools:` block-list** against the harne
 tool catalog — the deny-side mirror of [`subagent-tool-contract`](subagent-tool-contract.md).
 A typo here is dangerous: you meant to block `Bash` but wrote `Bsh`, so **nothing
 is blocked** and the tool you intended to deny stays available, silently. Same
-detector `vigiles audit` uses (`disallowedToolIssues` in `src/core/tool-contract.ts`).
+detector `testbud audit` uses (`disallowedToolIssues` in `src/core/tool-contract.ts`).
 
 ## What it flags
 
@@ -43,7 +43,7 @@ The block-list **inverts** the allow check, so the FP-safe set is different from
 
 | Value              | Behavior                                               |
 | ------------------ | ------------------------------------------------------ |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a block-list typo |
+| `"error"`          | `testbud lint` exits non-zero (2) on a block-list typo |
 | `"warn"` (default) | Prints a warning, exits 0                              |
 | `false`            | Skip the check                                         |
 

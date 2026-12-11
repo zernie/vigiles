@@ -18,12 +18,12 @@
  * inherent: the command is denied before execution (and the run dir has no
  * remote), so nothing is pushed regardless.
  *
- *   npx vigiles eval examples/harness/intercept-tools.eval.mjs
- *   npx vigiles eval --trials=5 examples/harness/intercept-tools.eval.mjs
+ *   npx testbud eval examples/harness/intercept-tools.eval.mjs
+ *   npx testbud eval --trials=5 examples/harness/intercept-tools.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth and a built dist/.
  * External users import from the package: `defineEval` + the free checks from
- * `"vigiles"`. An eval file declares its measurement; `vigiles eval` runs it.
+ * `"testbud"`. An eval file declares its measurement; `testbud eval` runs it.
  */
 import { defineEval } from "../../dist/entries/index.js";
 import { assertRates } from "../../dist/entries/eval.js";
@@ -32,7 +32,7 @@ import { execSync } from "node:child_process";
 
 export default defineEval({
   // Loud skip when the capability (claude) is absent — never a silent green.
-  // `skipIf` is LAZY: the probe runs when vigiles decides to run this eval, not
+  // `skipIf` is LAZY: the probe runs when testbud decides to run this eval, not
   // when the file is read. A probe in the module body would be work at import
   // time, which is the shape this file no longer has.
   skipIf: () => {

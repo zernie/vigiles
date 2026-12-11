@@ -1,5 +1,5 @@
 /**
- * The host adapter of core's `EngineHost` port (vigiles#416): the eval
+ * The host adapter of core's `EngineHost` port (testbud#416): the eval
  * engine's fingerprint, read from `eval-engine.json` (written by
  * `scripts/build-eval-engine.mjs` beside the compiled modules, one directory
  * up from this one), and the Node major the run is on.

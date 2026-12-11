@@ -1,5 +1,5 @@
 /**
- * `vigiles audit <dir>` — point vigiles at any plugin/repo and see what it ships
+ * `testbud audit <dir>` — point testbud at any plugin/repo and see what it ships
  * and what's broken, with **no model and no API key**.
  *
  * This is the deterministic substrate under the plugin/skill leaderboard
@@ -24,10 +24,10 @@ import {
 } from "./core/instruction-kind.js";
 import { dirname, join, relative, resolve } from "node:path";
 
-// The COMPOSITION-ROOT loader, not the `vigiles/harness/claude-code` wrapper: this
+// The COMPOSITION-ROOT loader, not the `testbud/harness/claude-code` wrapper: this
 // module always passes a layout explicitly (it never wanted the wrapper's
 // Claude Code default), and only the generic one takes the `ExcludeSet` that
-// makes `.vigilesrc.json#exclude` reach surface discovery.
+// makes `.testbudrc.json#exclude` reach surface discovery.
 import { describeNotLoaded, loadPlugins } from "./plugin-loader.js";
 import {
   hookDiskOf,
@@ -281,7 +281,7 @@ export interface ScanSkill {
    */
   readonly fenceIssue: SkillFenceFinding | null;
   /**
-   * What vigiles's own stamp says about this file, when it is a compiled one:
+   * What testbud's own stamp says about this file, when it is a compiled one:
    * whether it was hand-edited since compile, and whether the author's
    * `dangerously-unrestricted` opt-out is honoured. Absent for an unstamped
    * file, and wherever the host has no hash to judge a stamp with (the browser
@@ -300,7 +300,7 @@ export interface ScanAgent {
   /** MCP tool entries naming a server the plugin doesn't declare (can't resolve). */
   readonly mcpToolIssues: readonly McpToolIssue[];
   /**
-   * ADVISORY tool findings — a real tool withheld only under a condition vigiles
+   * ADVISORY tool findings — a real tool withheld only under a condition testbud
    * cannot see, or a name not in its capture. Surfaced via `vocabularyNotes`,
    * never scored. Optional: absence is not a claim of zero.
    */
@@ -331,7 +331,7 @@ export interface ScanAgent {
    */
   readonly trifecta: TrifectaFinding | null;
   /**
-   * What vigiles's own stamp says about this file, when it is a compiled one:
+   * What testbud's own stamp says about this file, when it is a compiled one:
    * whether it was hand-edited since compile, and whether the author's
    * `dangerously-unrestricted` opt-out is honoured. Absent for an unstamped
    * file, and wherever the host has no hash to judge a stamp with (the browser
@@ -455,7 +455,7 @@ export interface ScanReport {
    */
   readonly hookInventory: HookInventory;
   /**
-   * The hook lines vigiles did not write (a compiled hook's line is
+   * The hook lines testbud did not write (a compiled hook's line is
    * `hook-runtime …`, read by its own template). Each one is a
    * `hook-script-exists` finding: a static reader cannot tell what a
    * hand-written line runs or whether it swallows its own failure.
@@ -476,7 +476,7 @@ export interface ScanReport {
   readonly mcp: boolean;
   /**
    * The plugin declares Language Server Protocol (LSP) servers. The harness
-   * loads them, so a plugin of nothing else is not an empty machine; vigiles
+   * loads them, so a plugin of nothing else is not an empty machine; testbud
    * checks nothing in them, so they never earn a grade on their own. Optional
    * so a hand-built report predating the field still type-checks.
    */
@@ -506,10 +506,10 @@ export interface ScanReport {
   /** Hooks registered under an event name the harness doesn't define (typo / dead). */
   readonly hookEventIssues: readonly HookEventIssue[];
   /**
-   * ADVISORY vocabulary findings — names vigiles could not confirm, and real
+   * ADVISORY vocabulary findings — names testbud could not confirm, and real
    * names the platform withholds only under a condition it cannot see. Surfaced
    * and NEVER scored, which is the point: the two failure modes this replaced
-   * were silence (which reads as approval and hides vigiles's own staleness) and
+   * were silence (which reads as approval and hides testbud's own staleness) and
    * an error (which blames the user for our gap). Neither is a verdict, so these
    * get a third channel instead of a grade.
    *
@@ -559,7 +559,7 @@ export interface ScanReport {
   readonly pluginLayoutIssues: readonly PluginLayoutFinding[];
   /**
    * Surface directories found by SHAPE in the bounded root set that NO
-   * registered harness claims — a harness sitting somewhere vigiles does not
+   * registered harness claims — a harness sitting somewhere testbud does not
    * read, reported instead of silently graded around (#240). Computed by
    * `core/surface-discovery.ts` from paths alone; shared with the browser twin
    * (one detector, no drift).
@@ -673,8 +673,8 @@ export interface ScanReport {
   /**
    * Whether the repo has its OWN test setup (a real `package.json` `test` script or
    * a conventional test dir). When true, the `untested` count — which only counts
-   * vigiles-native `.eval.mjs`/`.harness.mjs` — is misleading: the team clearly
-   * tests, they just don't use vigiles's skill-trigger tier. So the `Tested` ring is
+   * testbud-native `.eval.mjs`/`.harness.mjs` — is misleading: the team clearly
+   * tests, they just don't use testbud's skill-trigger tier. So the `Tested` ring is
    * contextualized as OPTIONAL rather than reading as a failure (it's advisory /
    * ungraded either way). Optional — the browser `scanFiles` path leaves it unset
    * (false); only the fs-based CLI scan detects it. See gate-first-adoption G3.
@@ -719,7 +719,7 @@ export interface JudgedMcpFile {
 /**
  * The harness's standalone MCP config file (`layout.mcpConfigFile`), judged in
  * the syntax the harness reads it in. One reader for scan and for the CLI's
- * `vigiles:mcp` mark check, so the two never disagree about the same file.
+ * `testbud:mcp` mark check, so the two never disagree about the same file.
  */
 export function standaloneMcpFile(
   view: FileView,
@@ -816,7 +816,7 @@ function ownTestSignalIn(view: FileView, disk: HookReads): boolean {
 
 /**
  * ONE harness a scan reads the repo under — the resolved form of a
- * `.vigilesrc.json#harnesses` entry (#240).
+ * `.testbudrc.json#harnesses` entry (#240).
  *
  * All three parts travel together on purpose. The LAYOUT says where this harness
  * reads and what a surface is there; the DIALECT says what it understands (and
@@ -886,7 +886,7 @@ export function measureAlwaysLoaded(
  * cannot disagree about which file is over. The launch-time files ride along
  * so the adapter's chain sees the same settings and siblings it sees at launch
  * and decides which folder files load; only `on-demand` entries are weighed.
- * `limit` replaces the harness's floor (`.vigilesrc.json`).
+ * `limit` replaces the harness's floor (`.testbudrc.json`).
  */
 export function measureOnDemand(
   view: FileView,
@@ -896,7 +896,7 @@ export function measureOnDemand(
   const { root } = view;
   // Read WITHOUT `exclude`: which files the harness loads follows its own
   // settings (`claudeMdExcludes` in `.claude/settings.json`), and a repository
-  // that tells vigiles to skip `.claude` has not told the harness anything.
+  // that tells testbud to skip `.claude` has not told the harness anything.
   const files = {
     ...boundedInstructionFiles(view, harness.layout),
     ...input.folderFiles,
@@ -931,7 +931,7 @@ export interface OnDemandInput {
   /** Every folder's instruction file, path → text (`host/folder-instructions.io.ts`). */
   readonly folderFiles: Readonly<Record<string, string>>;
   readonly excludes: ExcludeSet | undefined;
-  /** Replaces the harness's per-file floor (`.vigilesrc.json`). */
+  /** Replaces the harness's per-file floor (`.testbudrc.json`). */
   readonly limit: number | undefined;
 }
 
@@ -997,7 +997,7 @@ function importsIn(
 /**
  * The paths the scanned files' prose names that resolve from no base, read
  * through the same listing the import check uses, with the literal entries of
- * every `.gitignore` and `.vigilesrc.json#exclude` applied.
+ * every `.gitignore` and `.testbudrc.json#exclude` applied.
  */
 function referencesIn(
   view: FileView,
@@ -1079,7 +1079,7 @@ function scanInstructions(
 /**
  * What a scan reads. A `"working-tree"` is the repository as it stands, run
  * records included; a `"snapshot"` is a set of files handed in (the browser's
- * upload or fetch), where a stray `.vigiles/coverage.json` describes runs
+ * upload or fetch), where a stray `.testbud/coverage.json` describes runs
  * nobody here made. `name` is the repository's name, which a nameless root
  * `SKILL.md` is named after: a snapshot's root is a placeholder path.
  */
@@ -1192,7 +1192,7 @@ export function scanPlugin(
      */
     readFork?: (skill: SkillFileOnDisk) => ForkReading;
     /**
-     * The repo's `.vigilesrc.json#exclude`, so surface DISCOVERY honours it.
+     * The repo's `.testbudrc.json#exclude`, so surface DISCOVERY honours it.
      *
      * It rides in `opts` rather than as a fifth positional parameter because ~25
      * call sites pass the first three and nothing else; a required parameter here
@@ -1212,7 +1212,7 @@ export function scanPlugin(
      */
     deprecatedKeyFiles?: readonly DeprecatedKeyFilesFinding[];
     /**
-     * The repo's `.vigilesrc.json#harnesses`, resolved — every declared harness
+     * The repo's `.testbudrc.json#harnesses`, resolved — every declared harness
      * with its own layout, dialect and roots, IN DECLARATION ORDER.
      *
      * 🔴 THE LIST IS READ WHOLE, AND THAT IS THE FIX (#240). The repo is loaded
@@ -1324,7 +1324,7 @@ export function scanPlugin(
   // classification are now separate jobs held by separate modules, and only the
   // second is the adapter's. See `core/instruction-chain.ts`.
   //
-  // 🔴 `exclude` DOES NOT REACH IT. `exclude` means "vigiles does not lint
+  // 🔴 `exclude` DOES NOT REACH IT. `exclude` means "testbud does not lint
   // this"; the harness still loads the file, so hiding it from the weight
   // under-reports — and since the weight is a committed baseline, one more
   // `exclude` line would silently lower the ratchet. The harness's own
@@ -1385,7 +1385,7 @@ export function scanPlugin(
     notLoaded: notLoadedAgents.map((n) => n.path),
     layout: lay,
     harnessLayouts: declared.map((h) => h.layout),
-    // The SAME `.vigilesrc.json#exclude`. Untested-surface discovery is a
+    // The SAME `.testbudrc.json#exclude`. Untested-surface discovery is a
     // second walk over the same trees, so leaving it out would have excluded a
     // skill from the GRADE while still naming it in "Untested surfaces: 1" — a
     // report contradicting itself about whether the file exists. Passed WHOLE,
@@ -1945,7 +1945,7 @@ const HOOK_FILE_LABEL: Readonly<
 const HOOK_LINE_LABEL = {
   compiled: "compiled hook line(s)",
   stale: "stale compiled hook line(s) (recompile)",
-  "hand-written": "hand-written hook line(s) (not compiled by vigiles)",
+  "hand-written": "hand-written hook line(s) (not compiled by testbud)",
 } as const satisfies Readonly<Record<HookLine["kind"], string>>;
 
 /** The `Hooks` block: each file compiled lines need, then a count per line kind. */
@@ -2062,9 +2062,9 @@ function gradedReportLines(
     ),
   );
 
-  // Advisory, never scored — a name vigiles cannot confirm, or a real one the
+  // Advisory, never scored — a name testbud cannot confirm, or a real one the
   // platform withholds only under a condition it cannot see. Printed with `·`
-  // rather than `✗` so it reads as a note about vigiles's knowledge, not a
+  // rather than `✗` so it reads as a note about testbud's knowledge, not a
   // defect in the repo being audited.
   out.push(
     ...section(

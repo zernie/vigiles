@@ -4,7 +4,7 @@
  * `local/harness-scope` — a test reaches a harness only through the suite.
  *
  * A harness-facing test that picks ONE adapter passes while every other
- * harness goes untested, and nothing says so (vigiles#991). The registry-bound
+ * harness goes untested, and nothing says so (testbud#991). The registry-bound
  * `suite(title, cells)` (src/testing/harnesses.test-support.ts) makes the set
  * of harnesses a value the compiler checks; this rule refuses the ways a test
  * picks one harness instead, one finding per site:

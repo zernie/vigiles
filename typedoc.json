@@ -1,6 +1,6 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  "name": "vigiles API reference",
+  "name": "testbud API reference",
   "entryPoints": [
     "src/entries/index.ts",
     "src/entries/eval.ts",
@@ -23,8 +23,8 @@
   "skipErrorChecking": true,
   "githubPages": true,
   "navigationLinks": {
-    "Guides": "https://github.com/zernie/vigiles/tree/main/docs",
-    "GitHub": "https://github.com/zernie/vigiles"
+    "Guides": "https://github.com/zernie/testbud/tree/main/docs",
+    "GitHub": "https://github.com/zernie/testbud"
   },
   "validation": {
     "notExported": false,

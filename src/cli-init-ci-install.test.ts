@@ -1,5 +1,5 @@
 /**
- * `vigiles init` installs and prints with the repo's own package manager (#753): the
+ * `testbud init` installs and prints with the repo's own package manager (#753): the
  * generated workflow's install step and the "run X to fetch it" line, one fixture per
  * manager, through the CLI. `--no-plugin` keeps init from running an install.
  */
@@ -32,7 +32,7 @@ interface Fixture {
 async function initIn(
   fixture: Fixture,
 ): Promise<{ workflow: string; stdout: string }> {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-ci-install-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-ci-install-"));
   try {
     const pkg = {
       name: "demo",
@@ -51,7 +51,7 @@ async function initIn(
       },
     );
     const workflow = readFileSync(
-      join(dir, ".github/workflows/vigiles.yml"),
+      join(dir, ".github/workflows/testbud.yml"),
       "utf-8",
     );
     return { workflow, stdout };
@@ -154,7 +154,7 @@ function filesUnder(root: string): ReadonlyMap<string, string> {
 
 describe("init --ci-only writes the gate and leaves the package alone (#1162)", () => {
   test("package.json and the lockfile stay byte-identical; the workflow pins no version", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-ci-only-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-ci-only-"));
     try {
       writeFileSync(join(dir, "package.json"), '{"name":"demo"}\n');
       writeFileSync(join(dir, "package-lock.json"), '{"lockfileVersion":3}\n');
@@ -171,9 +171,9 @@ describe("init --ci-only writes the gate and leaves the package alone (#1162)", 
         before.get("package-lock.json"),
       );
       // Guards: the gate is the workflow plus the config it reads.
-      const workflow = join(".github", "workflows", "vigiles.yml");
+      const workflow = join(".github", "workflows", "testbud.yml");
       expect(after.has(workflow)).toBe(true);
-      expect(after.has(".vigilesrc.json")).toBe(true);
+      expect(after.has(".testbudrc.json")).toBe(true);
       // Guards: the Action resolves the version, so no step pins one.
       const parsed: unknown = load(after.get(workflow) ?? "");
       expect(JSON.stringify(parsed)).not.toContain('"version"');

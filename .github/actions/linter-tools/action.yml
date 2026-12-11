@@ -1,4 +1,4 @@
-name: "vigiles linter tools"
+name: "testbud linter tools"
 description: >
   Install the JVM and Go linter CLIs the gated real-binary catalog tests in
   src/core/linters.test.ts need (detekt, ktlint, checkstyle, golangci-lint), cached,
@@ -30,7 +30,7 @@ runs:
     - name: Cache JVM/Go linter tools
       uses: actions/cache@v6
       with:
-        path: ~/.vigiles-linter-tools
+        path: ~/.testbud-linter-tools
         key: linter-tools-${{ runner.os }}-detekt${{ inputs.detekt-version }}-ktlint${{ inputs.ktlint-version }}-checkstyle${{ inputs.checkstyle-version }}-golangci${{ inputs.golangci-lint-version }}
 
     - name: Install JVM/Go linter CLIs (detekt, ktlint, checkstyle, golangci-lint)
@@ -46,7 +46,7 @@ runs:
         CHECKSTYLE_VERSION: ${{ inputs.checkstyle-version }}
         GOLANGCI_LINT_VERSION: ${{ inputs.golangci-lint-version }}
       run: |
-        TOOLS="$HOME/.vigiles-linter-tools"
+        TOOLS="$HOME/.testbud-linter-tools"
         BIN="$TOOLS/bin"
         mkdir -p "$BIN"
         if [ ! -x "$BIN/detekt" ]; then

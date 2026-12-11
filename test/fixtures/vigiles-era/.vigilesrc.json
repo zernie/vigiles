@@ -1,0 +1,7 @@
+{
+  "harnesses": {
+    "claude-code": {},
+    "codex": {}
+  },
+  "extends": "vigiles:recommended"
+}

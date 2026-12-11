@@ -122,7 +122,7 @@ const HOP_CASES: readonly [Parameters<typeof preflightRefusal>[0], string][] = [
   ],
   [
     run([{ host, stage: "refused", detail: "HTTP/1.1 502" }], []),
-    "before vigiles's egress proxy saw it",
+    "before testbud's egress proxy saw it",
   ],
   [
     run([{ host, stage: "refused" }], [at({ allowed: false })]),

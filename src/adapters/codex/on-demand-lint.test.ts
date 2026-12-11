@@ -38,7 +38,7 @@ function put(rel: string, body: string): void {
 
 beforeEach(() => {
   dir = makeTmpDir("on-demand-lint-codex");
-  put(".vigilesrc.json", JSON.stringify({ harnesses: { codex: {} } }));
+  put(".testbudrc.json", JSON.stringify({ harnesses: { codex: {} } }));
   put("AGENTS.md", "# Project\n\nUse the npm scripts in package.json.\n");
 });
 afterEach(() => {

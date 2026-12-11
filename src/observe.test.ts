@@ -16,7 +16,7 @@ import {
 
 const dirs: string[] = [];
 function tmp(): string {
-  const d = mkdtempSync(resolve(tmpdir(), "vigiles-observe-"));
+  const d = mkdtempSync(resolve(tmpdir(), "testbud-observe-"));
   dirs.push(d);
   return d;
 }
@@ -76,7 +76,7 @@ describe("observe ledger", () => {
 
   it("tolerates a torn/malformed line instead of throwing", () => {
     const cwd = tmp();
-    mkdirSync(resolve(cwd, ".vigiles"), { recursive: true });
+    mkdirSync(resolve(cwd, ".testbud"), { recursive: true });
     const good = formatObservation({
       v: 1,
       ts: "t",
@@ -86,7 +86,7 @@ describe("observe ledger", () => {
     });
     // a half-written line + a non-record json line between two good records
     writeFileSync(
-      resolve(cwd, ".vigiles", LEDGER_FILE),
+      resolve(cwd, ".testbud", LEDGER_FILE),
       good + '{"kind":"hook"' + "\n" + "42\n" + good,
     );
     const records = readObservations(cwd);

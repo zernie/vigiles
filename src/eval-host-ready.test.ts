@@ -270,7 +270,7 @@ test("strict refuses a run on a machine without the sandbox", async () => {
   );
 });
 
-test("strict and VIGILES_EXPECT_SANDBOX refuse when the backend fails after the facts said usable", async () => {
+test("strict and TESTBUD_EXPECT_SANDBOX refuse when the backend fails after the facts said usable", async () => {
   const broken: Confiner = { kind: "unusable", reason: "srt did not load" };
   const cases = [
     [
@@ -401,7 +401,7 @@ test("strict beside inherit all is refused before the run, naming both options",
 
 test("a run with no sandbox port wired is routed as a machine without the sandbox", async () => {
   const unwired = { sandbox: { kind: "unwired" } } as const;
-  // Guards: "strict" and the promise refuse a run vigiles would start with no
+  // Guards: "strict" and the promise refuse a run testbud would start with no
   // sandbox port, instead of reading it as a runner passed in.
   await assert.rejects(
     ready(
@@ -415,11 +415,11 @@ test("a run with no sandbox port wired is routed as a machine without the sandbo
   await assert.rejects(
     ready(planExecution(NONE, NAMED), {
       ...unwired,
-      env: { VIGILES_EXPECT_SANDBOX: "1" },
+      env: { TESTBUD_EXPECT_SANDBOX: "1" },
     }),
     ContainerRefusalError,
   );
-  // Guards: under "auto" it is refused too: vigiles would start the agent.
+  // Guards: under "auto" it is refused too: testbud would start the agent.
   await assert.rejects(
     ready(planExecution(NONE, NAMED), unwired),
     ContainerRefusalError,
@@ -429,7 +429,7 @@ test("a run with no sandbox port wired is routed as a machine without the sandbo
 test("a runner passed in is refused unless the spec opts out", async () => {
   const passedIn = { sandbox: { kind: "passed-in" } } as const;
   for (const sandbox of ["auto", "strict"] as const)
-    // Guards: vigiles cannot confine an agent it does not start, so "auto"
+    // Guards: testbud cannot confine an agent it does not start, so "auto"
     // refuses it as "strict" does, and the refusal names the opt-out.
     await assert.rejects(
       ready(
@@ -447,7 +447,7 @@ test("a runner passed in is refused unless the spec opts out", async () => {
         "runEval",
       ),
     }),
-    { ...passedIn, env: { VIGILES_EXPECT_SANDBOX: "1" } },
+    { ...passedIn, env: { TESTBUD_EXPECT_SANDBOX: "1" } },
   );
   // Guards: the spec's own opt-out runs it, with its reason, even under the
   // promise of a sandbox.

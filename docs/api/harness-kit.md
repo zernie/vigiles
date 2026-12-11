@@ -1,6 +1,6 @@
-# `vigiles/harness/kit`
+# `testbud/harness/kit`
 
-The authoring kit for teaching vigiles a new harness. It holds the five port
+The authoring kit for teaching testbud a new harness. It holds the five port
 interfaces you implement, the `HarnessAdapter` bundle that groups them, the
 conformance checks that validate your adapter, and the driver ports the test and
 eval runners call.
@@ -12,7 +12,7 @@ that already ships, you do not need this entry.
 
 Walkthrough: [authoring a harness adapter](../authoring-an-adapter.md). Field by
 field: the [port reference](#port-reference-field-by-field) below. Signatures are in the
-[generated API reference](https://zernie.github.io/vigiles/api/).
+[generated API reference](https://zernie.github.io/testbud/api/).
 
 ## Typical tasks
 
@@ -27,7 +27,7 @@ import {
   type HarnessAdapter,
   type HarnessDialect,
   type PluginLayout,
-} from "vigiles/harness/kit";
+} from "testbud/harness/kit";
 
 export const myDialect: HarnessDialect = {
   name: "my-harness",
@@ -50,7 +50,7 @@ The full adapter, with every required field, is in
 
 ```ts
 import { test } from "vitest";
-import { conformance } from "vigiles/harness/kit";
+import { conformance } from "testbud/harness/kit";
 import { myHarnessAdapter } from "./my-harness-adapter.js";
 
 test("my adapter conforms", () => {
@@ -62,17 +62,17 @@ test("my adapter conforms", () => {
 ### Get the failures as data
 
 ```ts
-import { conformance } from "vigiles/harness/kit";
+import { conformance } from "testbud/harness/kit";
 
 const { ok, failures } = conformance.run(myHarnessAdapter);
 if (!ok) console.error(failures.join("\n"));
 ```
 
-### Read a layout the way vigiles does
+### Read a layout the way testbud does
 
 ```ts
-import { layouts } from "vigiles/harness/kit";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
+import { layouts } from "testbud/harness/kit";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
 
 layouts.surfaceDirs(claudeCodeAdapter.layout); // ["skills", "agents", "commands"]
 layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
@@ -144,9 +144,9 @@ layouts.executableSourceDirs(claudeCodeAdapter.layout); // the same plus "hooks"
 - `SanitizedHomeFile`: what a sanitizer returns: the copy, or a refusal with its cure.
 - `ModelEgress`: what `HarnessRuntime.modelEgress` returns: the model hosts a confined eval may reach, or why they cannot be named.
 - `HookProtocol`: how a hook signals block, deny and injection, and how hooks are registered.
-- `InitHookRow`: one hook row `vigiles init` writes into the harness's settings (`HookProtocol.initHooks`): an event, a matcher and which kind of vigiles hook runs.
+- `InitHookRow`: one hook row `testbud init` writes into the harness's settings (`HookProtocol.initHooks`): an event, a matcher and which kind of testbud hook runs.
 - `InitHookKind`: that kind: `pre-edit`, `post-edit` or `session-start`.
-- `InitRowFacts`: the pure facts behind those rows (`initHooks`, `projectDirExpr`, `projectDirBase`, `legacyInitHooks`); an adapter spreads one value into its `HookProtocol` and sets it as `PluginLayout.initRows`, so the scan reads the rows `init` writes as vigiles's own wiring.
+- `InitRowFacts`: the pure facts behind those rows (`initHooks`, `projectDirExpr`, `projectDirBase`, `legacyInitHooks`); an adapter spreads one value into its `HookProtocol` and sets it as `PluginLayout.initRows`, so the scan reads the rows `init` writes as testbud's own wiring.
 - `InitHookCommand`: a row as written, with its command rendered; what an adapter's own `mergeInitHooks` receives.
 - `LegacyHookPlugin`: a global plugin an earlier `init` installed, so `init` can say how to remove it once the rows replace it (`HookProtocol.legacyHookPlugin`).
 - `HookFailurePolicy`: what a failed hook does to the action it fired on: `block` or `continue`.
@@ -263,7 +263,7 @@ The harness vocabulary the compiler verifies against.
 | `instructionTargets`  | `readonly string[]`  | instruction-file targets (also the h1)                          | `["CLAUDE.md","AGENTS.md"]`                              | `["AGENTS.md"]`                                      |
 | `pluginRootToken`     | `string`             | env token expanded to the plugin root                           | `"${CLAUDE_PLUGIN_ROOT}"`                                | `"${PLUGIN_ROOT}"`                                   |
 
-**Consumed by:** the subagent tool-contract check (`vigiles compile` / `vigiles lint`,
+**Consumed by:** the subagent tool-contract check (`testbud compile` / `testbud lint`,
 and the conformance kit) — verifies a subagent's `tools:` against
 `builtinAgentTools`/`neverAvailableTools`/`mcpToolPattern`; and the `purity` floor,
 which reads `sideEffectingTools`/`unboundedTools` (an omitted list reads every tool
@@ -343,7 +343,7 @@ interface InstructionChain {
 (`core/instruction-chain.ts`): the repo root's markdown, a depth-1
 dot-directory's markdown, that dot-directory's `rules` tree read recursively,
 plus each layout's own `instructionFile` and settings sources. An adapter cannot
-add a root — `registering an adapter must not widen what vigiles reads in
+add a root — `registering an adapter must not widen what testbud reads in
 anyone's repository`, the same rule `core/surface-discovery.ts` states for
 surfaces. `src/adapter-properties.test.ts` asserts it: every path a chain names
 is a key of the map it was given.
@@ -373,7 +373,7 @@ before any decision — measured by `weighAlwaysLoaded` in
 | `skillListing`       | `HarnessDialect`            | `{ entry(skill, settings): string \| null; capturedFrom; budget? }` | `- dir: description - when_to_use` as Claude Code 2.1.187 renders it, cut at 1,536 chars with `…` (`skillListingMaxDescChars`) | `- name: description (file: path)`, description cut at 1,024 with `...`; unparseable skills not listed |
 | `selected(settings)` | `PluginLayout.outputStyles` | `→ { kind: "unset" \| "default" } \| { kind: "named"; name }`       | reads `outputStyle`                                                                                                            | — (Codex has no output styles)                                                                         |
 
-The types are exported from `vigiles/harness/kit` as `SkillListingRules`,
+The types are exported from `testbud/harness/kit` as `SkillListingRules`,
 `ListedSkill`, `SkillListingBudget`, `ListingLimit` and `StyleSelection`. `entry` receives one `ListedSkill` read by
 the core (`path`, `dirName`, parsed
 `frontmatter` or `null` when its YAML does not parse, `body`) and the
@@ -415,7 +415,7 @@ How the test tiers drive the agent against a no-key mock.
 | `agentBinary`     | `string` | the CLI that runs the agent      | `"claude"`             |
 | `modelBaseUrlEnv` | `string` | env var pointing at the mock     | `"ANTHROPIC_BASE_URL"` |
 | `modelApiKeyEnv`  | `string` | env var carrying the (dummy) key | `"ANTHROPIC_API_KEY"`  |
-| `mockApiKey`      | `string` | a dummy key the mock ignores     | `"sk-vigiles-mock"`    |
+| `mockApiKey`      | `string` | a dummy key the mock ignores     | `"sk-testbud-mock"`    |
 
 `runEnv` (optional, `RunEnvPolicy`) — what a CHILD run of this harness may
 inherit from its caller, so a run started inside a live session of the same
@@ -434,7 +434,7 @@ nothing removed. Claude Code's lists are in `src/adapters/claude-code/runtime.ts
 (relative paths) that hold the harness's login, keys or tokens. With the
 `runEnv.keepHomeFiles` paths, they are the harness's login files, and a
 confined run may not read them, whichever harness the run is for. The run's own
-HOME is a throwaway, so the copy an eval seeds there stays readable. vigiles
+HOME is a throwaway, so the copy an eval seeds there stays readable. testbud
 denies the lists of the harnesses it registers (Claude Code, Codex) in every
 confined run. A third-party adapter's list is denied in a confined harness test
 run with that adapter; `runHook` and `runScript` take no adapter, so a hook
@@ -450,7 +450,7 @@ instead).
 adds, such as switches that stop traffic to hosts the run does not need.
 
 `confinedRun` (optional, `true`): the agent binary has been run inside the
-sandbox, wired to the mock through vigiles's egress proxy, so `runHarnessTest`
+sandbox, wired to the mock through testbud's egress proxy, so `runHarnessTest`
 may launch it there. Without it the binary never runs confined: an inline run
 goes unconfined and prints one line, and a plugin run or `sandbox: "strict"`
 throws. Declare it only once a confined run of your binary reaches the mock.
@@ -592,7 +592,7 @@ every port populated; cross-port invariants (all port `name`s equal
 `layout.pluginRootToken` === `dialect.pluginRootToken`; `layout.settings`
 round-trips its own output); and a behavioural one — the dialect's own first
 built-in tool passes the subagent tool-contract check (the same validator
-`vigiles compile` runs on a subagent's `tools:`).
+`testbud compile` runs on a subagent's `tools:`).
 
 The enum check that used to sit here — `settingsFormat` is `"json"|"toml"` — is
 gone, and its absence is the point: the core re-checking a closed set it had
@@ -620,7 +620,7 @@ The same test, in context, is under [Typical tasks](#validate-the-adapter-in-you
 
 ### `experimental_runCapabilityProbe(adapter, key, runner): Promise<CapabilityProbeResult>`
 
-Does IO through the `runner` you pass (`runHarnessTest` from `vigiles`). Checks
+Does IO through the `runner` you pass (`runHarnessTest` from `testbud`). Checks
 one key of the adapter's `harnessTest` record against what a run does:
 
 - **declared present** (`scriptedToolCalls`, `toolSelection`, a non-empty
@@ -651,13 +651,13 @@ the library takes the adapter object you pass (`{ adapter }`).
 
 ## Applying an adapter (the programmatic path)
 
-`vigiles/harness/kit` gives you the **contract**; you validate it with the conformance
+`testbud/harness/kit` gives you the **contract**; you validate it with the conformance
 kit and apply it through the public loaders. This path is fully supported for
 third-party adapters today:
 
 ```ts
-import { conformance } from "vigiles/harness/kit";
-import { loadPlugin } from "vigiles/harness/claude-code";
+import { conformance } from "testbud/harness/kit";
+import { loadPlugin } from "testbud/harness/claude-code";
 import { myHarnessAdapter } from "./my-harness-adapter.js";
 
 // every port populated, the ports agree, and the dialect's own built-in tool
@@ -668,9 +668,9 @@ conformance.assert(myHarnessAdapter);
 const plugin = loadPlugin("./my-project", myHarnessAdapter.layout);
 ```
 
-Compiling specs is not a library call: the compiler left `vigiles/linting` in the
+Compiling specs is not a library call: the compiler left `testbud/linting` in the
 major that moved Python/Ruby/Rust parsing to WebAssembly (#257). Specs compile
-through the CLI (`vigiles compile`), which picks your adapter from its registry
+through the CLI (`testbud compile`), which picks your adapter from its registry
 (above) or `--harness <name>`.
 
 ## Third-party adapters
@@ -679,7 +679,7 @@ through the CLI (`vigiles compile`), which picks your adapter from its registry
   conformance kit, and pass `adapter.layout` to the loaders above. Nothing is
   gated on the adapter living in _our_ tree.
 - **CLI auto-detection — partial.** The CLI's registry is internal; the
-  `vigiles` CLI binary only auto-detects adapters compiled into it. A config-
+  `testbud` CLI binary only auto-detects adapters compiled into it. A config-
   based mechanism for the CLI to load an _external_ adapter package is planned
   Until then: use the programmatic
   path, or contribute the adapter upstream so it joins the registry.

@@ -8,7 +8,7 @@
  * `PreToolUse` reads an absent `prompt` as `""` and allows everything. A
  * stop-gate on `SessionStart` exits 2 into an event that ignores it. A file-gate
  * on `Stop` matches a tool on an event that carries none. `lint` and `audit`
- * found ZERO on that fixture; `tsc` caught one of six, and `vigiles compile`
+ * found ZERO on that fixture; `tsc` caught one of six, and `testbud compile`
  * does not run `tsc` at all.
  *
  * The facts needed to reject all of them already existed — scattered across

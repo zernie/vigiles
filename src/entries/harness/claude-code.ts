@@ -1,14 +1,14 @@
-// 🔴 PUBLIC ENTRY POINT `vigiles/harness/claude-code` — every export here is a promise to users. The default for a
+// 🔴 PUBLIC ENTRY POINT `testbud/harness/claude-code` — every export here is a promise to users. The default for a
 // symbol is INTERNAL. It is exported only if (a) a NAMED external consumer uses it, or (b) it is
 // a deliberate extension point listed in STABILITY.md (the adapter kit is the example). "Might
-// be useful" is neither. Review point: the diff of `api-surface/vigiles-harness-claude-code.api.md`, which
+// be useful" is neither. Review point: the diff of `api-surface/testbud-harness-claude-code.api.md`, which
 // `npm run api:check` fails on.
 /**
- * `vigiles/harness/claude-code` — the Claude Code-specific harness pieces a *different*
+ * `testbud/harness/claude-code` — the Claude Code-specific harness pieces a *different*
  * harness would swap out: the plugin/repo loader (reads real Claude Code plugin
  * layouts) and the scriptable Anthropic Messages mock. Split from
- * the `vigiles` root on purpose — the test API above is the stable surface; this
- * is the adapter, so a future `vigiles/<other-harness>` can sit beside it.
+ * the `testbud` root on purpose — the test API above is the stable surface; this
+ * is the adapter, so a future `testbud/<other-harness>` can sit beside it.
  */
 import type { PluginLayout } from "../../core/layout.js";
 import {
@@ -68,14 +68,14 @@ export type {
   ClaudeCodeUnboundedTool,
 } from "../../adapters/claude-code/dialect.js";
 // The typed builders: the same `experimental_agent` / `experimental_skill` as
-// `vigiles/spec`, plus a `purity` check against Claude Code's tool catalog.
+// `testbud/spec`, plus a `purity` check against Claude Code's tool catalog.
 export {
   experimental_agent,
   experimental_skill,
   type ClaudeCodeToolVocabulary,
 } from "../../adapters/claude-code/typed-spec.js";
 // The skill-selection matrix: which of your skills a real model picks. It is
-// RUN by an eval file (`defineEval({ measureSelectionMatrix: … })`, vigiles#586);
+// RUN by an eval file (`defineEval({ measureSelectionMatrix: … })`, testbud#586);
 // this door keeps the gate over its report and the report's types.
 export { assertNoCollision } from "../../scan-behavioral.js";
 export type {

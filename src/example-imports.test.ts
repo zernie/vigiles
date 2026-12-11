@@ -6,7 +6,7 @@
  * `measure-with-service.mjs` importing `../../dist/experimental.js` — a file the
  * build no longer emits. Both would die on `ERR_MODULE_NOT_FOUND` before reaching
  * even their Docker availability check. I had swept the tree for the string
- * `vigiles/experimental`, and a relative path into `dist/` is not that string.
+ * `testbud/experimental`, and a relative path into `dist/` is not that string.
  *
  * This is the SAME class this project has already written down once: after a
  * directory move, a literal path, path segments joined at runtime, a relative

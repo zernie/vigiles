@@ -1,8 +1,8 @@
 /**
- * The files vigiles writes into a project's `.vigiles/` that describe ONE
+ * The files testbud writes into a project's `.testbud/` that describe ONE
  * checkout on ONE machine — and the `.gitignore` that keeps them out of git.
  *
- * `.vigiles/` holds two kinds of file. Some are the project's own and are
+ * `.testbud/` holds two kinds of file. Some are the project's own and are
  * committed: hook sources and their stamps (`hooks/`), eval locks
  * (`eval-locks/`), providers, the eval baseline, spec sidecars. The rest are a
  * record of what happened HERE — which run exercised which surface, which skill
@@ -15,14 +15,14 @@
  * ## Why this file exists
  *
  * The rule "do not commit these" lived as one sentence in
- * `docs/rules/untested-skill.md`, and vigiles honoured it only in its OWN repo's
+ * `docs/rules/untested-skill.md`, and testbud honoured it only in its OWN repo's
  * root `.gitignore`. Consumers committed them anyway: two repos carried
- * `.vigiles/coverage.json` for weeks, one built a `merge=ours` git driver to
+ * `.testbud/coverage.json` for weeks, one built a `merge=ours` git driver to
  * paper over the conflicts it caused, and the other shipped `coverage.json` and
  * `runs.jsonl` inside its npm tarball. A rule that exists only as prose enforces
  * nothing, so the writer now enforces it where the write happens.
  *
- * ## The mechanism: a `.gitignore` INSIDE `.vigiles/`
+ * ## The mechanism: a `.gitignore` INSIDE `.testbud/`
  *
  * Tools that keep local state in a project leave the project's root
  * `.gitignore` alone and drop one inside their own directory — `ruff` writes
@@ -47,7 +47,7 @@
  * its temporal dead zone — and a hook deciding a `Bash` call would load
  * `eval.ts` and `coverage-artifact.ts` just to learn two file names. This module
  * imports nothing from the package, so every writer can depend on it for free.
- * `local-files.test.ts` guards the other direction: every `.vigiles/` path the
+ * `local-files.test.ts` guards the other direction: every `.testbud/` path the
  * source spells must be either on this list or on {@link COMMITTED_PATHS}.
  *
  * Node-only (it reads and writes a file).
@@ -62,8 +62,8 @@ import { resolve } from "node:path";
 
 import type { CoverageArtifact } from "./coverage-artifact.js";
 
-/** vigiles's own directory in a project. */
-export const VIGILES_DIR = ".vigiles";
+/** testbud's own directory in a project. */
+export const TESTBUD_DIR = ".testbud";
 
 /** The execution tier of coverage (`coverage-artifact.ts`). */
 export const COVERAGE_ARTIFACT_FILE = "coverage.json";
@@ -88,15 +88,15 @@ export const LAST_AUDIT_FILE = "last-audit.json";
 /** Where `audit` writes its HTML and JSON report by default (`cli-main.ts`). */
 export const AUDIT_REPORT_DIR = "report";
 
-/** One per-checkout path under `.vigiles/`. */
+/** One per-checkout path under `.testbud/`. */
 export interface LocalFile {
-  /** The name directly under `.vigiles/`. */
+  /** The name directly under `.testbud/`. */
   readonly name: string;
   /** A directory (its whole subtree is local) rather than a single file. */
   readonly dir: boolean;
 }
 
-/** Every per-checkout path vigiles writes under `.vigiles/`. The one list. */
+/** Every per-checkout path testbud writes under `.testbud/`. The one list. */
 export const LOCAL_FILES: readonly LocalFile[] = [
   { name: COVERAGE_ARTIFACT_FILE, dir: false },
   { name: LEDGER_FILE, dir: false },
@@ -112,7 +112,7 @@ export const LOCAL_FILES: readonly LocalFile[] = [
 ];
 
 /**
- * The names under `.vigiles/` that ARE the project's and must stay committable.
+ * The names under `.testbud/` that ARE the project's and must stay committable.
  * Not used at runtime — it is the other half of the classification the guard in
  * `local-files.test.ts` holds the source to, and the list that test checks is
  * NOT ignored.
@@ -123,21 +123,21 @@ export const COMMITTED_PATHS: readonly string[] = [
   "providers", // registered hook-context providers
   "eval-locks", // committed eval staleness stamps (`eval-lock.ts`)
   "eval-baseline.json", // the committed regression baseline (`eval-baseline.ts`)
-  "generated.d.ts", // linter-rule types for specs (`vigiles init` / `generate types`)
-  "schema.json", // YAML-LSP frontmatter schema (`vigiles init`)
+  "generated.d.ts", // linter-rule types for specs (`testbud init` / `generate types`)
+  "schema.json", // YAML-LSP frontmatter schema (`testbud init`)
   "guards.json", // the declared guard set (`core/guards.ts`)
   "action-gates.json", // declared action gates (`action-gate.ts`)
   "baseline.json", // the accepted sizes rules ratchet against (`core/baseline-store.ts`)
   "instruction-weight.json", // an old always-loaded baseline, read only to migrate it (`core/legacy-baseline.ts`)
 ];
 
-/** The header comment on a `.vigiles/.gitignore` vigiles creates. */
-/** The ignore file vigiles keeps inside `.vigiles/`. One spelling for every reader. */
+/** The header comment on a `.testbud/.gitignore` testbud creates. */
+/** The ignore file testbud keeps inside `.testbud/`. One spelling for every reader. */
 export const LOCAL_GITIGNORE_FILE = ".gitignore";
 
 export const LOCAL_GITIGNORE_HEADER: readonly string[] = [
-  "# Written by vigiles. These files describe one checkout on one machine and are",
-  "# never committed. Everything else in .vigiles/ is the project's: commit it.",
+  "# Written by testbud. These files describe one checkout on one machine and are",
+  "# never committed. Everything else in .testbud/ is the project's: commit it.",
 ];
 
 /** The ignore lines, in order: every local path, then the file itself. */
@@ -168,8 +168,8 @@ function inEffect(lines: readonly string[], entry: string): boolean {
 }
 
 /**
- * Keep `<vigilesDir>/.gitignore` listing every local path. Call it where a
- * local file is written — not from `vigiles init`, which a project may never
+ * Keep `<testbudDir>/.gitignore` listing every local path. Call it where a
+ * local file is written — not from `testbud init`, which a project may never
  * run, while the write always happens.
  *
  * - Absent → created with {@link LOCAL_GITIGNORE_HEADER} and every entry.
@@ -189,7 +189,7 @@ function inEffect(lines: readonly string[], entry: string): boolean {
  * keeping git tidy must never break a hook, a test run or an audit.
  */
 /**
- * The entries a `.vigiles/.gitignore` with this content does NOT put in effect.
+ * The entries a `.testbud/.gitignore` with this content does NOT put in effect.
  * One reader for both questions — "what to append" ({@link ensureLocalFilesIgnored})
  * and "does the committed copy already carry them" (the CLI's tracked-file check).
  */
@@ -198,9 +198,9 @@ export function entriesNotInEffect(content: string): string[] {
   return localIgnoreEntries().filter((e) => !inEffect(lines, e));
 }
 
-export function ensureLocalFilesIgnored(vigilesDir: string): void {
+export function ensureLocalFilesIgnored(testbudDir: string): void {
   try {
-    const file = resolve(vigilesDir, LOCAL_GITIGNORE_FILE);
+    const file = resolve(testbudDir, LOCAL_GITIGNORE_FILE);
     const entries = localIgnoreEntries();
     let current: string | undefined;
     try {
@@ -209,7 +209,7 @@ export function ensureLocalFilesIgnored(vigilesDir: string): void {
       current = undefined;
     }
     if (current === undefined) {
-      mkdirSync(vigilesDir, { recursive: true });
+      mkdirSync(testbudDir, { recursive: true });
       writeFileSync(
         file,
         [...LOCAL_GITIGNORE_HEADER, ...entries, ""].join("\n"),
@@ -224,7 +224,7 @@ export function ensureLocalFilesIgnored(vigilesDir: string): void {
     const sep = current === "" || current.endsWith("\n") ? "" : "\n";
     appendFileSync(file, sep + [...header, ...missing, ""].join("\n"));
   } catch {
-    /* best-effort — an unwritable .vigiles/ is not a failure of anything */
+    /* best-effort — an unwritable .testbud/ is not a failure of anything */
   }
 }
 
@@ -237,7 +237,7 @@ export function writeCoverageArtifact(
   artifact: CoverageArtifact,
 ): void {
   try {
-    const dir = resolve(root, VIGILES_DIR);
+    const dir = resolve(root, TESTBUD_DIR);
     mkdirSync(dir, { recursive: true });
     ensureLocalFilesIgnored(dir);
     writeFileSync(

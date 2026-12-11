@@ -1,8 +1,8 @@
 /**
- * Module-customization hooks for HARNESS scripts (`vigiles test` / `vigiles eval`).
+ * Module-customization hooks for HARNESS scripts (`testbud test` / `testbud eval`).
  * Two jobs, one registration:
  *
- * 1. RESOLVE — make a bare `vigiles` import resolve to the CLI's OWN
+ * 1. RESOLVE — make a bare `testbud` import resolve to the CLI's OWN
  *    installation. The rescue itself — why it exists, what it refuses to touch —
  *    lives in `./self-resolve.mjs`, because the spec host registers the same
  *    branch from `./spec-hooks.mjs` and two copies of it is exactly the
@@ -50,7 +50,7 @@ export interface LoadProbe {
   readonly seenFile: string;
 }
 
-const MARKER_URL = "vigiles-internal:loaded";
+const MARKER_URL = "testbud-internal:loaded";
 
 /**
  * Formats the marker can be planted in. 🔴 CommonJS is deliberately absent: it
@@ -78,7 +78,7 @@ export async function resolve(
   try {
     return await nextResolve(specifier, context);
   } catch (err) {
-    // Only AFTER normal resolution failed, so a locally installed vigiles always
+    // Only AFTER normal resolution failed, so a locally installed testbud always
     // wins and no other package is affected.
     const rescued = resolveSelfSpecifier(specifier);
     if (!rescued) throw err;

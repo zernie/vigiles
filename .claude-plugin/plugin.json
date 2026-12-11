@@ -1,10 +1,10 @@
 {
-  "name": "vigiles",
+  "name": "testbud",
   "description": "Verify CLAUDE.md/AGENTS.md references, compile typed specs, and test the agent harness",
   "author": {
     "name": "zernie"
   },
-  "repository": "https://github.com/zernie/vigiles",
+  "repository": "https://github.com/zernie/testbud",
   "license": "MIT",
   "keywords": ["linting", "claude-md", "feedback-loops", "code-review"],
   "skills": "./skills/",

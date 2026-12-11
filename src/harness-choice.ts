@@ -2,9 +2,9 @@
  * The one question `audit` may ask about a harness, and the one write it may
  * make because of the answer (#1025).
  *
- * When no `--harness=`, no `.vigilesrc.json#harnesses` and no harness's own
+ * When no `--harness=`, no `.testbudrc.json#harnesses` and no harness's own
  * files decide, a person at a terminal is asked ONCE which harness the repo is
- * for, and the answer is remembered in the CWD's `.vigilesrc.json` — the file
+ * for, and the answer is remembered in the CWD's `.testbudrc.json` — the file
  * every later run reads. Anyone else (headless, `--json`, `--md`,
  * `--no-interactive`) gets the fix line instead, and so does a person auditing
  * ANOTHER directory: the config read is the cwd's, so an answer about
@@ -30,7 +30,7 @@ export interface HarnessPromptContext {
   readonly noInteractive: boolean;
   /** The audited directory, absolute. */
   readonly target: string;
-  /** The directory whose `.vigilesrc.json` this run reads, absolute. */
+  /** The directory whose `.testbudrc.json` this run reads, absolute. */
   readonly cwd: string;
 }
 
@@ -52,7 +52,7 @@ export type HarnessChoice =
 export interface HarnessChoiceIo {
   /** Ask one question; resolves to the trimmed answer. */
   readonly ask: (question: string) => Promise<string>;
-  /** Record `harnesses: { <name>: {} }` in `<configDir>/.vigilesrc.json`. */
+  /** Record `harnesses: { <name>: {} }` in `<configDir>/.testbudrc.json`. */
   readonly remember: (configDir: string, harness: string) => void;
 }
 

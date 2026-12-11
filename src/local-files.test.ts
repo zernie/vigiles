@@ -1,8 +1,8 @@
 /**
- * `.vigiles/` per-checkout files stay out of git — tested THROUGH git.
+ * `.testbud/` per-checkout files stay out of git — tested THROUGH git.
  *
  * The property that matters is not "the `.gitignore` has these lines" but "after
- * vigiles writes its local files, `git status` shows none of them, and still
+ * testbud writes its local files, `git status` shows none of them, and still
  * shows the files a project commits". String-matching the ignore file would pass
  * with a pattern git reads differently (an unanchored `state/` also swallows a
  * `hooks/state/`; a missing trailing slash on a directory still matches), so the
@@ -31,7 +31,7 @@ import {
   COMMITTED_PATHS,
   LOCAL_FILES,
   LOCAL_GITIGNORE_HEADER,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
   localIgnoreEntries,
   writeCoverageArtifact,
@@ -59,23 +59,23 @@ afterEach(() => {
   cleanupTmpDir(dir);
 });
 
-const vigilesDir = (): string => join(dir, VIGILES_DIR);
-const gitignore = (): string => join(vigilesDir(), ".gitignore");
+const testbudDir = (): string => join(dir, TESTBUD_DIR);
+const gitignore = (): string => join(testbudDir(), ".gitignore");
 
 function git(...args: string[]): { status: number | null; stdout: string } {
   const r = spawnSync("git", args, { cwd: dir, encoding: "utf-8" });
   return { status: r.status, stdout: r.stdout };
 }
 
-/** Everything git would offer to commit under `.vigiles/`, one path per line. */
-function statusUnderVigiles(): string[] {
+/** Everything git would offer to commit under `.testbud/`, one path per line. */
+function statusUnderTestbud(): string[] {
   return git("status", "--porcelain", "--untracked-files=all")
     .stdout.split("\n")
-    .filter((l) => l.includes(`${VIGILES_DIR}/`));
+    .filter((l) => l.includes(`${TESTBUD_DIR}/`));
 }
 
 /**
- * Every per-checkout writer vigiles has, driven the way the runtime drives it —
+ * Every per-checkout writer testbud has, driven the way the runtime drives it —
  * one entry per {@link LOCAL_FILES} name, so each writer's OWN ensure call is
  * tested in isolation (run together, any one writer's ignore file hides a
  * sibling that forgot to call it).
@@ -112,7 +112,7 @@ const WRITERS: Record<string, () => void> = {
     recordGuardCall(dir, { tool: "Bash", input: { command: "ls" } });
   },
   "eval-cache": () => {
-    writeCache(join(vigilesDir(), "eval-cache"), "a".repeat(16) as never, {
+    writeCache(join(testbudDir(), "eval-cache"), "a".repeat(16) as never, {
       out: {} as CacheRecord["out"],
       files: {},
     });
@@ -122,21 +122,21 @@ const WRITERS: Record<string, () => void> = {
   // hand after the ensure call that writer makes, so what is under test is
   // git's view of the file, not the private writer.
   "hook-observations.jsonl": () => {
-    ensureLocalFilesIgnored(vigilesDir());
-    writeFileSync(join(vigilesDir(), "hook-observations.jsonl"), "{}\n");
+    ensureLocalFilesIgnored(testbudDir());
+    writeFileSync(join(testbudDir(), "hook-observations.jsonl"), "{}\n");
   },
   // Written by the CLI root after a person's `audit` (`cli-main.ts`); its own
   // ensure call is driven through the built CLI in `cli-audit-summary.test.ts`.
   "last-audit.json": () => {
-    ensureLocalFilesIgnored(vigilesDir());
-    writeFileSync(join(vigilesDir(), "last-audit.json"), "{}\n");
+    ensureLocalFilesIgnored(testbudDir());
+    writeFileSync(join(testbudDir(), "last-audit.json"), "{}\n");
   },
   // The audit report directory, written by the CLI root (`cli-main.ts`); its
   // own ensure call is driven through the built CLI in `scan-cli.test.ts`.
   report: () => {
-    ensureLocalFilesIgnored(vigilesDir());
-    mkdirSync(join(vigilesDir(), "report"), { recursive: true });
-    writeFileSync(join(vigilesDir(), "report", "vigiles-report.json"), "{}\n");
+    ensureLocalFilesIgnored(testbudDir());
+    mkdirSync(join(testbudDir(), "report"), { recursive: true });
+    writeFileSync(join(testbudDir(), "report", "testbud-report.json"), "{}\n");
   },
 };
 
@@ -146,7 +146,7 @@ function writeEveryLocalFile(): void {
 
 describe("ensureLocalFilesIgnored", () => {
   test("creates the file with the header and every entry, including itself", () => {
-    ensureLocalFilesIgnored(vigilesDir());
+    ensureLocalFilesIgnored(testbudDir());
     const lines = readFileSync(gitignore(), "utf-8").split("\n");
     assert.deepEqual(lines.slice(0, LOCAL_GITIGNORE_HEADER.length), [
       ...LOCAL_GITIGNORE_HEADER,
@@ -162,20 +162,20 @@ describe("ensureLocalFilesIgnored", () => {
   });
 
   test("is idempotent: a second call leaves content AND mtime alone", () => {
-    ensureLocalFilesIgnored(vigilesDir());
+    ensureLocalFilesIgnored(testbudDir());
     const past = new Date("2020-01-01T00:00:00Z");
     utimesSync(gitignore(), past, past);
     const before = readFileSync(gitignore(), "utf-8");
-    ensureLocalFilesIgnored(vigilesDir());
+    ensureLocalFilesIgnored(testbudDir());
     assert.equal(readFileSync(gitignore(), "utf-8"), before);
     assert.equal(statSync(gitignore()).mtimeMs, past.getTime());
   });
 
   test("keeps someone's own lines and appends only the missing entries", () => {
-    mkdirSync(vigilesDir(), { recursive: true });
+    mkdirSync(testbudDir(), { recursive: true });
     const theirs = "# mine\n/scratch/\n/coverage.json"; // no trailing newline
     writeFileSync(gitignore(), theirs);
-    ensureLocalFilesIgnored(vigilesDir());
+    ensureLocalFilesIgnored(testbudDir());
     const after = readFileSync(gitignore(), "utf-8");
     assert.ok(after.startsWith(theirs + "\n"), after);
     const lines = after.split("\n");
@@ -189,7 +189,7 @@ describe("ensureLocalFilesIgnored", () => {
     const file = join(dir, "not-a-dir");
     writeFileSync(file, "");
     assert.doesNotThrow(() => {
-      ensureLocalFilesIgnored(join(file, VIGILES_DIR));
+      ensureLocalFilesIgnored(join(file, TESTBUD_DIR));
     });
   });
 });
@@ -210,8 +210,8 @@ describe("through git", () => {
     test(`${name}: once written, git offers none of it — nor the ignore file`, () => {
       write();
       // A dead writer would pass the status check vacuously.
-      assert.ok(existsSync(join(vigilesDir(), name)), `${name} written`);
-      assert.deepEqual(statusUnderVigiles(), []);
+      assert.ok(existsSync(join(testbudDir(), name)), `${name} written`);
+      assert.deepEqual(statusUnderTestbud(), []);
     });
   }
 
@@ -225,13 +225,13 @@ describe("through git", () => {
     ["a wildcard negation cancels it", "/coverage.json\n!*.json\n"],
   ] as const) {
     test(`a hand-edited ignore file is repaired when ${label}`, () => {
-      mkdirSync(vigilesDir(), { recursive: true });
+      mkdirSync(testbudDir(), { recursive: true });
       writeFileSync(gitignore(), content);
-      writeFileSync(join(vigilesDir(), "coverage.json"), "{}\n");
-      const rel = `${VIGILES_DIR}/coverage.json`;
+      writeFileSync(join(testbudDir(), "coverage.json"), "{}\n");
+      const rel = `${TESTBUD_DIR}/coverage.json`;
       // The premise: as written, git does NOT ignore it.
       assert.equal(git("check-ignore", "-q", rel).status, 1, "premise");
-      ensureLocalFilesIgnored(vigilesDir());
+      ensureLocalFilesIgnored(testbudDir());
       assert.equal(git("check-ignore", "-q", rel).status, 0, `${rel} ignored`);
       // And the owner's lines are still there, in their order.
       assert.ok(readFileSync(gitignore(), "utf-8").startsWith(content));
@@ -241,32 +241,32 @@ describe("through git", () => {
   test("after an unrelated negation the repair happens once, then the file is left alone", () => {
     // The price of treating ANY later negation as cancelling: one extra append.
     // What must not happen is an append on every call.
-    mkdirSync(vigilesDir(), { recursive: true });
-    ensureLocalFilesIgnored(vigilesDir());
+    mkdirSync(testbudDir(), { recursive: true });
+    ensureLocalFilesIgnored(testbudDir());
     writeFileSync(
       gitignore(),
       readFileSync(gitignore(), "utf-8") + "!keep-me.json\n",
     );
-    ensureLocalFilesIgnored(vigilesDir());
+    ensureLocalFilesIgnored(testbudDir());
     const once = readFileSync(gitignore(), "utf-8");
-    ensureLocalFilesIgnored(vigilesDir());
+    ensureLocalFilesIgnored(testbudDir());
     assert.equal(
       readFileSync(gitignore(), "utf-8"),
       once,
       "second call changed the file",
     );
-    writeFileSync(join(vigilesDir(), "coverage.json"), "{}\n");
+    writeFileSync(join(testbudDir(), "coverage.json"), "{}\n");
     assert.equal(
-      git("check-ignore", "-q", `${VIGILES_DIR}/coverage.json`).status,
+      git("check-ignore", "-q", `${TESTBUD_DIR}/coverage.json`).status,
       0,
     );
   });
 
-  test("a TRACKED ignore file is reported while its COMMITTED copy lacks vigiles' entries", () => {
+  test("a TRACKED ignore file is reported while its COMMITTED copy lacks testbud' entries", () => {
     // Asked of HEAD, not of the worktree (Codex review on #275, third pass):
-    // "modified" could not tell vigiles' additions from the owner's own edit.
+    // "modified" could not tell testbud' additions from the owner's own edit.
     const commit = (msg: string): void => {
-      git("add", "-f", `${VIGILES_DIR}/.gitignore`);
+      git("add", "-f", `${TESTBUD_DIR}/.gitignore`);
       git(
         "-c",
         "user.email=t@t",
@@ -278,12 +278,12 @@ describe("through git", () => {
         msg,
       );
     };
-    mkdirSync(vigilesDir(), { recursive: true });
+    mkdirSync(testbudDir(), { recursive: true });
     writeFileSync(gitignore(), "# our own rules\n");
     commit("own rules");
     assert.equal(committedIgnoreFileLacksEntries(dir), true, "HEAD lacks them");
-    ensureLocalFilesIgnored(vigilesDir());
-    git("add", "-f", `${VIGILES_DIR}/.gitignore`);
+    ensureLocalFilesIgnored(testbudDir());
+    git("add", "-f", `${TESTBUD_DIR}/.gitignore`);
     assert.equal(
       committedIgnoreFileLacksEntries(dir),
       true,
@@ -291,15 +291,15 @@ describe("through git", () => {
     );
     assert.match(
       formatTrackedLocalFiles([], true) ?? "",
-      /\.vigiles\/\.gitignore is tracked by git.*committed version lacks/,
+      /\.testbud\/\.gitignore is tracked by git.*committed version lacks/,
     );
-    commit("vigiles entries");
+    commit("testbud entries");
     assert.equal(
       committedIgnoreFileLacksEntries(dir),
       false,
       "committed once, silent after",
     );
-    // The owner's own unrelated edit, staged or not, is not vigiles' to report.
+    // The owner's own unrelated edit, staged or not, is not testbud' to report.
     writeFileSync(
       gitignore(),
       readFileSync(gitignore(), "utf-8") + "/scratch.txt\n",
@@ -309,7 +309,7 @@ describe("through git", () => {
       false,
       "owner edit, unstaged",
     );
-    git("add", "-f", `${VIGILES_DIR}/.gitignore`);
+    git("add", "-f", `${TESTBUD_DIR}/.gitignore`);
     assert.equal(
       committedIgnoreFileLacksEntries(dir),
       false,
@@ -321,9 +321,9 @@ describe("through git", () => {
     // `HEAD:<path>` is root-relative; a package in a monorepo read the root's
     // file, found none, and stayed silent (Codex review on #275).
     const pkg = join(dir, "packages", "p");
-    mkdirSync(join(pkg, VIGILES_DIR), { recursive: true });
-    writeFileSync(join(pkg, VIGILES_DIR, ".gitignore"), "# our own rules\n");
-    git("add", "-f", `packages/p/${VIGILES_DIR}/.gitignore`);
+    mkdirSync(join(pkg, TESTBUD_DIR), { recursive: true });
+    writeFileSync(join(pkg, TESTBUD_DIR, ".gitignore"), "# our own rules\n");
+    git("add", "-f", `packages/p/${TESTBUD_DIR}/.gitignore`);
     git(
       "-c",
       "user.email=t@t",
@@ -342,7 +342,7 @@ describe("through git", () => {
   });
 
   test("silent where it cannot tell: no HEAD, or the ignore file never committed", () => {
-    ensureLocalFilesIgnored(vigilesDir());
+    ensureLocalFilesIgnored(testbudDir());
     assert.equal(
       committedIgnoreFileLacksEntries(dir),
       false,
@@ -350,15 +350,15 @@ describe("through git", () => {
     );
   });
 
-  test("committed .vigiles/ paths stay committable", () => {
+  test("committed .testbud/ paths stay committable", () => {
     writeEveryLocalFile();
     const committed = [
-      ".vigiles/hooks/nag.hook.ts",
-      ".vigiles/hooks/nag.hook.ts.json",
-      ".vigiles/hooks/state/x.json", // a same-named dir DEEPER must not be caught
-      ".vigiles/eval-locks/x.lock.json",
-      ".vigiles/generated.d.ts",
-      ".vigiles/CLAUDE.md.inputs.json",
+      ".testbud/hooks/nag.hook.ts",
+      ".testbud/hooks/nag.hook.ts.json",
+      ".testbud/hooks/state/x.json", // a same-named dir DEEPER must not be caught
+      ".testbud/eval-locks/x.lock.json",
+      ".testbud/generated.d.ts",
+      ".testbud/CLAUDE.md.inputs.json",
     ];
     for (const rel of committed) {
       mkdirSync(resolve(dir, rel, ".."), { recursive: true });
@@ -371,7 +371,7 @@ describe("through git", () => {
       );
     }
     assert.deepEqual(
-      statusUnderVigiles()
+      statusUnderTestbud()
         .map((l) => l.slice(3))
         .sort(),
       [...committed].sort(),
@@ -387,14 +387,14 @@ describe("the tracked-file warning", () => {
   test("names an already-tracked local file and how to untrack it", () => {
     writeEveryLocalFile();
     // What a consumer did before this fix: committed it on purpose or by `-f`.
-    git("add", "-f", ".vigiles/coverage.json", ".vigiles/state");
+    git("add", "-f", ".testbud/coverage.json", ".testbud/state");
     const tracked = trackedLocalFiles(dir);
-    assert.ok(tracked.includes(".vigiles/coverage.json"), tracked.join());
+    assert.ok(tracked.includes(".testbud/coverage.json"), tracked.join());
     const line = formatTrackedLocalFiles(tracked);
     assert.ok(line);
-    assert.match(line, /\.vigiles\/coverage\.json, \.vigiles\/state are/);
+    assert.match(line, /\.testbud\/coverage\.json, \.testbud\/state are/);
     assert.match(line, /does not untrack/);
-    assert.match(line, /git rm -r --cached \.vigiles\/coverage\.json/);
+    assert.match(line, /git rm -r --cached \.testbud\/coverage\.json/);
     assert.equal(line.split("\n").length, 1);
   });
 
@@ -415,23 +415,23 @@ describe("the tracked-file warning", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The list is complete — every `.vigiles/` path the source spells is classified
+// The list is complete — every `.testbud/` path the source spells is classified
 // ---------------------------------------------------------------------------
 
 /**
- * Every path under `.vigiles/` that the source NAMES, by its first segment, with
+ * Every path under `.testbud/` that the source NAMES, by its first segment, with
  * where it was named. Read through the TypeScript AST, so a comment or a
- * docstring mentioning `.vigiles/foo` is not a path and is not counted.
+ * docstring mentioning `.testbud/foo` is not a path and is not counted.
  *
- * Two spellings are seen: a literal starting `.vigiles/` (`".vigiles/x.json"`,
- * a template head `` `.vigiles/hooks/${…}` ``), and a path-join argument list in
- * which `".vigiles"` or `VIGILES_DIR` is followed by a string literal
- * (`resolve(root, ".vigiles", "eval-cache")`). NOT seen: a path assembled from a
- * bare `.vigiles` directory in one statement and a literal in another, or a name
+ * Two spellings are seen: a literal starting `.testbud/` (`".testbud/x.json"`,
+ * a template head `` `.testbud/hooks/${…}` ``), and a path-join argument list in
+ * which `".testbud"` or `TESTBUD_DIR` is followed by a string literal
+ * (`resolve(root, ".testbud", "eval-cache")`). NOT seen: a path assembled from a
+ * bare `.testbud` directory in one statement and a literal in another, or a name
  * held in a local constant. That limit is why the writers import their names
  * from `local-files.ts` rather than spelling them.
  */
-function namedVigilesPaths(): { seg: string; where: string }[] {
+function namedTestbudPaths(): { seg: string; where: string }[] {
   const out: { seg: string; where: string }[] = [];
   const srcRoot = import.meta.dirname;
   const files: string[] = [];
@@ -449,7 +449,7 @@ function namedVigilesPaths(): { seg: string; where: string }[] {
     }
   };
   walk(srcRoot);
-  const prefix = `${VIGILES_DIR}/`;
+  const prefix = `${TESTBUD_DIR}/`;
   const textOf = (n: ts.Node): string | undefined => {
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n))
       return n.text;
@@ -472,8 +472,8 @@ function namedVigilesPaths(): { seg: string; where: string }[] {
       if (ts.isCallExpression(n)) {
         n.arguments.forEach((arg, i) => {
           const isDir =
-            textOf(arg) === VIGILES_DIR ||
-            (ts.isIdentifier(arg) && arg.text === "VIGILES_DIR");
+            textOf(arg) === TESTBUD_DIR ||
+            (ts.isIdentifier(arg) && arg.text === "TESTBUD_DIR");
           const next = n.arguments[i + 1];
           const nextText = next ? textOf(next) : undefined;
           if (isDir && nextText !== undefined) {
@@ -489,15 +489,15 @@ function namedVigilesPaths(): { seg: string; where: string }[] {
 }
 
 describe("the local-files list is complete", () => {
-  test("every .vigiles/ path the source names is on a list — and a local one only by its constant", () => {
+  test("every .testbud/ path the source names is on a list — and a local one only by its constant", () => {
     const local = new Set(LOCAL_FILES.map((f) => f.name));
     const committed = new Set(COMMITTED_PATHS);
-    const named = namedVigilesPaths();
+    const named = namedTestbudPaths();
     // Guard the guard: the scan must actually see the committed spellings that
     // exist today, or an empty scan would pass everything.
     assert.ok(
       named.some((n) => n.seg === "hooks"),
-      "scan found no .vigiles/hooks — it is not reading the source",
+      "scan found no .testbud/hooks — it is not reading the source",
     );
     const problems: string[] = [];
     for (const { seg, where } of named) {
@@ -508,7 +508,7 @@ describe("the local-files list is complete", () => {
         );
       } else if (!committed.has(seg)) {
         problems.push(
-          `${where}: ".vigiles/${seg}" is on neither list — classify it in src/local-files.ts ` +
+          `${where}: ".testbud/${seg}" is on neither list — classify it in src/local-files.ts ` +
             `(LOCAL_FILES if it describes this checkout, COMMITTED_PATHS if the project commits it)`,
         );
       }

@@ -1,5 +1,5 @@
 /**
- * `.vigiles/coverage.json` — the record of which surfaces a RUN actually
+ * `.testbud/coverage.json` — the record of which surfaces a RUN actually
  * exercised, and the only tier of coverage evidence that is about execution
  * rather than about a file name.
  *
@@ -10,7 +10,7 @@
  * — an EMPTY file — drops the untested count by one. Measured on a real repo,
  * `.claude/skills/paper-pipeline/` held six `*.eval.mjs` of which exactly one
  * was about that skill, and the orchestrator scored as covered with no test of
- * its own (`vigiles/s54.md`, defects №10 and №17).
+ * its own (`testbud/s54.md`, defects №10 and №17).
  *
  * Nobody else answers this question by name. `go test -cover`, coverage.py, nyc
  * and tarpaulin all answer from EXECUTION and use the name only to find the file
@@ -35,12 +35,12 @@
  *    {@link indexRuns}.
  *
  * 3. **Absent artifact = today's behaviour, exactly.** A fresh clone, a repo that
- *    never ran `vigiles test`, and anyone else's project have no file here, and
+ *    never ran `testbud test`, and anyone else's project have no file here, and
  *    must not get one extra nudge because of this feature.
  *
  * It reads the artifact through a file view; writing it is `local-files.ts`'s
- * job (`writeCoverageArtifact`), beside the other files vigiles writes under
- * `.vigiles/`. A snapshot scan (the browser's) never reads it — see
+ * job (`writeCoverageArtifact`), beside the other files testbud writes under
+ * `.testbud/`. A snapshot scan (the browser's) never reads it — see
  * `ScanSource` in `scan.ts`.
  */
 import { createHash } from "node:crypto";
@@ -49,19 +49,19 @@ import { isAbsolute, posix, relative, resolve } from "node:path";
 import type { ProbeOrigin, SurfaceProbe } from "./check-count.js";
 import { isColocatedTest } from "./coverage-evidence.js";
 import type { FileView } from "./core/file-view.js";
-import { COVERAGE_ARTIFACT_FILE, VIGILES_DIR } from "./local-files.js";
+import { COVERAGE_ARTIFACT_FILE, TESTBUD_DIR } from "./local-files.js";
 import type { Surface, SurfaceKind } from "./test-coverage.js";
 
 /** Bumped when the record shape changes in a non-additive way. */
 export const COVERAGE_ARTIFACT_VERSION = 1;
 
-/** The artifact filename under `.vigiles/` — defined on the one local-files list. */
+/** The artifact filename under `.testbud/` — defined on the one local-files list. */
 export { COVERAGE_ARTIFACT_FILE };
 
 /**
  * Which runner produced a record. Mirrors the discovery split in
- * `test-coverage.ts`: `vigiles test` runs `*.harness.*` (free, every push),
- * `vigiles eval` runs `*.eval.*` (paid, scheduled). Kept per record so a run
+ * `test-coverage.ts`: `testbud test` runs `*.harness.*` (free, every push),
+ * `testbud eval` runs `*.eval.*` (paid, scheduled). Kept per record so a run
  * cannot credit the tier it did not belong to — an executed harness must not
  * silence "nothing ever measured whether this fires".
  */
@@ -81,7 +81,7 @@ export type CoverageTierName = "harness" | "eval";
  * `ProbeOrigin` is the wire vocabulary: `parseCheckReport` reads it out of a
  * scratch file the CHILD writes. Putting `colocated` there would let a harness
  * hand-write `{"how":"colocated","ref":"…"}` and mint execution coverage for a
- * surface by declaring it — which is `vigiles:covers` returning through the back
+ * surface by declaring it — which is `testbud:covers` returning through the back
  * door, the tier this file's header records being deleted for exactly that. Kept
  * off `ProbeOrigin`, a script cannot spell it at all: `toProbe` has no branch
  * that produces it, so the only producer in the program is {@link recordsFrom}.
@@ -147,9 +147,9 @@ function norm(p: string): string {
  * raw string reopened the defect the retraction set exists to close. Measured
  * 2026-08-12 on the two-hook fixture in `cli-coverage-record.test.ts`:
  *
- *   vigiles test                    → record `by: t.harness.mjs`
+ *   testbud test                    → record `by: t.harness.mjs`
  *   (empty the harness)
- *   vigiles test ./t.harness.mjs    → `hooks/a.sh` STILL "MEASURED BY A RUN"
+ *   testbud test ./t.harness.mjs    → `hooks/a.sh` STILL "MEASURED BY A RUN"
  *
  * because `./t.harness.mjs` and `t.harness.mjs` are different keys. Nothing
  * expires it either: freshness is keyed to the SURFACE's text, which emptying
@@ -221,7 +221,7 @@ export function canonicalScript(file: string, root?: string): string {
  * a single surface `hooks/pre.sh`:
  *
  * ```
- * /workspace/vigiles/hooks/pre.sh        => ["hooks/pre.sh"]   (genuinely ours)
+ * /workspace/testbud/hooks/pre.sh        => ["hooks/pre.sh"]   (genuinely ours)
  * /tmp/fixture/hooks/pre.sh              => ["hooks/pre.sh"]   FALSE GRANT
  * /home/other/repo/hooks/pre.sh          => ["hooks/pre.sh"]   FALSE GRANT
  * /nix/store/abc123-plugin/hooks/pre.sh  => ["hooks/pre.sh"]   FALSE GRANT
@@ -269,14 +269,14 @@ export function canonicalScript(file: string, root?: string): string {
  * basenames), so this can only ever remove grants, never add one.
  *
  * ⚠️ MEASURED ON THIS REPO'S OWN CORPUS, and the honest answer is that the corpus
- * does not vote. `vigiles test` over all 13 example harnesses yields THREE
+ * does not vote. `testbud test` over all 13 example harnesses yields THREE
  * `command` probes, all of which fell to the bottom rung and all of which
  * resolved to NOTHING:
  *
  * ```
  * basename → miss   examples/harness/protect-main.hook.mjs
  * basename → miss   examples/harness/warn-on-failure.hook.mjs
- * basename → miss   /workspace/vigiles/test/dogfood/oh-my-claudecode@…/scripts/run.cjs
+ * basename → miss   /workspace/testbud/test/dogfood/oh-my-claudecode@…/scripts/run.cjs
  * exact  : 0 calls
  * suffix : 0 calls
  * ```
@@ -421,7 +421,7 @@ export interface ScriptRunRecord {
    *
    * The distinction is load-bearing and is not this file's invention — see
    * `statusFor` in run-scripts.ts. `undefined` means the script never imported
-   * vigiles and therefore *could not* report; that silence is the legacy branch
+   * testbud and therefore *could not* report; that silence is the legacy branch
    * and is never a verdict. A positive number is the script saying, through the
    * library, that it made an observation. Only the second is evidence, which is
    * why {@link recordsFrom} attributes colocation on `> 0` rather than on
@@ -431,7 +431,7 @@ export interface ScriptRunRecord {
 }
 
 /**
- * The runs worth recording, out of a whole `vigiles test` / `vigiles eval`.
+ * The runs worth recording, out of a whole `testbud test` / `testbud eval`.
  *
  * 🔴 ONLY A PASS WRITES. A record here says "this surface was exercised and it
  * behaved", so every other status is disqualified for its own reason, and the
@@ -469,7 +469,7 @@ export interface ScriptRunRecord {
  * The second clause used to be `surfaces.length > 0`: a passing run that named no
  * surface contributed nothing. That threw away the ordinary case. MEASURED on a
  * 52-surface consumer repo, 23 of its 27 covered surfaces were carried by a
- * colocated `*.harness.mjs` that `vigiles test` RUNS on every push — and every one
+ * colocated `*.harness.mjs` that `testbud test` RUNS on every push — and every one
  * of them reported `colocated` evidence, *"this says the file EXISTS, not that it
  * ran"*, because a harness asserting through `node:assert` reports a CHECK COUNT
  * and no probe. The run happened, the runner watched it happen, and the metric
@@ -515,13 +515,13 @@ export function runsFromResults(
  * 🔴 WITHOUT THAT, THIS WOULD BE THE ORIGINAL DEFECT WEARING THE STRONGER LABEL.
  * Measured 2026-08-17 on a two-skill fixture: `touch
  * .claude/skills/argument-arc/argument-arc.harness.mjs` — a ZERO-BYTE file —
- * drops the untested count by one, and `vigiles test` then RUNS it and prints
+ * drops the untested count by one, and `testbud test` then RUNS it and prints
  * `✓ … passed`. An empty script exits 0. Attributing on "it ran and exited 0"
  * would promote that file from `colocated` ("the file EXISTS, not that it ran")
  * to "MEASURED BY A RUN", which is strictly worse than the hole being closed:
  * the same emptiness, now wearing execution's name.
  *
- * A zero-byte file cannot report a check — it never imports vigiles — so its
+ * A zero-byte file cannot report a check — it never imports testbud — so its
  * `checks` is `undefined` and it earns nothing here, falling back to colocation
  * exactly as before. This is `statusFor`'s distinction reused, not a new one:
  * silence is the legacy branch, `0` is `vacuous` (never a `pass`, so it never
@@ -529,7 +529,7 @@ export function runsFromResults(
  * library that it observed something.
  *
  * ⚠️ WHAT THIS STILL CANNOT SEE, stated rather than implied: a harness that
- * asserts entirely on its own and never imports vigiles reports nothing, so it is
+ * asserts entirely on its own and never imports testbud reports nothing, so it is
  * indistinguishable here from the empty file. It keeps its colocated credit and
  * gains no execution credit. That is deliberate and it is `check-count.ts`'s
  * standing decision — force-loading the counter into every child was considered
@@ -646,7 +646,7 @@ export interface ExecutedScripts {
   readonly scripts: readonly string[];
   readonly tier: CoverageTierName;
   /**
-   * Repo root, so an ABSOLUTE spelling (`vigiles test /abs/x.harness.mjs`)
+   * Repo root, so an ABSOLUTE spelling (`testbud test /abs/x.harness.mjs`)
    * retracts the record a repo-relative run wrote. Optional: without it the
    * canonicalisation still collapses separators, `./` and `..`, which is all a
    * caller that does not know the root can honestly do.
@@ -679,7 +679,7 @@ export function executedScripts(
  *
  * Merging rather than replacing is what makes the two cadences composable: the
  * deterministic tier runs on every push and the paid tier runs on a schedule, so
- * a `vigiles test` today must not erase what `vigiles eval` measured last week.
+ * a `testbud test` today must not erase what `testbud eval` measured last week.
  * Scoping the key by SCRIPT means running one file by name doesn't drop the
  * records of the files that were not run.
  *
@@ -740,7 +740,7 @@ export function readCoverageArtifact(
   view: FileView,
   root: string,
 ): CoverageArtifact | undefined {
-  const got = view.read(resolve(root, VIGILES_DIR, COVERAGE_ARTIFACT_FILE));
+  const got = view.read(resolve(root, TESTBUD_DIR, COVERAGE_ARTIFACT_FILE));
   if (got.kind !== "text") return undefined;
   let value: unknown;
   try {
@@ -799,7 +799,7 @@ export interface ExecutedRecord {
  * forever: freshness is keyed to the SURFACE's text, which removing the test does
  * not touch. Worse, that credit is PERMANENT — retraction is scoped to the scripts
  * a run executed, and a file that no longer exists can never appear in
- * `discoverScripts` output again, so no future `vigiles test` can ever withdraw
+ * `discoverScripts` output again, so no future `testbud test` can ever withdraw
  * it. Execution-tier coverage for a surface with nothing left to execute it, with
  * no expiry and no way to falsify it.
  *

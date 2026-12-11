@@ -5,7 +5,7 @@ and MCP server declarations. A matcher that can't select the tool name the
 harness emits silently **never fires** — the hook runs zero times with no error,
 and the gate it was meant to provide is simply absent.
 
-Same detector `vigiles audit` uses (`hookMatcherIssues` in
+Same detector `testbud audit` uses (`hookMatcherIssues` in
 `src/core/hook-matcher.ts`); one detector, two callers, no drift.
 
 ## A matcher is a pattern, not a tool name
@@ -42,7 +42,7 @@ not stable: the same Google Calendar server appears as
 silently when the id changes — so a pattern is the _robust_ choice, not a sloppy
 one. Accordingly a pattern is validated by **compiling it and running it against
 synthetic probes**, never by checking it against the literal `mcp__server__tool`
-shape (see [#131](https://github.com/zernie/vigiles/issues/131) — shape-checking
+shape (see [#131](https://github.com/zernie/testbud/issues/131) — shape-checking
 inverted the verdict on both contested forms).
 
 ## What it flags (six kinds)
@@ -141,7 +141,7 @@ matcher as a regex would fire it.
 | **Match-all**              | `*`, `.*`, `**`, and the empty matcher are the documented match-everything forms — skipped entirely.                                                                  |
 | **Alternation**            | `Edit\|Write`, `mcp__a__b\|Bash` — each arm would have to be judged separately and a mixed arm set is legitimate, so an alternation is skipped.                       |
 | **Non-MCP patterns**       | `Bash.*`, `(Read)`, `^Edit$` — a pattern over built-in tool names, not a name; only a literal bare token is typo-checked.                                             |
-| **Far unknowns**           | A bare token with no close built-in match (edit distance > 2) is **not** flagged — likely a plugin/MCP tool vigiles doesn't know about.                               |
+| **Far unknowns**           | A bare token with no close built-in match (edit distance > 2) is **not** flagged — likely a plugin/MCP tool testbud doesn't know about.                               |
 | **Deliberate scope**       | A matcher pinning a literal server (`mcp__memory__.*`) is never flagged as "too narrow" — narrowness is judged only for matchers meant to be generic.                 |
 | **No declared MCP set**    | If the plugin declares no MCP servers, `mcp-undeclared` is **never** raised — the server may exist at the user/project level (the same guard as `mcp-tool-resolves`). |
 | **Built-in MCP servers**   | `mcp__ide__…` and other servers in `dialect.knownMcpServers` are allowlisted even when not declared.                                                                  |
@@ -166,7 +166,7 @@ suggestion, proposing `mcp__.*__.*__.*`, and so on forever.
 
 | Value              | Behavior                                                |
 | ------------------ | ------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a bad hook matcher |
+| `"error"`          | `testbud lint` exits non-zero (2) on a bad hook matcher |
 | `"warn"` (default) | Prints a warning, exits 0                               |
 | `false`            | Skip the check                                          |
 
@@ -180,7 +180,7 @@ server list are injected via the Codex adapter.
 ## Why
 
 A hook that never matches is enforcement that silently does nothing — exactly
-the "false confidence" failure class vigiles exists to eliminate (the same class
+the "false confidence" failure class testbud exists to eliminate (the same class
 as a guard that `exit 1`s where `2` is required — see
 [compiled-hooks.md](../compiled-hooks.md)). But a checker that reports a _working_ matcher
 as dead is the same failure with the sign flipped: a user who obeys it ends up

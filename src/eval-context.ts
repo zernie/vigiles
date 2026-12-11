@@ -1,5 +1,5 @@
 /**
- * The per-trial context check's plumbing for `runEval` (vigiles#416): decide
+ * The per-trial context check's plumbing for `runEval` (testbud#416): decide
  * what the trial's first request must carry, point the run at the harness's
  * request-body channel, read it after the run, and delete the bodies.
  *

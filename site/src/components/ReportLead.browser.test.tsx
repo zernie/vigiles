@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { Report } from "@vigiles/report-view";
+import { Report } from "@testbud/report-view";
 import { FEATURED } from "@/demo/featured";
 
 afterEach(cleanup);

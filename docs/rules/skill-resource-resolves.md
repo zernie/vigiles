@@ -6,15 +6,15 @@ files shipped beside it — `scripts/run.sh`, `references/api.md`, an inline
 `` `scripts/setup.py` ``. When the referenced file is missing, the agent reads the
 instruction, gets nothing, and **silently continues** — a documented top skill
 pain. This is the cross-reference moat applied to the SKILL.md body. Same detector
-`vigiles audit` uses (`skillResourceIssues` in `src/core/skill-resources.ts`).
+`testbud audit` uses (`skillResourceIssues` in `src/core/skill-resources.ts`).
 
 ## Experimental: off by default, never graded
 
-This rule is in the **`experimental`** group: checks vigiles ships but has not
+This rule is in the **`experimental`** group: checks testbud ships but has not
 measured as reliable enough to grade you on. That means:
 
 - it is **off** unless you turn it on;
-- turned on, it reports at **`warn`** — `vigiles lint` still exits 0;
+- turned on, it reports at **`warn`** — `testbud lint` still exits 0;
 - it **never counts toward the `audit` score**. Its findings appear in a separate
   **"Experimental — not graded"** block, after the grade, and do not move a
   category, the overall score, the grade or the verdict.
@@ -25,21 +25,21 @@ repo-root-only change below, 16 `✗` findings remained. Reading each one, 7 wer
 real missing files — **44% precision**; the other 9 were false alarms. A check
 that is wrong more often than right must not lower anyone's grade, so it stays
 opt-in until it measures better. That work is tracked in
-[#388](https://github.com/zernie/vigiles/issues/388).
+[#388](https://github.com/zernie/testbud/issues/388).
 
 **Turn it on for one run** — no config file needed, so it works on a brand-new
 repository:
 
 ```bash
-npx vigiles audit --preset=experimental
-npx vigiles lint --preset=experimental
+npx testbud audit --preset=experimental
+npx testbud lint --preset=experimental
 ```
 
 **Turn it on for the repository**, either the whole experimental group or this
 rule alone:
 
 ```json
-{ "extends": ["vigiles:recommended", "vigiles:experimental"] }
+{ "extends": ["testbud:recommended", "testbud:experimental"] }
 ```
 
 ```json
@@ -83,7 +83,7 @@ The agent usually runs from the repository root. So when a skill says
 while the skill runs inside its own repository, and breaks once the skill is
 installed anywhere else — as a plugin, or copied into another project.
 
-Such a reference is neither missing nor fine, so vigiles reports it as its own
+Such a reference is neither missing nor fine, so testbud reports it as its own
 kind of finding. Take this skill:
 
 ```
@@ -105,24 +105,24 @@ Skill bundled resources (2):
 ```
 
 **After** — only the ref that exists nowhere is a miss. The other one is a note.
-With the rule on (`vigiles audit --preset=experimental`), both sit in the
+With the rule on (`testbud audit --preset=experimental`), both sit in the
 experimental block, after the grade:
 
 ```
 Experimental — not graded:
-  Checks vigiles ships but has not measured as reliable enough to grade you on. They never move the score.
+  Checks testbud ships but has not measured as reliable enough to grade you on. They never move the score.
   skill-resource-resolves (2):
-    ℹ .claude/skills/release-check/SKILL.md:8: release-check: bundled resource "scripts/check-changelog.sh" resolves only from the repo root, not from the skill directory — it breaks once the skill is installed outside this repository. If repo-root resolution is intended, add "scripts" to sharedDirs in .vigilesrc.json.
+    ℹ .claude/skills/release-check/SKILL.md:8: release-check: bundled resource "scripts/check-changelog.sh" resolves only from the repo root, not from the skill directory — it breaks once the skill is installed outside this repository. If repo-root resolution is intended, add "scripts" to sharedDirs in .testbudrc.json.
     ✗ .claude/skills/release-check/SKILL.md:10: release-check: bundled resource "references/release-policy.md" is referenced but missing — the agent reads the instruction and gets nothing.
 ```
 
-`vigiles lint --preset=experimental` prints the same two lines, in the same
+`testbud lint --preset=experimental` prints the same two lines, in the same
 words:
 
 ```
 skill-resource-resolves:
 
-  ℹ .claude/skills/release-check/SKILL.md:8: release-check: bundled resource "scripts/check-changelog.sh" resolves only from the repo root, not from the skill directory — it breaks once the skill is installed outside this repository. If repo-root resolution is intended, add "scripts" to sharedDirs in .vigilesrc.json.
+  ℹ .claude/skills/release-check/SKILL.md:8: release-check: bundled resource "scripts/check-changelog.sh" resolves only from the repo root, not from the skill directory — it breaks once the skill is installed outside this repository. If repo-root resolution is intended, add "scripts" to sharedDirs in .testbudrc.json.
   ⚠ .claude/skills/release-check/SKILL.md:10: release-check: bundled resource "references/release-policy.md" is referenced but missing — the agent reads the instruction and gets nothing.
 ```
 
@@ -138,8 +138,8 @@ What each kind does, once the rule is on:
 | `"skill-resource-resolves": false` or an `off` override | silenced                                         | silenced                        |
 
 ℹ️ **What "the repo root" is.** The same root `sharedDirs` is read from: the
-folder holding `.vigilesrc.json` (your working directory) for `vigiles lint`
-and `vigiles audit`, and the audited folder for `vigiles audit <other-repo>`.
+folder holding `.testbudrc.json` (your working directory) for `testbud lint`
+and `testbud audit`, and the audited folder for `testbud audit <other-repo>`.
 
 **Why a note, and not just resolving it from the repo root.** A real miss must
 never disappear because a file with the same name happens to sit at the root.
@@ -148,8 +148,8 @@ ref that is not beside its SKILL.md, and you can tell the ones that are gone
 from the ones that are only fragile.
 
 **Why not just ask people to set `sharedDirs`.** `sharedDirs` is opt-in, and
-`vigiles audit` is zero-config. Someone auditing a repository they do not own
-has no `.vigilesrc.json` to edit, so every repo-root path read as a broken
+`testbud audit` is zero-config. Someone auditing a repository they do not own
+has no `.testbudrc.json` to edit, so every repo-root path read as a broken
 reference. On a sweep of public repositories with a committed Claude Code or
 Codex harness, that was the largest single source of false "missing" reports.
 
@@ -236,7 +236,7 @@ exist.
 The detector prefers **missing a real ref over a false positive** — a noisy
 resource check would teach users to ignore it. A skill whose body is inherently
 full of illustrative bundle-path examples (a skill-authoring tutorial) can opt out
-entirely with a `<!-- vigiles-disable skill-resource-resolves -->` marker.
+entirely with a `<!-- testbud-disable skill-resource-resolves -->` marker.
 
 ## Configuration
 
@@ -251,11 +251,11 @@ To turn it on, extend the experimental preset or set the rule yourself:
 
 | Value             | Behavior                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
-| `"error"`         | `vigiles lint` exits non-zero (2) on a missing bundled resource; a repo-root-only note never fails |
-| `"warn"`          | Prints a warning, exits 0. What `--preset=experimental` and `vigiles:experimental` set             |
+| `"error"`         | `testbud lint` exits non-zero (2) on a missing bundled resource; a repo-root-only note never fails |
+| `"warn"`          | Prints a warning, exits 0. What `--preset=experimental` and `testbud:experimental` set             |
 | `false` (default) | Skip the check, notes included                                                                     |
 
-Nothing vigiles writes raises it to `"error"`. Set that yourself only once the
+Nothing testbud writes raises it to `"error"`. Set that yourself only once the
 rule is quiet on your own skills. Whatever the severity, `audit` never scores it.
 
 ## Scope
@@ -268,7 +268,7 @@ ship beside the SKILL.md), then against the repo root — through a declared
 ## Why
 
 A SKILL.md is freeform markdown, so a renamed or un-shipped `scripts/` file rots
-silently — the model just doesn't get the resource it was told to use. vigiles
+silently — the model just doesn't get the resource it was told to use. testbud
 already verifies file/script refs inside typed specs; this extends that guarantee
 to the SKILL.md body.
 

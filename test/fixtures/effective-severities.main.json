@@ -1,8 +1,8 @@
 {
   "_source": "effective severity of every rule on origin/main (2657b30), 2026-10-14 \u2014 before PR #387 moved the rule set into src/rules/",
-  "_added": "rules added after that snapshot carry their own shipped severity: instruction-import-resolves, context-truncation, instruction-reference-resolves, mark-refs, symbol-refs, mcp-refs (the marks' checks, given rule ids at the severity they always gated at); skill-allowed-tools-typo (structural: warn, error under vigiles:recommended, like subagent-tool-contract)",
+  "_added": "rules added after that snapshot carry their own shipped severity: instruction-import-resolves, context-truncation, instruction-reference-resolves, mark-refs, symbol-refs, mcp-refs (the marks' checks, given rule ids at the severity they always gated at); skill-allowed-tools-typo (structural: warn, error under testbud:recommended, like subagent-tool-contract)",
   "_removed": "integrity is no longer a rule: a compiled file edited by hand is always fatal",
-  "_changed": "require-instructions-spec is off by default (#766): a repo opts in through vigiles:recommended, which init writes; description-overlap stays a warning under vigiles:recommended (#950): a preset never raises a rule past its bucket's ceiling",
+  "_changed": "require-instructions-spec is off by default (#766): a repo opts in through testbud:recommended, which init writes; description-overlap stays a warning under testbud:recommended (#950): a preset never raises a rule past its bucket's ceiling",
   "{}": {
     "spec-refs": "error",
     "mark-refs": "error",
@@ -47,7 +47,7 @@
     "instruction-reference-resolves": false,
     "skill-allowed-tools-typo": "warn"
   },
-  "{\"extends\":\"vigiles:recommended\"}": {
+  "{\"extends\":\"testbud:recommended\"}": {
     "spec-refs": "error",
     "mark-refs": "error",
     "symbol-refs": "error",

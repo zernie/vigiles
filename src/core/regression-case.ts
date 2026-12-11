@@ -1,5 +1,5 @@
 /**
- * A regression case from your own fix history (vigiles#416), its pure half:
+ * A regression case from your own fix history (testbud#416), its pure half:
  * the case's shape, the split of the fix's paths, the default `source`, the
  * path refusals, the drift rules for a file that does not revert, and the
  * lock-key view. No git, no build, no process here.

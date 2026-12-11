@@ -5,7 +5,7 @@
  * 🔴 THE PATHS BELOW ARE DOCUMENTED IN `docs/configuration.md`. Change any of
  * them — `instructionFile`, `surfaces`, `userSurfaceRoot`, `rulesDir` — and
  * that page is wrong until you edit it too. The page marks this symbol with
- * `vigiles:symbol`, so RENAMING it turns `vigiles lint` red and forces the
+ * `testbud:symbol`, so RENAMING it turns `testbud lint` red and forces the
  * edit; changing a VALUE in place does not, and nothing today catches that.
  */
 import {

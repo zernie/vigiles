@@ -133,7 +133,7 @@ export function parseEslintReport(
   };
 }
 
-const CONFIG = ".vigiles-rule-proof.config.mjs";
+const CONFIG = ".testbud-rule-proof.config.mjs";
 
 export const eslintKit: ProofKit<EslintReading> = {
   linter: "eslint",

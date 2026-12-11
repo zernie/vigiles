@@ -1,8 +1,8 @@
 /**
- * What vigiles's own stamp says about a compiled skill or agent file — the ONE
+ * What testbud's own stamp says about a compiled skill or agent file — the ONE
  * reader `lint`, `audit` and the browser twin share.
  *
- * Two questions, both about a file vigiles wrote:
+ * Two questions, both about a file testbud wrote:
  *
  * - **integrity** — does the body still hash to the stamp? A hand-edit since
  *   compile makes it `tampered`; a file with no stamp is `unstamped`.
@@ -25,7 +25,7 @@ const MARKED_LEVELS = ["pure", "bounded", "unrestricted"] as const;
 
 /** The marker compile writes for a unit's declared purity level. */
 export function purityMarkerFor(level: (typeof MARKED_LEVELS)[number]): string {
-  return `<!-- vigiles:purity:${level} -->`;
+  return `<!-- testbud:purity:${level} -->`;
 }
 
 /** The marker compile writes for `purity: "dangerously-unrestricted"`. */
@@ -52,7 +52,7 @@ export interface StampCheck {
   readonly specExists: (specFile: string) => boolean;
 }
 
-/** Whether a file still matches the stamp vigiles wrote on it. */
+/** Whether a file still matches the stamp testbud wrote on it. */
 export type StampIntegrity =
   | { readonly kind: "unstamped" }
   | { readonly kind: "intact"; readonly specFile: string }

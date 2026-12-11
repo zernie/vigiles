@@ -18,13 +18,13 @@
  *      file make the agent obey the conventions LESS reliably? A cheaper memory file
  *      that the model follows worse is a false saving.
  *
- *   VIGILES_TRIALS=5 VIGILES_MODEL=sonnet node bench/ecosystem/compress-test.mjs
+ *   TESTBUD_TRIALS=5 TESTBUD_MODEL=sonnet node bench/ecosystem/compress-test.mjs
  *
  * Real model, on the subscription ($0 metered). Raw JSON dumped for the article.
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-// A real model is spawned only inside a vigiles runner (vigiles#586): the run
+// A real model is spawned only inside a testbud runner (testbud#586): the run
 // goes through the programmatic door, which prints the report itself.
 import { defineEval } from "../../dist/entries/index.js";
 import { paid_runEval } from "../../dist/entries/eval.js";
@@ -34,9 +34,9 @@ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const verbose = readFileSync(here("./compress/CLAUDE.verbose.md"), "utf-8");
 const caveman = readFileSync(here("./compress/CLAUDE.caveman.md"), "utf-8");
 
-const trials = Number(process.env.VIGILES_TRIALS || 5);
-const model = process.env.VIGILES_MODEL || "sonnet";
-const concurrency = Number(process.env.VIGILES_CONCURRENCY || 4);
+const trials = Number(process.env.TESTBUD_TRIALS || 5);
+const model = process.env.TESTBUD_MODEL || "sonnet";
+const concurrency = Number(process.env.TESTBUD_CONCURRENCY || 4);
 
 // rough token estimate for the file-reduction headline (the real per-run token
 // counts come from the model usage below; this is just the "size of the file" claim).

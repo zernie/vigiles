@@ -2,7 +2,7 @@
  * `audit --serve` — the optional one-click-local adoption server.
  *
  * The HTML audit report is a STATIC file: a browser can't write your repo, so by
- * default its "Create spec" buttons just COPY the `npx vigiles init …` command.
+ * default its "Create spec" buttons just COPY the `npx testbud init …` command.
  * `--serve` (or the TTY prompt) instead starts a tiny LOCAL server the report
  * POSTs to, so a button click actually runs `init` for you — without ever leaving
  * your machine.
@@ -55,7 +55,7 @@ export interface RequestView {
   readonly method: string;
   /** The URL path (no query string). */
   readonly path: string;
-  /** The `X-Vigiles-Token` header, if any. */
+  /** The `X-Testbud-Token` header, if any. */
   readonly token: string | null;
   /** The `Origin` header, if any. */
   readonly origin: string | null;
@@ -237,7 +237,7 @@ function viewOf(req: IncomingMessage, body: string): RequestView {
   return {
     method: req.method ?? "GET",
     path,
-    token: header("x-vigiles-token"),
+    token: header("x-testbud-token"),
     origin: header("origin"),
     target,
   };

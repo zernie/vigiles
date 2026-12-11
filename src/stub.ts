@@ -113,7 +113,7 @@ function calledVerdict(
 /**
  * A check over a run's stub log: the ANSWERED invocations of `name` that match
  * `argv` (and `bounds.contains`) number within `[min, max]`. A call no rule
- * answered is not counted (it is reported as unanswered, and `vigiles eval`
+ * answered is not counted (it is reported as unanswered, and `testbud eval`
  * fails the run on it). A trace with no stub log
  * FAILS — "called at most 0 times" must not pass because nothing was recorded.
  */

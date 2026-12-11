@@ -1,5 +1,5 @@
 /**
- * Type-level constraint: importing `vigiles/jest` makes the matchers type-check
+ * Type-level constraint: importing `testbud/jest` makes the matchers type-check
  * on jest's `expect`. Compiled with `tsc --noEmit` (npm run test:types).
  */
 import "../../dist/jest.js";

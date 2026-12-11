@@ -5,9 +5,9 @@ disable-model-invocation: true
 argument-hint: <description of recurring PR feedback>
 ---
 
-<!-- vigiles:sha256:6022b54cb1eb3a54 compiled from examples/SKILL.md.spec.ts -->
+<!-- testbud:sha256:8261c636d6e0c9c3 compiled from examples/SKILL.md.spec.ts -->
 
-<!-- vigiles:purity:unrestricted -->
+<!-- testbud:purity:unrestricted -->
 
 Convert a recurring PR review comment into an automated lint rule.
 

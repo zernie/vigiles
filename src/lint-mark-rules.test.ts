@@ -1,6 +1,6 @@
 /**
- * The three mark checks of a hand-written instruction file — `vigiles:file` /
- * `vigiles:enforce` marks, `vigiles:symbol` and `vigiles:mcp` — each under its
+ * The three mark checks of a hand-written instruction file — `testbud:file` /
+ * `testbud:enforce` marks, `testbud:symbol` and `testbud:mcp` — each under its
  * own rule id: at "error" the broken reference is a finding of THAT rule and
  * gates; at "off" the check does not run.
  *
@@ -71,20 +71,20 @@ const MARK_FIXTURES: ReadonlyArray<{
   {
     detector: "verifyMarkdownModeRules",
     files: {
-      "CLAUDE.md": "# Rules\n\n<!-- vigiles:file docs/nowhere.md -->\n",
+      "CLAUDE.md": "# Rules\n\n<!-- testbud:file docs/nowhere.md -->\n",
     },
   },
   {
     detector: "verifySymbolRefs",
     files: {
-      "CLAUDE.md": "# Rules\n\nSee `vigiles:symbol src/a.ts#missingSymbol`.\n",
+      "CLAUDE.md": "# Rules\n\nSee `testbud:symbol src/a.ts#missingSymbol`.\n",
       "src/a.ts": "export const present = 1;\n",
     },
   },
   {
     detector: "verifyMcpRefs",
     files: {
-      "CLAUDE.md": "# Rules\n\nUse `vigiles:mcp db#query`.\n",
+      "CLAUDE.md": "# Rules\n\nUse `testbud:mcp db#query`.\n",
       ".mcp.json": "{ not json",
     },
   },
@@ -100,7 +100,7 @@ test.each(MARK_FIXTURES)(
         writeFileSync(join(dir, path), text);
       });
       writeFileSync(
-        join(dir, ".vigilesrc.json"),
+        join(dir, ".testbudrc.json"),
         JSON.stringify({ rules: { [id]: level } }),
       );
     };

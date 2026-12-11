@@ -1,14 +1,14 @@
 /**
  * audit → the ONE read-vs-run decision. `audit` is a Lighthouse-style LOCAL
  * report: a deterministic READ by default — safe + identical on every OS, nothing
- * executes — NOT a CI step (CI uses `vigiles lint`, the deterministic gate). The
+ * executes — NOT a CI step (CI uses `testbud lint`, the deterministic gate). The
  * executing checks (safety battery, live MCP resolution, skill-firing trigger-rate)
  * run ONLY when there's a human to consent: at a TTY `audit` ASKS on every run
- * (only a no is remembered, in `.vigilesrc.json` `audit.measure`, because a
+ * (only a no is remembered, in `.testbudrc.json` `audit.measure`, because a
  * remembered yes would run the next audit with nobody asked); headless (an agent / `--json` /
  * `--no-interactive` / a pipe) it stays a read + a one-line nudge — never hangs,
  * never silently executes. There is deliberately NO execution flag: automation
- * tests the harness through the `vigiles` testing API + skills (the layered tiers),
+ * tests the harness through the `testbud` testing API + skills (the layered tiers),
  * not through the report verb. The IO (prompt / run / remember) lives in the CLI;
  * this is the pure decision + helpers.
  */
@@ -27,7 +27,7 @@
 export type ExecuteSkipReason =
   | "nothing" // no executable surface at all (no hooks / MCP / skills) — no nudge
   | "headless" // an agent / --json / non-interactive / a pipe — no human to consent
-  | "remembered-no"; // a sticky .vigilesrc choice said no
+  | "remembered-no"; // a sticky .testbudrc choice said no
 
 /**
  * What `audit` should do about the EXECUTING checks (battery + live MCP +
@@ -50,7 +50,7 @@ export interface ExecuteEnv {
   readonly json: boolean;
   /** `--no-interactive` / `--yes` — explicit agent/CI mode (never prompt). */
   readonly noInteractive: boolean;
-  /** `.vigilesrc.json` says `audit.measure: false`: the human declined before.
+  /** `.testbudrc.json` says `audit.measure: false`: the human declined before.
    *  A `true` there is not an input — see `staleMeasureWarning`. */
   readonly declined: boolean;
 }
@@ -61,7 +61,7 @@ export interface ExecuteEnv {
  * the executing checks need a human to consent:
  *  1. nothing executable → skip "nothing" (a clean read; no nudge)
  *  2. headless (`--json` / `--no-interactive` / non-TTY — an agent, a pipe, CI) →
- *     skip "headless" (no one to ask; automation uses the `vigiles` testing API)
+ *     skip "headless" (no one to ask; automation uses the `testbud` testing API)
  *  3. remembered no → skip "remembered-no"
  *  4. interactive human → ask (a no is remembered, a yes is not)
  */
@@ -83,7 +83,7 @@ export function staleMeasureWarning(
   measure: boolean | undefined,
 ): string | null {
   return measure === true
-    ? "⚠ .vigilesrc.json `audit.measure: true` is ignored: audit asks at a terminal on every run (delete the key to silence this)."
+    ? "⚠ .testbudrc.json `audit.measure: true` is ignored: audit asks at a terminal on every run (delete the key to silence this)."
     : null;
 }
 
@@ -91,7 +91,7 @@ export function staleMeasureWarning(
  * The one-line "executing checks not run" nudge for a skipped read (the
  * no-silent-skips corollary). Returns null for `nothing` (nothing to run — not a
  * gap). There is no flag to point at — `audit` runs them only interactively, and
- * automation uses the `vigiles` testing API.
+ * automation uses the `testbud` testing API.
  */
 export function formatExecuteSkip(reason: ExecuteSkipReason): string | null {
   switch (reason) {
@@ -101,11 +101,11 @@ export function formatExecuteSkip(reason: ExecuteSkipReason): string | null {
       return (
         "\nℹ Executing checks (safety battery · live MCP · skill firing) skipped — " +
         "`audit` runs them only interactively (a terminal). For automation, test the " +
-        "harness with the `vigiles` testing API."
+        "harness with the `testbud` testing API."
       );
     case "remembered-no":
       return (
-        "\nℹ Executing checks not run (you disabled them — edit .vigilesrc.json " +
+        "\nℹ Executing checks not run (you disabled them — edit .testbudrc.json " +
         "`audit.measure` to re-enable)."
       );
   }

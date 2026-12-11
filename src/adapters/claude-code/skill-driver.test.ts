@@ -133,7 +133,7 @@ test("driveSkill runs non-cmd gates (file, role) through the converter", () => {
   assert.equal(passed(traceOf(fileReport)[0].outcome), true);
 
   // role gate in a project with no detectable command → fails (not silent pass).
-  const tmp = mkdtempSync(join(tmpdir(), "vigiles-drv-"));
+  const tmp = mkdtempSync(join(tmpdir(), "testbud-drv-"));
   const roleProg: SkillProgram = function* () {
     yield finish(project("test"));
   };

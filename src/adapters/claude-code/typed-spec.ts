@@ -2,14 +2,14 @@
  * Typed Claude Code authoring surface — the compile-time half of the purity
  * contract, bound to the Claude Code tool vocabulary.
  *
- * The core `experimental_agent()` / `skill()` builders (`vigiles/spec`) are generic over a
+ * The core `experimental_agent()` / `skill()` builders (`testbud/spec`) are generic over a
  * tool `ToolVocabulary` that DEFAULTS to fully-open (`string` at every purity
  * level), so they accept any tools — backwards-compatible, harness-agnostic.
  * This module re-binds them to the CONCRETE Claude Code vocabulary derived from
  * `claudeCodeDialect`, so authoring a spec with an invalid `purity`×`tools`
- * combination is a `tsc` error at EDIT TIME, before any vigiles command runs:
+ * combination is a `tsc` error at EDIT TIME, before any testbud command runs:
  *
- *   import { experimental_agent } from "vigiles/harness/claude-code";
+ *   import { experimental_agent } from "testbud/harness/claude-code";
  *
  *   experimental_agent({ purity: "pure", tools: ["Read", "Bash"] });
  *   //                                       ^^^^^^ tsc error — Bash side-effecting
@@ -23,7 +23,7 @@
  *   experimental_agent({ tools: ["anything", "mcp__x__y"] }); // no purity → open, OK
  *
  * This is a STRICT ADDITION to the compile check: `purityViolations`
- * (`vigiles compile`) reads the same `unboundedTools` the bounded type is built
+ * (`testbud compile`) reads the same `unboundedTools` the bounded type is built
  * from, so the type and the compile refuse the same tools and the compile stays
  * the universal backstop for an untyped import.
  *

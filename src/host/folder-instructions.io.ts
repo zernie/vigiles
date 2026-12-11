@@ -6,7 +6,7 @@
  * are the launch-time read (`boundedInstructionFiles`).
  *
  * 🔴 THIS IS THE ONE UNBOUNDED WALK, AND THE REASON IS WEIGHT. The discovery
- * bound keeps registering an adapter from widening what vigiles reads; it also
+ * bound keeps registering an adapter from widening what testbud reads; it also
  * kept a 153 KB folder file from ever being weighed. Such a file loads the
  * first time the agent reads a file in its folder and stays until compaction,
  * so its size is real. The walk is narrowed instead: only the declared paths,
@@ -23,7 +23,7 @@
  *
  * 🔴 THE REPOSITORY'S `exclude` IS DELIBERATELY NOT A PARAMETER. What the
  * harness loads is decided by files `exclude` may name: a folder's
- * `CLAUDE.md` supersedes the `AGENTS.md` beside it whether or not vigiles
+ * `CLAUDE.md` supersedes the `AGENTS.md` beside it whether or not testbud
  * reports on it. So the walk reads every declared file, and `exclude` filters
  * only which findings are reported (`measureOnDemand` in `src/scan.ts`).
  *

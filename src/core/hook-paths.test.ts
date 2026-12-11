@@ -1,6 +1,6 @@
 /**
  * `hookDirEntry` — the one answer to "is this reference directly in
- * `.vigiles/hooks/`?". `compile`'s refusal, the stamp repair line, the stale
+ * `.testbud/hooks/`?". `compile`'s refusal, the stamp repair line, the stale
  * stamp scan and the browser scan all read it; their own behaviour is asserted
  * beside each of them.
  */

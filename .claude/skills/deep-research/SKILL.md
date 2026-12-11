@@ -58,4 +58,4 @@ transcript. "I summarized it in chat" is not saved.
 - Don't trim sources/URLs/dates to make the brief shorter — that detail goes in the appendix.
 - Don't leave the only full copy in an ephemeral transcript or scratchpad you didn't commit.
 
-<!-- vigiles:ignore-test — project-local workflow skill, not a shipped vigiles surface -->
+<!-- testbud:ignore-test — project-local workflow skill, not a shipped testbud surface -->

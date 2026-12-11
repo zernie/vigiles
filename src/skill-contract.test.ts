@@ -275,17 +275,17 @@ test("readSkillContract: activation asserts the real namespaced id", () => {
   mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
   writeFileSync(
     join(dir, ".claude-plugin", "plugin.json"),
-    JSON.stringify({ name: "vigiles" }),
+    JSON.stringify({ name: "testbud" }),
   );
   const skillDir = writeSkill(dir, "test-harness", "allowed-tools: Read\n");
 
   const c = readSkillContract(skillDir);
-  assert.equal(c.id, "vigiles:test-harness");
+  assert.equal(c.id, "testbud:test-harness");
 
   // `skill()` matches on the Skill call's `skill` input, so synthesize that.
   const t = {
     toolCalls: [
-      { name: "Skill", input: { skill: "vigiles:test-harness" }, output: "" },
+      { name: "Skill", input: { skill: "testbud:test-harness" }, output: "" },
     ],
     hooks: [],
     output: "",

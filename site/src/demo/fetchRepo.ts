@@ -17,7 +17,7 @@
  * This is a BOUNDED, SELECTIVE fetch, NOT the CLI's whole-repo read. To respect
  * GitHub's anonymous 60-req/hr/IP limit, only harness-shaped paths + the files they
  * reference are fetched (never the entire tree). So for an arbitrary repo the fetched
- * map CAN differ from what `vigiles audit` reads on disk.
+ * map CAN differ from what `testbud audit` reads on disk.
  *
  * The design rule that makes this SAFE — and the INVARIANT any change here must keep
  * — is: NEVER GRADE PARTIAL DATA. Every incomplete path bails to an honest terminal
@@ -39,7 +39,7 @@
  * (chained via a bounded fixpoint), SKILL.md bundled resources, and coverage tests
  * outside the harness dirs. Documented NON-GOALS (not bugs): Codex-only repos
  * (AGENTS.md/.codex — the demo is Claude-Code-scoped → lands in no-harness → CLI),
- * `.vigilesrc.json` `sharedDirs` (rare), and Windows disk paths (unsupported OS).
+ * `.testbudrc.json` `sharedDirs` (rare), and Windows disk paths (unsupported OS).
  *
  * A review bot will keep surfacing ever-more-obscure "file X outside the harness
  * dirs isn't fetched" cases. Unless a case produces a WRONG GRADE (not just an

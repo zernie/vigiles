@@ -43,7 +43,7 @@ test("claudeCodeAdapter carries Claude Code's tool constants as fields", () => {
   assert.ok(!new Set<string>(claudeCodeAdapter.sideEffectingTools).has("Read"));
 });
 
-test("vigiles/harness/claude-code: the adapter and its helpers, the ports reached through the adapter", () => {
+test("testbud/harness/claude-code: the adapter and its helpers, the ports reached through the adapter", () => {
   for (const name of [
     "claudeCodeAdapter",
     "parseToolCalls",
@@ -52,7 +52,7 @@ test("vigiles/harness/claude-code: the adapter and its helpers, the ports reache
     // Claude Code's file-tool event shape, both spellings, for runHook
     "fileToolEvents",
   ]) {
-    assert.ok(name in door, `vigiles/harness/claude-code exports ${name}`);
+    assert.ok(name in door, `testbud/harness/claude-code exports ${name}`);
   }
   for (const gone of [
     "parseClaudeRun",
@@ -65,7 +65,7 @@ test("vigiles/harness/claude-code: the adapter and its helpers, the ports reache
     "resolveHarness",
     "agent",
   ]) {
-    assert.ok(!(gone in door), `vigiles/harness/claude-code hides ${gone}`);
+    assert.ok(!(gone in door), `testbud/harness/claude-code hides ${gone}`);
   }
 });
 
@@ -402,7 +402,7 @@ test("advisories() actually CONSULTS the reader — the bound property is not va
       askedHome.push(p);
       return null;
     },
-    repoDependsOnVigiles: true,
+    repoDependsOnTestbud: true,
     vendoredSkillNames: [],
   });
   assert.ok(
@@ -415,7 +415,7 @@ test("advisories() actually CONSULTS the reader — the bound property is not va
   );
 });
 
-test("advisories() says nothing about a repo that does not depend on vigiles", () => {
+test("advisories() says nothing about a repo that does not depend on testbud", () => {
   // The other half, and the one that keeps this out of every unrelated audit:
   // a non-consumer is never nagged. `checkDialectDrift` reads this machine's
   // own install, so the only assertion that holds everywhere is that the
@@ -424,7 +424,7 @@ test("advisories() says nothing about a repo that does not depend on vigiles", (
     repo: () => null,
     repoLink: () => null,
     home: () => null,
-    repoDependsOnVigiles: false,
+    repoDependsOnTestbud: false,
     vendoredSkillNames: [],
   });
   assert.ok(

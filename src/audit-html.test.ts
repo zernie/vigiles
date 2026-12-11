@@ -10,15 +10,15 @@ import { injectReportData } from "./audit-html.js";
 import { AUDIT_SCHEMA_VERSION, type AuditReport } from "./audit-report.js";
 
 const TEMPLATE = `<!doctype html><html><body><div id="root"></div>
-<script>window.__VIGILES_DATA__ = "__VIGILES_DATA_PLACEHOLDER__";</script>
+<script>window.__TESTBUD_DATA__ = "__TESTBUD_DATA_PLACEHOLDER__";</script>
 </body></html>`;
 
 const report: AuditReport = {
   meta: {
     schemaVersion: AUDIT_SCHEMA_VERSION,
-    tool: "vigiles",
+    tool: "testbud",
     kind: "audit",
-    vigilesVersion: "1.0.0",
+    testbudVersion: "1.0.0",
     harness: "claude-code",
     dir: "/x/demo",
   },
@@ -67,7 +67,7 @@ const report: AuditReport = {
 describe("injectReportData", () => {
   it("replaces the placeholder with the report JSON (data lands in the file)", () => {
     const html = injectReportData(TEMPLATE, report);
-    expect(html).not.toContain("__VIGILES_DATA_PLACEHOLDER__");
+    expect(html).not.toContain("__TESTBUD_DATA_PLACEHOLDER__");
     expect(html).toContain(`"schemaVersion":${String(AUDIT_SCHEMA_VERSION)}`);
     expect(html).toContain('"grade":"B"');
     expect(html).toContain("subagent-tool-contract");
@@ -128,13 +128,13 @@ describe("injectReportData", () => {
 
   it("injects the serve token only in --serve mode (absent for a static report)", () => {
     const staticHtml = injectReportData(TEMPLATE, report);
-    expect(staticHtml).not.toContain("__VIGILES_SERVE__");
+    expect(staticHtml).not.toContain("__TESTBUD_SERVE__");
 
     const liveHtml = injectReportData(TEMPLATE, report, { token: "deadbeef" });
-    expect(liveHtml).toContain("window.__VIGILES_SERVE__");
+    expect(liveHtml).toContain("window.__TESTBUD_SERVE__");
     expect(liveHtml).toContain("deadbeef");
     // the data global is still set (serve is prepended onto the same statement)
-    expect(liveHtml).toContain("window.__VIGILES_DATA__");
+    expect(liveHtml).toContain("window.__TESTBUD_DATA__");
   });
 });
 
@@ -152,8 +152,8 @@ describe("injectReportData with `$` in report text", () => {
     };
     const html = injectReportData(TEMPLATE, dollars, { token: "deadbeef" });
     const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
-    const page: { window: { __VIGILES_DATA__?: AuditReport } } = { window: {} };
+    const page: { window: { __TESTBUD_DATA__?: AuditReport } } = { window: {} };
     runInNewContext(script, page);
-    expect(page.window.__VIGILES_DATA__?.recommendations[0].fix).toBe(text);
+    expect(page.window.__TESTBUD_DATA__?.recommendations[0].fix).toBe(text);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The machine side of a repo workspace (vigiles#416): the sealed template a
+ * The machine side of a repo workspace (testbud#416): the sealed template a
  * workspace eval clones per trial, and the per-trial base record its scoring
  * diffs against. Part of the host adapter of core's `WorkspaceHost` port,
  * which `./workspace-host.io.ts` assembles. The pure half is
@@ -193,7 +193,7 @@ function recordIgnored(
 }
 
 /** Where the base record keeps its ignored entries (inside the parent's git dir). */
-const IGNORED_AT_BASE = "vigiles-ignored-at-base";
+const IGNORED_AT_BASE = "testbud-ignored-at-base";
 
 /** Ignored untracked entries, a wholly ignored directory as one `dir/` entry. */
 function ignoredEntries(
@@ -281,7 +281,7 @@ function initShadow(gitDir: string, template: RepoTemplate): void {
 
 /**
  * What changed in `cwd` against its base. Rejects only when the shadow git
- * dir itself is broken (a fault of vigiles or the machine, not the agent).
+ * dir itself is broken (a fault of testbud or the machine, not the agent).
  */
 export function touchedPaths(base: TrialBase, cwd: string): TouchedSet {
   const shadow = [`--git-dir=${base.gitDir}`, `--work-tree=${cwd}`];

@@ -32,7 +32,7 @@ let proxy: EgressProxyHandle | undefined;
 let mock: Server | undefined;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-stand-in-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-stand-in-"));
 });
 afterEach(() => {
   proxy?.stop();

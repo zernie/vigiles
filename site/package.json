@@ -1,9 +1,9 @@
 {
-  "name": "@vigiles/site",
+  "name": "@testbud/site",
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "The vigiles marketing landing page — Vite + React + Tailwind v4 + shadcn-style components, built to static output for GitHub Pages. A separate package (like @vigiles/report) so its frontend toolchain never enters the published CLI's runtime deps.",
+  "description": "The testbud marketing landing page — Vite + React + Tailwind v4 + shadcn-style components, built to static output for GitHub Pages. A separate package (like @testbud/report) so its frontend toolchain never enters the published CLI's runtime deps.",
   "scripts": {
     "gen:checks": "tsx scripts/gen-check-pages.ts",
     "prebuild": "tsx scripts/gen-check-pages.ts",
@@ -23,7 +23,7 @@
     "gen:evalfixture": "node scripts/gen-eval-fixture.mjs"
   },
   "dependencies": {
-    "@vigiles/report-view": "*",
+    "@testbud/report-view": "*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "idb-keyval": "^6.3.0",

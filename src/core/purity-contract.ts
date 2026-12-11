@@ -1,6 +1,6 @@
 /**
  * The purity contract a skill or agent spec meets at compile time, beyond the
- * per-tool floor (`purityViolations`): every unit vigiles compiles to a file
+ * per-tool floor (`purityViolations`): every unit testbud compiles to a file
  * ends up finding-free under `lint` and `audit`, carries its author's stamped
  * `dangerously-unrestricted` opt-out, or is refused here.
  *
@@ -219,7 +219,7 @@ export function purityRequiredMessage(
       : `Its declared tools fit this level, the narrowest that compiles:\n` +
         `  purity: "${narrow}",`;
   return (
-    `A ${unit.kind} compiled to a file must declare \`purity\`; vigiles never ` +
+    `A ${unit.kind} compiled to a file must declare \`purity\`; testbud never ` +
     `chooses it for you.\n${first}\n` +
     `Keeping how it runs today is an attestation only the ${unit.kind}'s owner ` +
     `makes (an agent asks them first):\n  ${UNRESTRICTED_PURITY_LINE}`

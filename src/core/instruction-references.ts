@@ -151,7 +151,7 @@ function basesOf(source: ReferenceSource, list: DirListing): readonly string[] {
 }
 
 /**
- * Whether `path` runs through a directory vigiles cannot see into: one that
+ * Whether `path` runs through a directory testbud cannot see into: one that
  * holds its own `.git` (a submodule or a nested repository) or one that is
  * empty (a submodule not checked out).
  */
@@ -222,7 +222,7 @@ const suffixOf = (path: string): string =>
  * The lookups that need no walk of the tree: `found` when some base has the
  * path exactly, `unseen` when no base stays inside the repository, a
  * gated span's directory exists from no base, or the path runs into
- * what vigiles cannot see. `null` when only the tree walk can decide.
+ * what testbud cannot see. `null` when only the tree walk can decide.
  */
 function directLookup(
   candidate: ReferenceCandidate,
@@ -261,7 +261,7 @@ function lookup(candidate: ReferenceCandidate, ctx: LookupContext): Lookup {
 }
 
 /**
- * A path vigiles cannot judge: under a gitignored entry, an output dir or a
+ * A path testbud cannot judge: under a gitignored entry, an output dir or a
  * submodule, or a local file made from a committed template beside it.
  */
 function hiddenFromTree(path: string, tree: ReadTree): boolean {
@@ -356,7 +356,7 @@ function checkoutListing(raw: DirListing): DirListing {
 
 /**
  * Every reference in the sources' prose that no base resolves, in source order.
- * A source a `.vigilesrc.json#exclude` drops (`excluded` answers for its
+ * A source a `.testbudrc.json#exclude` drops (`excluded` answers for its
  * repo-relative path) is not read. The tree is walked once, and only when some
  * reference fails every direct base.
  */

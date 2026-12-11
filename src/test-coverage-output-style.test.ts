@@ -117,8 +117,8 @@ describe("an output style is a surface the audit holds to a test", () => {
     );
   });
 
-  it("exempts a style that says vigiles:ignore-test", () => {
-    write(".acme/voices/terse.txt", "Terse\nvigiles:ignore-test");
+  it("exempts a style that says testbud:ignore-test", () => {
+    write(".acme/voices/terse.txt", "Terse\ntestbud:ignore-test");
     const report = coverage(acme);
     expect(report.untested).toEqual([]);
     expect(report.exempt).toBe(1);

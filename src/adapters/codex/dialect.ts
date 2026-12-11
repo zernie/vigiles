@@ -2,7 +2,7 @@
  * codexDialect — EXPERIMENTAL, internal-only. A prototype `HarnessDialect` for
  * OpenAI Codex, built from the mid-2026 research (research/harness-landscape.md)
  * to validate that the format axis actually generalizes beyond Claude Code. NOT
- * exported from `vigiles/*` and NOT registered in the adapter registry — it
+ * exported from `testbud/*` and NOT registered in the adapter registry — it
  * exists to be run through the conformance kit + real Codex-shaped fixtures.
  */
 import type { HarnessDialect } from "../../core/dialect.js";

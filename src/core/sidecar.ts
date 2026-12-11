@@ -1,5 +1,5 @@
 /**
- * Per-spec sidecar manifests stored at `.vigiles/<target>.inputs.json`.
+ * Per-spec sidecar manifests stored at `.testbud/<target>.inputs.json`.
  *
  * Used by the post-session audit to know which targets exist and which
  * spec source / inputs each one tracks. The compile pipeline writes
@@ -22,7 +22,7 @@ import { dirname, relative, resolve } from "node:path";
 import { entryOf } from "../fs-walk.js";
 import { sha256short } from "./hash.js";
 
-const SIDECAR_ROOT = ".vigiles";
+const SIDECAR_ROOT = ".testbud";
 const MANIFEST_SUFFIX = ".inputs.json";
 
 export interface SidecarManifest {
@@ -45,7 +45,7 @@ export function writeSidecarManifest(
   manifest: SidecarManifest,
 ): void {
   // Targets can be nested (e.g. ".github/copilot-instructions.md"), so
-  // ensure every intermediate directory under .vigiles/ exists before
+  // ensure every intermediate directory under .testbud/ exists before
   // writing — otherwise writeFileSync throws ENOENT.
   const filePath = sidecarPath(basePath, manifest.target);
   mkdirSync(dirname(filePath), { recursive: true });
@@ -80,18 +80,18 @@ export function computePerFileHashes(
 }
 
 /**
- * Iterate all sidecar manifests under `.vigiles/`, including nested
+ * Iterate all sidecar manifests under `.testbud/`, including nested
  * directories. Handles directory-not-found and read errors gracefully.
  *
  * Recurses so that nested targets (e.g. `.github/copilot-instructions.md`,
- * which lives at `.vigiles/.github/copilot-instructions.md.inputs.json`)
+ * which lives at `.testbud/.github/copilot-instructions.md.inputs.json`)
  * are not silently skipped.
  *
  * 🔴 A DIRECTORY SYMLINK IS NOT DESCENDED INTO — this walk classified entries
  * with a bare `statSync().isDirectory()`, which FOLLOWS a link, so a link inside
- * `.vigiles/` pointing at a directory OUTSIDE it was walked (manifests from a
+ * `.testbud/` pointing at a directory OUTSIDE it was walked (manifests from a
  * foreign tree entering the audit under reconstructed target names), and a cycle
- * — `.vigiles/loop -> .vigiles`, or a link to any ancestor — re-walked the same
+ * — `.testbud/loop -> .testbud`, or a link to any ancestor — re-walked the same
  * tree once per lap. Measured 2026-08-13 by reverting this call: ONE manifest was
  * reported FORTY-ONE times, as `Real.md`, `loop/Real.md`, `loop/loop/Real.md` …
  * until the kernel's link limit stopped it. Unlike the loader's walk it did not
@@ -138,7 +138,7 @@ function walk(
     if (kind === "skip") continue;
     if (!entry.endsWith(MANIFEST_SUFFIX)) continue;
 
-    // Reconstruct the target name from the path relative to .vigiles/
+    // Reconstruct the target name from the path relative to .testbud/
     const rel = relative(root, fullPath);
     const target = rel.slice(0, -MANIFEST_SUFFIX.length);
     const manifest = readSidecarManifest(basePath, target);

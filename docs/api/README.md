@@ -1,21 +1,21 @@
 # API by entry
 
-vigiles ships one npm package with several **entries** (the `exports` of `package.json`). Each entry serves one audience, and each public name lives in exactly one entry, so you can pick the page by what you are doing and every name on it is imported from the path in the first column.
+testbud ships one npm package with several **entries** (the `exports` of `package.json`). Each entry serves one audience, and each public name lives in exactly one entry, so you can pick the page by what you are doing and every name on it is imported from the path in the first column.
 
 This table is the one list of entries. The Stability column is the entry's own ([STABILITY.md](../../STABILITY.md) says what each level promises): **stable** (depend on it) or **beta** (usable, may change in a minor release). A name that starts with `experimental_` can change in any release, whatever its entry.
 
-For signatures and option types, see the generated [API reference](https://zernie.github.io/vigiles/api/). These pages say what each name is for and show the typical calls. What belongs to no single entry (picking a runner, the `Trace` model, imports and harness selection) is in the sections [below](#picking-a-runner), and the migration tables for renamed names are in [Migrating between versions](migrating.md). The task-first how-to is [Testing your harness](../harness-testing.md).
+For signatures and option types, see the generated [API reference](https://zernie.github.io/testbud/api/). These pages say what each name is for and show the typical calls. What belongs to no single entry (picking a runner, the `Trace` model, imports and harness selection) is in the sections [below](#picking-a-runner), and the migration tables for renamed names are in [Migrating between versions](migrating.md). The task-first how-to is [Testing your harness](../harness-testing.md).
 
 | Entry                            | Who it is for                                                                | Page                                             | Stability |
 | -------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------ | --------- |
-| `vigiles`                        | anyone testing a harness: run a hook, script or agent, assert with `check`   | [vigiles.md](vigiles.md)                         | stable    |
-| `vigiles/eval`                   | measuring on a real model: A/B runs, skill trigger rates, reading the report | [eval.md](eval.md)                               | stable    |
-| `vigiles/spec`                   | authors of a `.spec.ts` instruction-file spec                                | [spec.md](spec.md)                               | stable    |
-| `vigiles/hook/testing`           | proving a guard blocks, and testing a compiled hook in process               | [hook-testing.md](hook-testing.md)               | stable    |
-| `vigiles/harness/claude-code`    | tests that drive or read Claude Code specifically                            | [harness-claude-code.md](harness-claude-code.md) | stable    |
-| `vigiles/harness/codex`          | tests that drive or read Codex                                               | [harness-codex.md](harness-codex.md)             | stable    |
-| `vigiles/harness/kit`            | authors of a new harness adapter                                             | [harness-kit.md](harness-kit.md)                 | stable    |
-| `vigiles/vitest`, `vigiles/jest` | registering the vigiles matchers in vitest or jest (no names exported)       | [matchers.md](matchers.md)                       | stable    |
+| `testbud`                        | anyone testing a harness: run a hook, script or agent, assert with `check`   | [testbud.md](testbud.md)                         | stable    |
+| `testbud/eval`                   | measuring on a real model: A/B runs, skill trigger rates, reading the report | [eval.md](eval.md)                               | stable    |
+| `testbud/spec`                   | authors of a `.spec.ts` instruction-file spec                                | [spec.md](spec.md)                               | stable    |
+| `testbud/hook/testing`           | proving a guard blocks, and testing a compiled hook in process               | [hook-testing.md](hook-testing.md)               | stable    |
+| `testbud/harness/claude-code`    | tests that drive or read Claude Code specifically                            | [harness-claude-code.md](harness-claude-code.md) | stable    |
+| `testbud/harness/codex`          | tests that drive or read Codex                                               | [harness-codex.md](harness-codex.md)             | stable    |
+| `testbud/harness/kit`            | authors of a new harness adapter                                             | [harness-kit.md](harness-kit.md)                 | stable    |
+| `testbud/vitest`, `testbud/jest` | registering the testbud matchers in vitest or jest (no names exported)       | [matchers.md](matchers.md)                       | stable    |
 
 ## Beta entries
 
@@ -23,18 +23,18 @@ Usable, but they may change in a minor release. Each page says so under its titl
 
 | Entry                | Who it is for                                                     | Page                           | Stability |
 | -------------------- | ----------------------------------------------------------------- | ------------------------------ | --------- |
-| `vigiles/hook`       | authors of a compiled hook                                        | [hook.md](hook.md)             | beta      |
-| `vigiles/fixtures`   | what a test runs against: tool stubs on PATH, disposable services | [fixtures.md](fixtures.md)     | beta      |
-| `vigiles/rule-proof` | proving a linter rule actually fires on a planted pair            | [rule-proof.md](rule-proof.md) | beta      |
+| `testbud/hook`       | authors of a compiled hook                                        | [hook.md](hook.md)             | beta      |
+| `testbud/fixtures`   | what a test runs against: tool stubs on PATH, disposable services | [fixtures.md](fixtures.md)     | beta      |
+| `testbud/rule-proof` | proving a linter rule actually fires on a planted pair            | [rule-proof.md](rule-proof.md) | beta      |
 
 ## Which entry do I import from?
 
-- **"Does my hook block?"** `vigiles` (`runHook`, `check`, `assertChecks`).
-- **"Does my skill fire, does my change help?"** declare it with `defineEval` from `vigiles`, run it with `npx vigiles eval`, or call the runners from `vigiles/eval`.
-- **"I write the spec for my CLAUDE.md."** `vigiles/spec`.
-- **"I write a hook that must not be wrong."** `vigiles/hook`, and test it with `vigiles/hook/testing`.
-- **"Does my safety guard really block `rm -rf` and force-push, in every spelling?"** `vigiles/hook/testing` (`runGuardrail`, `guardrail`).
-- **"I am teaching vigiles a new harness."** `vigiles/harness/kit`.
+- **"Does my hook block?"** `testbud` (`runHook`, `check`, `assertChecks`).
+- **"Does my skill fire, does my change help?"** declare it with `defineEval` from `testbud`, run it with `npx testbud eval`, or call the runners from `testbud/eval`.
+- **"I write the spec for my CLAUDE.md."** `testbud/spec`.
+- **"I write a hook that must not be wrong."** `testbud/hook`, and test it with `testbud/hook/testing`.
+- **"Does my safety guard really block `rm -rf` and force-push, in every spelling?"** `testbud/hook/testing` (`runGuardrail`, `guardrail`).
+- **"I am teaching testbud a new harness."** `testbud/harness/kit`.
 
 ## Picking a runner
 
@@ -46,7 +46,7 @@ and deterministic; only the last needs a model.
 | does my **helper script** do what it claims?                   | `runScript`                                             | `ScriptRunResult`   | free                |
 | does my **hook** block what it says it blocks?                 | `runHook`                                               | `HookRunResult`     | free                |
 | does the **assembled harness** behave (hooks+settings+skills)? | `runHarnessTest`                                        | `HarnessTestResult` | free, needs the CLI |
-| does the **real model** pick my skill / do the job?            | `measureTriggerRate` / `runEval` evals (`vigiles eval`) | reports             | **paid**            |
+| does the **real model** pick my skill / do the job?            | `measureTriggerRate` / `runEval` evals (`testbud eval`) | reports             | **paid**            |
 
 `runHarnessTest` is deterministic and **free** despite its `model:` field — those
 are _scripted_ turns (`ModelTurn[]`) served by a mock. Nothing reaches a real
@@ -58,7 +58,7 @@ _effects_ — so `ScriptRunResult` deliberately carries no `decision` field.
 
 **Both streams, always.** `ScriptRunResult`, `HookRunResult` and
 `HarnessTestResult` all carry `stdout` **and** `stderr`. That matters more than
-it looks: advisory output — including vigiles's own compiled-hook `notice()` —
+it looks: advisory output — including testbud's own compiled-hook `notice()` —
 goes to **stderr**, so a hand-rolled `execFileSync` runner (which returns stdout
 alone on success) silently deletes it and reports a healthy react hook as dead.
 
@@ -96,15 +96,15 @@ imported from:
 
 | Topic                                              | Page                                                                                                |
 | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| assertions, the `check` vocabulary, `assertChecks` | [`vigiles`: how checks work](vigiles.md#how-checks-work)                                            |
-| testing a compiled hook in process                 | [`vigiles/hook/testing`](hook-testing.md#test-a-compiled-hook-in-process)                           |
-| the guard battery (`runGuardrail`, `disasters`, …) | [`vigiles/hook/testing`](hook-testing.md#prove-a-guard-blocks-every-disaster)                       |
-| a subagent's typed outcome                         | [`vigiles/spec`](spec.md#assert-a-subagents-outcome-without-a-model-judge)                          |
+| assertions, the `check` vocabulary, `assertChecks` | [`testbud`: how checks work](testbud.md#how-checks-work)                                            |
+| testing a compiled hook in process                 | [`testbud/hook/testing`](hook-testing.md#test-a-compiled-hook-in-process)                           |
+| the guard battery (`runGuardrail`, `disasters`, …) | [`testbud/hook/testing`](hook-testing.md#prove-a-guard-blocks-every-disaster)                       |
+| a subagent's typed outcome                         | [`testbud/spec`](spec.md#assert-a-subagents-outcome-without-a-model-judge)                          |
 | vitest / jest matchers                             | [matchers](matchers.md)                                                                             |
-| `measureTriggerRate` options                       | [`vigiles/eval`](eval.md#measuretriggerrate-options)                                                |
-| `runEval`: arms or one, `checks` or `measure`      | [`vigiles/eval`](eval.md#runeval-one-runner-two-choices)                                            |
-| significance and regression gating                 | [`vigiles/eval`](eval.md#significance--regression-gating)                                           |
-| the selection-collision matrix (Claude Code only)  | [`vigiles/harness/claude-code`](harness-claude-code.md#catch-one-skill-stealing-a-siblings-prompts) |
+| `measureTriggerRate` options                       | [`testbud/eval`](eval.md#measuretriggerrate-options)                                                |
+| `runEval`: arms or one, `checks` or `measure`      | [`testbud/eval`](eval.md#runeval-one-runner-two-choices)                                            |
+| significance and regression gating                 | [`testbud/eval`](eval.md#significance--regression-gating)                                           |
+| the selection-collision matrix (Claude Code only)  | [`testbud/harness/claude-code`](harness-claude-code.md#catch-one-skill-stealing-a-siblings-prompts) |
 
 ## Imports &amp; harness selection
 
@@ -117,13 +117,13 @@ calls one spends real money. See
 [eval files describe their eval](../harness-testing.md#eval-files-describe-their-eval).
 
 **The testing surface splits by reader, not by test tier.** The package root is
-the free testing surface; there is no `vigiles/test` — the bare package name _is_
-the testing surface — and the old `vigiles/unit` / `vigiles/integration` /
-`vigiles/e2e` / `vigiles/testing` barrels are gone. Tiers were never a property
+the free testing surface; there is no `testbud/test` — the bare package name _is_
+the testing surface — and the old `testbud/unit` / `testbud/integration` /
+`testbud/e2e` / `testbud/testing` barrels are gone. Tiers were never a property
 of the module graph: express them where they belong, in test-file naming and
 runner config (`vitest --project integration`), the way `@playwright/test` does.
 
-**Every runtime export on `vigiles/eval` that can call a model is named `paid_`.** The import path
+**Every runtime export on `testbud/eval` that can call a model is named `paid_`.** The import path
 warns once, at the top of the file; the name warns at every call site, which is
 where the money is spent. Same device the package already uses for
 `experimental_` on every call site. ⚠️ The prefix overstates slightly —
@@ -138,27 +138,27 @@ Two consequences worth stating plainly:
 - **Free is not fast.** `runHarnessTest` spawns a real `claude` under the sandbox
   and can take ~40 seconds. It bills nothing, so it is on the free root, and the
   import no longer warns you about the wall clock.
-- **The report readers are free and unprefixed, on `vigiles/eval`.** `compare`,
+- **The report readers are free and unprefixed, on `testbud/eval`.** `compare`,
   `assertRates`, `assertNoRegression` and friends read a report without running
   anything; their only reader just ran an eval, so they sit beside the runners.
   To forbid spending in CI, match the `paid_*` names, not the door. The report
-  TYPES (`EvalReport`, `EvalSpec`, …) are on `vigiles`, since `defineEval`
+  TYPES (`EvalReport`, `EvalSpec`, …) are on `testbud`, since `defineEval`
   speaks them too.
 
 **Selecting a harness.** The runners (`runHook`, `runHarnessTest`, `runEval`) are
 harness-agnostic; `runHarnessTest` takes the adapter as its first argument:
 
 ```ts
-import { runHarnessTest } from "vigiles";
-import { claudeCodeAdapter } from "vigiles/harness/claude-code";
-import { codexAdapter } from "vigiles/harness/codex";
+import { runHarnessTest } from "testbud";
+import { claudeCodeAdapter } from "testbud/harness/claude-code";
+import { codexAdapter } from "testbud/harness/codex";
 
 const spec = { project: { dir: "." }, model: [{ text: "done" }] };
 await runHarnessTest(claudeCodeAdapter, spec); // Claude Code
 await runHarnessTest(codexAdapter, spec); // a second harness
 ```
 
-`codexAdapter` comes from `vigiles/harness/codex`. Nothing in `vigiles` changes
+`codexAdapter` comes from `testbud/harness/codex`. Nothing in `testbud` changes
 when the harness changes; unused adapters tree-shake out. The CLI can't take an
 import, so it **auto-detects** the harness from the repo. For the full
 adapter/import model and the capability matrix, see

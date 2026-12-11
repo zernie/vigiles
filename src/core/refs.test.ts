@@ -1,6 +1,6 @@
 /**
  * Tests for file-qualified symbol reference verification: inline-span extraction
- * (fenced blocks skipped), the `vigiles:symbol path#symbol` mark, verifying the
+ * (fenced blocks skipped), the `testbud:symbol path#symbol` mark, verifying the
  * named file defines the symbol, and the unmarked-code enforcement.
  */
 import { test } from "vitest";
@@ -28,9 +28,9 @@ test("inlineSpans skips fenced code blocks (R1)", () => {
   assert.equal(spans[1].line, 5);
 });
 
-test("symbolRefs matches the vigiles:symbol mark, ignores everything else", () => {
+test("symbolRefs matches the testbud:symbol mark, ignores everything else", () => {
   const refs = symbolRefs(
-    "See `vigiles:symbol src/config.ts#parseConfig` and `vigiles:symbol app/user.rb::full_name`.\n" +
+    "See `testbud:symbol src/config.ts#parseConfig` and `testbud:symbol app/user.rb::full_name`.\n" +
       "Prose `parseConfig`, bare `src/config.ts#parseConfig`, file `src/x.ts`.\n",
   );
   assert.deepEqual(
@@ -40,7 +40,7 @@ test("symbolRefs matches the vigiles:symbol mark, ignores everything else", () =
 });
 
 test("verifies the named file defines the marked symbol (error otherwise)", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-symref-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-symref-"));
   try {
     mkdirSync(join(dir, "src"));
     writeFileSync(
@@ -50,20 +50,20 @@ test("verifies the named file defines the marked symbol (error otherwise)", asyn
     assert.equal(
       (
         await verifySymbolRefs(
-          "Use `vigiles:symbol src/config.ts#parseConfig`.\n",
+          "Use `testbud:symbol src/config.ts#parseConfig`.\n",
           dir,
         )
       ).length,
       0,
     );
     const missing = await verifySymbolRefs(
-      "Use `vigiles:symbol src/config.ts#loadConfig`.\n",
+      "Use `testbud:symbol src/config.ts#loadConfig`.\n",
       dir,
     );
     assert.equal(missing.length, 1);
     assert.match(missing[0].reason, /"loadConfig" is not defined/);
     const noFile = await verifySymbolRefs(
-      "Use `vigiles:symbol src/gone.ts#parseConfig`.\n",
+      "Use `testbud:symbol src/gone.ts#parseConfig`.\n",
       dir,
     );
     assert.equal(noFile.length, 1);
@@ -74,11 +74,11 @@ test("verifies the named file defines the marked symbol (error otherwise)", asyn
 });
 
 test("a rename surfaces live (re-parses the named file each time)", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-symref-rename-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-symref-rename-"));
   try {
     mkdirSync(join(dir, "src"));
     const src = join(dir, "src", "config.ts");
-    const md = "Call `vigiles:symbol src/config.ts#parseConfig`.\n";
+    const md = "Call `testbud:symbol src/config.ts#parseConfig`.\n";
     writeFileSync(src, "export function parseConfig(){}\n");
     assert.equal((await verifySymbolRefs(md, dir)).length, 0);
     writeFileSync(src, "export function loadConfig(){}\n");
@@ -88,8 +88,8 @@ test("a rename surfaces live (re-parses the named file each time)", async () => 
   }
 });
 
-test("cross-language: resolves a Ruby vigiles:symbol mark", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-symref-rb-"));
+test("cross-language: resolves a Ruby testbud:symbol mark", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "testbud-symref-rb-"));
   try {
     mkdirSync(join(dir, "app"));
     writeFileSync(
@@ -99,7 +99,7 @@ test("cross-language: resolves a Ruby vigiles:symbol mark", async () => {
     assert.equal(
       (
         await verifySymbolRefs(
-          "See `vigiles:symbol app/user.rb#full_name`.\n",
+          "See `testbud:symbol app/user.rb#full_name`.\n",
           dir,
         )
       ).length,
@@ -108,7 +108,7 @@ test("cross-language: resolves a Ruby vigiles:symbol mark", async () => {
     assert.equal(
       (
         await verifySymbolRefs(
-          "See `vigiles:symbol app/user.rb#display_name`.\n",
+          "See `testbud:symbol app/user.rb#display_name`.\n",
           dir,
         )
       ).length,
@@ -124,7 +124,7 @@ test("unmarkedCodeRefs flags linter-rule names, NOT identifiers/paths/prose", ()
     "Enforce `eslint/no-console` and `@typescript-eslint/no-explicit-any`.\n" + // rule-shaped → flagged
     "API `runHook`, `MAX_RETRIES`, `chargeCard(token, amount)`, prose `name`.\n" + // bare identifiers → NOT
     "Paths `src/config.ts`, `docs/guide.md`.\n" + // paths (have extensions) → NOT
-    "Ignored `ruff/E501`. <!-- vigiles:ignore -->\n"; // rule-shaped but opted out
+    "Ignored `ruff/E501`. <!-- testbud:ignore -->\n"; // rule-shaped but opted out
   const flagged = unmarkedCodeRefs(md)
     .map((s) => s.text)
     .sort();
@@ -134,9 +134,9 @@ test("unmarkedCodeRefs flags linter-rule names, NOT identifiers/paths/prose", ()
   ]);
 });
 
-test("vigiles:ignore-file opts the whole file out", () => {
+test("testbud:ignore-file opts the whole file out", () => {
   const md =
-    "<!-- vigiles:ignore-file -->\nEnforce `eslint/no-console` freely.\n";
+    "<!-- testbud:ignore-file -->\nEnforce `eslint/no-console` freely.\n";
   assert.equal(unmarkedCodeRefs(md).length, 0);
 });
 
@@ -164,7 +164,7 @@ test("collectRefIssues is empty for identifiers, paths, prose, and ignored spans
   );
   assert.deepEqual(
     await collectRefIssues(
-      "Use `eslint/no-console`. <!-- vigiles:ignore -->\n",
+      "Use `eslint/no-console`. <!-- testbud:ignore -->\n",
       ".",
     ),
     [],

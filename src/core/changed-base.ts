@@ -1,5 +1,5 @@
 /**
- * Bare `vigiles test --changed`: the base to compare against, decided from
+ * Bare `testbud test --changed`: the base to compare against, decided from
  * facts the host gathered. Pure; the env, the event file and git are read in
  * `src/host/changed-files.io.ts`.
  *

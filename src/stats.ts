@@ -1,5 +1,5 @@
 /**
- * vigiles — significance testing for eval A/B arms.
+ * testbud — significance testing for eval A/B arms.
  *
  * The eval tier already reports mean ± se per arm; this answers the question that
  * `assertImproves(..., { by: se })` punted to the user: is the gap between two
@@ -9,7 +9,7 @@
  *
  * A 0/1 metric is not judged here by the t-test: `verdictOf` sends it to the
  * Wilson interval (`core/evidence.ts`), because with every trial agreeing both
- * arms have zero spread and the t-test has nothing to divide by (vigiles#416).
+ * arms have zero spread and the t-test has nothing to divide by (testbud#416).
  * Welch's test stays the verdict for every other metric. The numerics (log-gamma, incomplete beta) are specialized to the argument range
  * these tests produce (a, b ≥ 0.5; x ∈ (0,1)); they are not a general library.
  */

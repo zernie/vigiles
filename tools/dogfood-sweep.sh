@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible dogfood SWEEP — run `vigiles audit` across a pinned list of real
+# Reproducible dogfood SWEEP — run `testbud audit` across a pinned list of real
 # OSS Claude Code plugin repos and tally what the detectors find. This is the
 # re-runnable counterpart to the curated `test/dogfood/` corpus: the corpus holds
 # a few SHA-pinned slices asserted in tests; this sweeps BREADTH so the
@@ -33,7 +33,7 @@ REPOS=(
   "anthropics/claude-code-action"
 )
 
-# New-detector section headers printed by `vigiles audit`, mapped to a short key.
+# New-detector section headers printed by `testbud audit`, mapped to a short key.
 declare -A SECTIONS=(
   ["Invisible skills"]="skill-missing-fence"
   ["Misplaced plugin"]="plugin-dir-layout"
@@ -70,7 +70,7 @@ plugin_roots() { # repo dir -> plugin roots (manifest dirs + .claude/settings di
   } 2>/dev/null | sort -u
 }
 
-echo "vigiles dogfood sweep — $(date -u +%Y-%m-%dT%H:%MZ)"
+echo "testbud dogfood sweep — $(date -u +%Y-%m-%dT%H:%MZ)"
 echo "================================================================"
 for slug in "${REPOS[@]}"; do
   dir="$(fetch "$slug")"

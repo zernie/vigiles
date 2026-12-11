@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@vigiles/report-view/theme.css";
+@import "@testbud/report-view/theme.css";
 
 /* The report view lives in the shared workspace package, so Tailwind must scan
    its source for the utility classes the components use (Tailwind v4 ignores

@@ -28,7 +28,7 @@ export const REGISTERED_LAYOUTS: readonly PluginLayout[] = [
 ];
 
 /**
- * "Is this repo-relative path read by some harness vigiles knows about?" — one
+ * "Is this repo-relative path read by some harness testbud knows about?" — one
  * predicate per registered layout, the input to `unclaimedSurfaces`.
  *
  * Note it is the layouts of every REGISTERED harness, not of the DETECTED one.

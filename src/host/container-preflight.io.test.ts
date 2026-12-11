@@ -19,7 +19,7 @@ const at = (a: number, b: number, c = 0): string =>
 
 describe("nodePreflight", () => {
   it("refuses a Node below the one testcontainers declares", () => {
-    // Guards: Node 20, which vigiles itself supports, gets the Node cure.
+    // Guards: Node 20, which testbud itself supports, gets the Node cure.
     expect(nodePreflight("20.19.5")).toEqual({
       kind: "node-too-old",
       have: "20.19.5",

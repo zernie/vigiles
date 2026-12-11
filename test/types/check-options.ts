@@ -1,5 +1,5 @@
 /**
- * The v52 check options (zernie/vigiles#518) keep the distinctions the removed
+ * The v52 check options (zernie/testbud#518) keep the distinctions the removed
  * siblings drew, at compile time:
  *
  * - `check.writes` reads two kinds of run. An agent run (`Trace`) can only look
@@ -8,7 +8,7 @@
  * - `check.hook` reads an agent run and one `runHook` result alike.
  * - `check.tool` takes `with` and bounds; `check.turns` takes `matching`.
  */
-import { check, assertChecks, type Trace, type HookRunResult } from "vigiles";
+import { check, assertChecks, type Trace, type HookRunResult } from "testbud";
 
 declare const trace: Trace;
 declare const hookRun: HookRunResult;

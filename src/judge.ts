@@ -1,5 +1,5 @@
 /**
- * vigiles — a thin LLM-as-judge for the eval tier.
+ * testbud — a thin LLM-as-judge for the eval tier.
  *
  * Some outcomes aren't a regex: "is this commit message clear?", "did the SKILL
  * produce a sensible plan?". `judge` grades an output against a rubric with a
@@ -14,7 +14,7 @@
  *   }
  *
  * This is deliberately minimal — for datasets, tracing, and dashboards use a
- * dedicated eval platform (Braintrust, DeepEval). vigiles owns the harness A/B,
+ * dedicated eval platform (Braintrust, DeepEval). testbud owns the harness A/B,
  * not the judging platform. Needs the `claude` CLI + model auth.
  */
 import { spawnSync } from "node:child_process";

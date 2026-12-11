@@ -422,7 +422,7 @@ test("a tool pattern that is not a valid regex does NOT compile", () => {
   });
   assert.deepEqual(invalidToolPatterns(["a(b", "Edit", "mcp__.*"]), ["a(b"]);
   assert.throws(
-    () => compileHookProgram("import {} from 'vigiles/hook';", bad),
+    () => compileHookProgram("import {} from 'testbud/hook';", bad),
     HookCompileError,
   );
   // Clean half: a valid family pattern compiles.
@@ -432,7 +432,7 @@ test("a tool pattern that is not a valid regex does NOT compile", () => {
     react: () => nothing(),
   });
   assert.doesNotThrow(() =>
-    compileHookProgram("import {} from 'vigiles/hook';", good),
+    compileHookProgram("import {} from 'testbud/hook';", good),
   );
 });
 
@@ -450,7 +450,7 @@ test("a react on a TOOL-LESS event fires; one that declared tools still filters"
   );
   // …and it emits no tool matcher, like every other tool-less role.
   const compiled = compileHookProgram(
-    "import {} from 'vigiles/hook';",
+    "import {} from 'testbud/hook';",
     stopHook,
   );
   const block = JSON.parse(compiled.settingsBlock) as {

@@ -102,7 +102,7 @@ if (unprovokable.length > 0) {
 }
 
 /** The marker a given event's hook injects, and greps for in the request. */
-const markerFor = (event) => `VIGILES_INJECT_${event.toUpperCase()}`;
+const markerFor = (event) => `TESTBUD_INJECT_${event.toUpperCase()}`;
 
 /**
  * One script serves every event — two copies could differ, and then a difference
@@ -214,7 +214,7 @@ try {
         `the hook fired and emitted the payload, and it never reached the model, ` +
         `while ${[...landed].join(", ")} delivered in the SAME session. ` +
         `claudeCodeHookProtocol.injectableEvents still declares [${declared.join(", ")}], ` +
-        `so that declaration is FALSE on this version (see zernie/vigiles#231). ` +
+        `so that declaration is FALSE on this version (see zernie/testbud#231). ` +
         `Fix the declaration or the pin — do not weaken this test`,
     );
   }

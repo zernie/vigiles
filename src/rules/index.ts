@@ -1,5 +1,5 @@
 /**
- * THE RULE SET — every lint rule vigiles ships, in one tuple, assembled here in
+ * THE RULE SET — every lint rule testbud ships, in one tuple, assembled here in
  * the outer rule layer and handed to core by the composition roots
  * (`src/cli-main.ts`, the browser demo's entry). Core declares the port
  * (`../core/rule.ts`) and never imports this file; `boundaries` refuses it.
@@ -7,7 +7,7 @@
  * A rule is a module `./<id>.ts` (`defineRule`), imported here and listed in
  * {@link RULES}. The rules not yet migrated to their own module are ROWS below,
  * which is why this one file may spell every id (`local/no-rule-ids` exempts
- * it); each row leaves when its rule becomes a module (vigiles#390).
+ * it); each row leaves when its rule becomes a module (testbud#390).
  *
  * The order is the config schema's key order — the JSON Schema an editor reads
  * and the "Known: …" list an unknown rule name gets both follow it.
@@ -22,7 +22,7 @@ import { z } from "zod";
 import {
   stringList,
   type RulesConfigOf,
-  type VigilesConfigOf,
+  type TestbudConfigOf,
 } from "../core/config-schema.js";
 import { defineRule, type RuleSpec } from "../core/rule.js";
 import { RULE_GROUPS, type RuleGroupName } from "./groups.js";
@@ -120,7 +120,7 @@ export const RULES = [
     defaultSeverity: "error",
     cure: "edit",
     summary:
-      "A vigiles:enforce, vigiles:file or vigiles:cmd mark in an instruction file names a linter rule that exists and is on, a file that exists, a command that runs.",
+      "A testbud:enforce, testbud:file or testbud:cmd mark in an instruction file names a linter rule that exists and is on, a file that exists, a command that runs.",
     detector: "verifyMarkdownModeRules",
   }),
   defineRule({
@@ -142,7 +142,7 @@ export const RULES = [
     defaultSeverity: "error",
     cure: "edit",
     summary:
-      "A vigiles:mcp server#tool mark in an instruction file names a tool its declared MCP server lists.",
+      "A testbud:mcp server#tool mark in an instruction file names a tool its declared MCP server lists.",
     detector: "verifyMcpRefs",
   }),
   defineRule({
@@ -173,7 +173,7 @@ export const RULES = [
     bucket: "external-decidable",
     surface: ["instruction"],
     // Off until a repo opts into specs (#766): `lint` checks the file a user
-    // hand-edits as it is. `vigiles:recommended`, which `init` writes, gates it.
+    // hand-edits as it is. `testbud:recommended`, which `init` writes, gates it.
     defaultSeverity: "off",
     cure: { cli: "init" },
     summary: "A .spec.ts exists behind each CLAUDE.md / AGENTS.md.",
@@ -349,7 +349,7 @@ export const RULES = [
     defaultSeverity: "off",
     cure: { export: "experimental_defineHook" },
     summary:
-      "A hook line vigiles did not write is named: a static reader cannot verify it, so compile it.",
+      "A hook line testbud did not write is named: a static reader cannot verify it, so compile it.",
     detector:
       "scanHookScripts over the hook inventory (handWritten: no planned line matches)",
     upstreamPrevention: "a compiled hook's line is written by compile itself",
@@ -394,7 +394,7 @@ export const RULES = [
     group: "structural",
     // Exact once a threshold is chosen: a length or a count read off the spec
     // and its rendered output. The threshold is the judgment: the default stays
-    // `warn`, and `vigiles:recommended` sets `error`.
+    // `warn`, and `testbud:recommended` sets `error`.
     bucket: "structural-closed",
     surface: ["instruction"],
     defaultSeverity: "warn",
@@ -519,14 +519,14 @@ export const RULES = [
     defaultSeverity: "error",
     cure: "edit",
     summary:
-      "What the harness loads at session start (instructions with the selected output style, the skill listing) is within the harness's own limits, or no larger than the size .vigiles/baseline.json accepted.",
+      "What the harness loads at session start (instructions with the selected output style, the skill listing) is within the harness's own limits, or no larger than the size .testbud/baseline.json accepted.",
     detector: "checkAlwaysLoadedLimits",
     options: contextCreepOptions,
   }),
   contextTruncation,
   defineRule({
     id: "deprecated-key-files",
-    // A deprecation notice: it must never gate, or upgrading vigiles would turn
+    // A deprecation notice: it must never gate, or upgrading testbud would turn
     // a consumer's CI red — the very thing the one-major window exists to avoid.
     group: "nudge",
     bucket: "structural-closed",
@@ -546,5 +546,5 @@ export type RuleId = (typeof RULES)[number]["id"];
 /** The shipped set's `rules`, each id with its own options type. */
 export type RulesConfig = RulesConfigOf<typeof RULES>;
 
-/** The shipped set's parsed `.vigilesrc.json` — the root's precise config type. */
-export type VigilesConfig = VigilesConfigOf<RulesConfig>;
+/** The shipped set's parsed `.testbudrc.json` — the root's precise config type. */
+export type TestbudConfig = TestbudConfigOf<RulesConfig>;

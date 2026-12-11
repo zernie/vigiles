@@ -318,7 +318,7 @@ async function confinedTimeoutReadsTimedOut(
     adapter,
   );
   try {
-    // Guards: vigiles#743 — a confined run the timeout stopped never reads as
+    // Guards: testbud#743 — a confined run the timeout stopped never reads as
     // a finished run, whatever status the sandbox exited with.
     assert.deepEqual(r.termination, { kind: "timed-out", afterMs: 1234 });
     assert.equal(r.exitCode, -1);
@@ -1633,7 +1633,7 @@ test("parseHooks: defensive field coercion + the block decision branches", () =>
 });
 
 // The claude CLI flag, spelled out: the test pins the contract with the CLI,
-// not vigiles' own constant.
+// not testbud' own constant.
 // eslint-disable-next-line local/no-rule-ids -- a Claude Code CLI flag that contains the words of a rule id, not the rule
 const HOOK_EVENTS_FLAG_LITERAL = "--include-hook-events";
 
@@ -1898,7 +1898,7 @@ async function timeoutKilledRun(adapter: TestableAdapter): Promise<void> {
     timeoutMs: 500,
   });
   try {
-    // Guards: vigiles#743 — a run the timeout killed has no exit code, and
+    // Guards: testbud#743 — a run the timeout killed has no exit code, and
     // reads as killed, never as `exitCode: 0`.
     assert.deepEqual(r.termination, { kind: "timed-out", afterMs: 500 });
     assert.equal(r.exitCode, -1);
@@ -1944,7 +1944,7 @@ async function missingBinaryRejects(adapter: TestableAdapter): Promise<void> {
   const dirs: string[] = [];
   await assert.rejects(
     runOnFakeAgent(adapter, missing, { timeoutMs: 30_000, dirs }),
-    // Guards: vigiles#743 — a binary that cannot start rejects the run with
+    // Guards: testbud#743 — a binary that cannot start rejects the run with
     // its name and the spawn's code; it never crashes the process.
     (e: unknown) =>
       e instanceof Error &&
@@ -1966,7 +1966,7 @@ async function missingBinaryRejects(adapter: TestableAdapter): Promise<void> {
 const onBinary =
   (title: string, run: (adapter: TestableAdapter) => Promise<void>) =>
   (adapter: TestableAdapter): void => {
-    // Guards: vigiles#984 — where CI requires the binary, a missing or broken
+    // Guards: testbud#984 — where CI requires the binary, a missing or broken
     // one fails these tests by name instead of skipping them.
     testWithBinary(adapter.runtime.agentBinary)(title, () => run(adapter));
   };

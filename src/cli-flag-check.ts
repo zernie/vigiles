@@ -7,7 +7,7 @@
  * ignored the rest. So a typo was accepted in silence:
  *
  * ```
- * $ npx vigiles audit --this-flag-does-not-exist
+ * $ npx testbud audit --this-flag-does-not-exist
  * Detected harness: claude-code
  * …a complete, confident audit…
  * EXIT=0
@@ -20,7 +20,7 @@
  * on is the same class of error it names elsewhere: the argument is PRESENT, so
  * the property is assumed enforced.
  *
- * The sharper case, observed: `vigiles audit --json /some/path`. `--json` is real
+ * The sharper case, observed: `testbud audit --json /some/path`. `--json` is real
  * but takes no value, so the PATH fell through to the positional scan directory.
  * The audit then ran over a directory with no harness in it and reported
  * "No loadable harness surface — nothing to grade yet", `skills: 0`, grade F,
@@ -33,7 +33,7 @@
  * large behavioural change for a validation fix. This adds the ONE thing the
  * ad-hoc parsing cannot do — say no to what it doesn't recognise. A dogfood test
  * (src/scan-cli.test.ts, "every flag the help text advertises is accepted")
- * drives the real `vigiles --help` and asserts the table hasn't drifted from it,
+ * drives the real `testbud --help` and asserts the table hasn't drifted from it,
  * so a flag documented but not registered is a test failure rather than a
  * rejection in a user's face.
  */
@@ -85,6 +85,7 @@ export const COMMAND_FLAGS: Record<Verb, readonly FlagSpec[]> = {
   ],
   compile: [],
   eject: ["--keep-spec"],
+  migrate: [],
   lint: [
     // A preset applied on top of the repo's own config for this run (the same
     // names `extends` takes) — see parsePresetFlags.
@@ -238,11 +239,11 @@ export function nearestFlag(
 export function formatUnknownFlag(command: string, flag: string): string {
   const known = knownFlagsFor(command);
   const near = nearestFlag(flag, known);
-  const lines = [`✗ vigiles ${command}: unknown flag "${flag}".`];
+  const lines = [`✗ testbud ${command}: unknown flag "${flag}".`];
   if (near) lines.push(`  Did you mean \`${near}\`?`);
   lines.push(
     `  Flags for \`${command}\`: ${[...known].sort().join(" ")}`,
-    `  \`vigiles ${command} --help\` lists them with descriptions.`,
+    `  \`testbud ${command} --help\` lists them with descriptions.`,
   );
   return lines.join("\n");
 }
@@ -272,6 +273,9 @@ export const PATH_ARGUMENTS: Readonly<Record<Verb, PathArguments>> = {
   init: { root: "invocation", positionals: "none", flags: ["--target="] },
   compile: { root: "project", positionals: "all", flags: [] },
   eject: { root: "project", positionals: "all", flags: [] },
+  // The directory the old setup lives in is found from where it was typed
+  // (`legacyRootFrom`), not from `.testbudrc.json`, which does not exist yet.
+  migrate: { root: "invocation", positionals: "none", flags: [] },
   lint: { root: "project", positionals: "all", flags: ["--json-out="] },
   test: { root: "project", positionals: "all", flags: [] },
   eval: { root: "project", positionals: "all", flags: [] },

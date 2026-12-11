@@ -185,10 +185,10 @@
   },
   "audit": {
     "meta": {
-      "schemaVersion": 6,
-      "tool": "vigiles",
+      "schemaVersion": 7,
+      "tool": "testbud",
       "kind": "audit",
-      "vigilesVersion": "0.0.0-scan-golden",
+      "testbudVersion": "0.0.0-scan-golden",
       "harness": "claude-code",
       "dir": "<ROOT>"
     },
@@ -237,7 +237,7 @@
           "weight": 1,
           "advisory": true,
           "findings": [
-            "2 surfaces with no vigiles harness (deterministic, free)"
+            "2 surfaces with no testbud harness (deterministic, free)"
           ]
         },
         {
@@ -248,7 +248,7 @@
           "notMeasured": true,
           "findings": [
             "2 surfaces never measured with a real model",
-            "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, vigiles)"
+            "not measured — run `npx testbud audit` interactively to measure, or add a `*.eval.mjs` (`export default defineEval({ measureTriggerRate: … })`, testbud)"
           ]
         }
       ],

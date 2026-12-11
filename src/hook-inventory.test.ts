@@ -77,7 +77,7 @@ function pluginHooks(layout: PluginLayout, command: Handler): Files {
   };
 }
 
-const PROGRAM = ".vigiles/hooks/guard.hook.mjs";
+const PROGRAM = ".testbud/hooks/guard.hook.mjs";
 
 /** A compiled hook's source and stamp, and the exact line compile writes for it. */
 function compiledHook(layout: PluginLayout): {
@@ -141,7 +141,7 @@ function initRowsReadAsWiring(h: (typeof INVENTORY_HARNESSES)[number]): void {
   });
   const site = { harness: h.name, packageManager: "npm" };
   // Through the writer itself, at the root and from a workspace member.
-  const merged = ["node_modules/vigiles", "../../node_modules/vigiles"]
+  const merged = ["node_modules/testbud", "../../node_modules/testbud"]
     .map((packageDir) => ({ ...site, packageDir }))
     .reduce<Readonly<Record<string, unknown>>>(
       (acc, at) =>
@@ -167,7 +167,7 @@ function initRowsReadAsWiring(h: (typeof INVENTORY_HARNESSES)[number]): void {
 }
 
 describe.each(INVENTORY_HARNESSES)("init's rows ($name)", (h) => {
-  it("read as vigiles's own wiring, not hand-written (#941)", () => {
+  it("read as testbud's own wiring, not hand-written (#941)", () => {
     initRowsReadAsWiring(h);
   });
 });
@@ -187,7 +187,7 @@ describe.each(INVENTORY_HARNESSES)("one hook inventory ($name)", (h) => {
     for (const r of [disk, map]) {
       expect(r.hookInventory.map((e) => e.line.kind)).toEqual(["hand-written"]);
       expect(r.hookInventory.map((e) => e.source)).toEqual(["loaded"]);
-      // No file is checked for a line vigiles did not write.
+      // No file is checked for a line testbud did not write.
       expect(r.hooks).toEqual([]);
     }
   });
@@ -246,7 +246,7 @@ describe.each(
       expect(r.hooks.length).toBe(3);
       const audit = buildAuditReport(applyRules(RULES, RULE_GROUPS, allOn, r), {
         harness: h.name,
-        vigilesVersion: "0.0.0",
+        testbudVersion: "0.0.0",
       });
       expect(audit.inventory.hooks).toBe(r.hookInventory.length);
       expect(audit.inventory.hooks).toBe(2);
@@ -352,7 +352,7 @@ describe.each(PAIRS)(
         );
         const audit = buildAuditReport(
           applyRules(RULES, RULE_GROUPS, allOn, disk.scan),
-          { harness: order[0].name, vigilesVersion: "0.0.0" },
+          { harness: order[0].name, testbudVersion: "0.0.0" },
         );
         expect(audit.inventory.hooks).toBe(2);
         expect(

@@ -1,5 +1,5 @@
 /**
- * `vigiles:mcp server#tool` marks through the REAL built CLI.
+ * `testbud:mcp server#tool` marks through the REAL built CLI.
  *
  * - `lint` is a deterministic read (#949): it never starts a declared MCP
  *   server, so a mark on a declared server is reported as not checked — its own
@@ -71,7 +71,7 @@ describe("lint starts no MCP server (#949)", () => {
 
   for (const h of harnesses) {
     test(`${h.name}: a mark on a declared server is not checked, and the server never starts`, () => {
-      writeFileSync(join(dir, h.file), "# P\n\nUse `vigiles:mcp gh#search`.\n");
+      writeFileSync(join(dir, h.file), "# P\n\nUse `testbud:mcp gh#search`.\n");
       const r = lint(`--harness=${h.name}`);
       // Guards: lint is a read — the declared server's command never runs.
       expect(existsSync(marker())).toBe(false);
@@ -82,7 +82,7 @@ describe("lint starts no MCP server (#949)", () => {
     });
 
     test(`${h.name}: the summary line the session-start hook prints starts nothing`, () => {
-      writeFileSync(join(dir, h.file), "# P\n\nUse `vigiles:mcp gh#search`.\n");
+      writeFileSync(join(dir, h.file), "# P\n\nUse `testbud:mcp gh#search`.\n");
       const r = lint("--summary", `--harness=${h.name}`);
       // Guards: the shipped SessionStart hook runs `lint --summary` every session.
       expect(existsSync(marker())).toBe(false);
@@ -93,7 +93,7 @@ describe("lint starts no MCP server (#949)", () => {
     test(`${h.name}: a mark on an undeclared server still fails, without starting anything`, () => {
       writeFileSync(
         join(dir, h.file),
-        "# P\n\nUse `vigiles:mcp nope#search`.\n",
+        "# P\n\nUse `testbud:mcp nope#search`.\n",
       );
       const r = lint(`--harness=${h.name}`);
       // Guards: deciding "not declared" reads the config only.
@@ -116,7 +116,7 @@ describe("a config that does not parse (#742)", () => {
   test("marks next to a config that does not parse fail lint, naming both files", () => {
     writeFileSync(
       join(dir, "CLAUDE.md"),
-      "# P\n\nUse `vigiles:mcp gh#search`.\n",
+      "# P\n\nUse `testbud:mcp gh#search`.\n",
     );
     const r = lint();
     // Guards: an unchecked mark is a loud failure, never a silent pass.

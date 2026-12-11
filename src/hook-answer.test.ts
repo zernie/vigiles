@@ -72,7 +72,7 @@ test("the caller's own sandbox: { dangerouslyUnsandboxed } is the one way to run
 
 let dir = "";
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-no-unconfined-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-no-unconfined-"));
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });

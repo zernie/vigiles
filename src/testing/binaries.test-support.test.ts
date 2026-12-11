@@ -46,7 +46,7 @@ test("decideBinaryGate: missing or broken skips with the cause when not required
 test("decideBinaryGate: missing or broken FAILS with the cause when required", () => {
   for (const kind of ["missing", "broken"] as const) {
     const gate = decideBinaryGate("x", { kind, detail: "the cause" }, ["x"]);
-    // Guards: vigiles#984 — a required binary that does not answer is red, and
+    // Guards: testbud#984 — a required binary that does not answer is red, and
     // the message names both the cause and the setting that made it required.
     expect(gate.kind).toBe("fail");
     expect(gate.kind === "fail" ? gate.why : "").toContain("the cause");
@@ -63,17 +63,17 @@ test("probeBinary: a binary that answers --version answers, with what it printed
 });
 
 test("probeBinary: a binary not on PATH is missing", () => {
-  expect(probeBinary("vigiles-no-such-binary-984").kind).toBe("missing");
+  expect(probeBinary("testbud-no-such-binary-984").kind).toBe("missing");
 });
 
 test("probeBinary: a binary whose --version fails is broken, not missing", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-binprobe-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-binprobe-"));
   try {
     const failing = join(dir, "fails");
     writeFileSync(failing, "#!/bin/sh\necho 'cannot start' >&2\nexit 1\n");
     chmodSync(failing, 0o755);
     const probe = probeBinary(failing);
-    // Guards: vigiles#984 — the CI case: the install "worked" but the binary
+    // Guards: testbud#984 — the CI case: the install "worked" but the binary
     // does not run. It must not read as an absent binary.
     expect(probe.kind).toBe("broken");
     expect(probe.kind === "broken" ? probe.detail : "").toContain(

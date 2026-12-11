@@ -118,16 +118,16 @@ guardTest(
   "QUIET: outside a foreign runner the same calls are NOT refused",
   () => {
     // The half that makes the guard a guard rather than an off switch. Inside a
-    // vigiles runner and under no foreign one, the calls must get PAST the refusal
+    // testbud runner and under no foreign one, the calls must get PAST the refusal
     // and fail on the missing binary instead (PATH is empty), so a fix that simply
     // always threw would fail here. Inside a runner, because outside one every
-    // spawn door refuses by design (vigiles#586, `core/eval-load-phase.ts`).
+    // spawn door refuses by design (testbud#586, `core/eval-load-phase.ts`).
     const fixture =
       `import { paid_codexEvalDriver } from ${JSON.stringify(CODEX_EVAL)};\n` +
       `import { judge } from ${JSON.stringify(JUDGE)};\n` +
-      `import { withVigilesRunner } from ${JSON.stringify(RUNNER)};\n` +
+      `import { withTestbudRunner } from ${JSON.stringify(RUNNER)};\n` +
       `let codexErr = "";\n` +
-      `const verdict = await withVigilesRunner("eval-programmatic", async () => {\n` +
+      `const verdict = await withTestbudRunner("eval-programmatic", async () => {\n` +
       `  try { await paid_codexEvalDriver.runner({ task: "t", cwd: ".", timeoutMs: 1000 }); }\n` +
       `  catch (e) { codexErr = String(e); }\n` +
       `  return judge({ rubric: "r", output: "o" });\n` +

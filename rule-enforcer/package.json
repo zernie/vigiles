@@ -1,9 +1,9 @@
 {
-  "name": "@vigiles/rule-enforcer",
+  "name": "@testbud/rule-enforcer",
   "version": "0.0.1",
   "type": "commonjs",
   "private": true,
-  "description": "Opt-in tier: compile natural-language agent rules into self-tested lint rules, gated by a blind adversarial gold-set. Loaded only by vigiles's opt-in power tier, never by the deterministic default surface.",
+  "description": "Opt-in tier: compile natural-language agent rules into self-tested lint rules, gated by a blind adversarial gold-set. Loaded only by testbud's opt-in power tier, never by the deterministic default surface.",
   "scripts": {
     "gate": "node gate.js",
     "demo": "node run-demo.js"

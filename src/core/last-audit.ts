@@ -16,9 +16,9 @@
  * it stamped until CI was checked by name rather than by flag.)
  *
  * The record is written in prettier's own JSON shape: it sits in the user's
- * tree, and `prettier --check .` does not read the nested `.vigiles/.gitignore`.
+ * tree, and `prettier --check .` does not read the nested `.testbud/.gitignore`.
  *
- * Pure. The CLI root reads and writes `.vigiles/last-audit.json` (a per-checkout
+ * Pure. The CLI root reads and writes `.testbud/last-audit.json` (a per-checkout
  * file, kept out of git with the others in `local-files.ts`).
  */
 import { z } from "zod";
@@ -34,7 +34,7 @@ export type LastAudit =
   | { readonly kind: "unreadable" };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RUN = "run npx vigiles audit";
+const RUN = "run npx testbud audit";
 
 const recordSchema = z.object({ at: z.iso.datetime() });
 
@@ -60,13 +60,13 @@ export function lastAuditLine(
 ): string | null {
   switch (last.kind) {
     case "never":
-      return `vigiles: no local audit yet — ${RUN}`;
+      return `testbud: no local audit yet — ${RUN}`;
     case "unreadable":
-      return `vigiles: the last-audit record is unreadable — ${RUN}`;
+      return `testbud: the last-audit record is unreadable — ${RUN}`;
     case "at": {
       const age = now.getTime() - last.at.getTime();
       if (age <= staleDays * DAY_MS) return null;
-      return `vigiles: last audit ${String(Math.floor(age / DAY_MS))} days ago — ${RUN}`;
+      return `testbud: last audit ${String(Math.floor(age / DAY_MS))} days ago — ${RUN}`;
     }
   }
 }

@@ -11,11 +11,11 @@ import { applyRules } from "@engine/core/apply-rules";
 import { defaultSeverities } from "@engine/core/rule";
 import { ruleResolver } from "@engine/overrides";
 import { RULES, RULE_GROUPS } from "@engine/rules/index";
-import type { AuditReport } from "@vigiles/report-view";
+import type { AuditReport } from "@testbud/report-view";
 import type { RepoFiles } from "./fetchRepo";
 
 /** Cosmetic only — not rendered by `<Report>`; the live compute has no CLI version. */
-const VIGILES_VERSION = "live";
+const TESTBUD_VERSION = "live";
 
 /**
  * Produce the `AuditReport` for a fetched repo. `meta.dir` is overridden to the
@@ -28,7 +28,7 @@ export function runAudit(files: RepoFiles, slug: string): AuditReport {
   const repoName = slug.split("/")[1];
   const report = scanFiles(files, undefined, undefined, repoName);
   // A composition root, like the CLI: it hands the shipped rule set to the
-  // engine. The browser has no `.vigilesrc.json`, so every rule sits at its
+  // engine. The browser has no `.testbudrc.json`, so every rule sits at its
   // shipped default.
   const shown = applyRules(
     RULES,
@@ -38,10 +38,10 @@ export function runAudit(files: RepoFiles, slug: string): AuditReport {
   );
   const audit = buildAuditReport(shown, {
     harness: "claude-code",
-    vigilesVersion: VIGILES_VERSION,
+    testbudVersion: TESTBUD_VERSION,
   });
   // buildAuditReport's output is the engine's AuditReport; it's the SAME JSON shape
-  // `@vigiles/report-view`'s schema mirrors, so the cast is structural, not a lie.
+  // `@testbud/report-view`'s schema mirrors, so the cast is structural, not a lie.
   return {
     ...audit,
     meta: { ...audit.meta, dir: slug },

@@ -1,11 +1,11 @@
 ---
 name: generate-logo
-description: Generate or iterate on the vigiles logo using ImageRouter API
+description: Generate or iterate on the testbud logo using ImageRouter API
 ---
 
 # Generate Logo
 
-Generate logo variations for vigiles using the ImageRouter API (imagerouter.io).
+Generate logo variations for testbud using the ImageRouter API (imagerouter.io).
 
 ## Setup
 
@@ -63,7 +63,7 @@ The current logo (`logo.png`) is v6: overlapping translucent flame petals on dar
 ### Prompt that produced it
 
 ```
-A premium, refined logo icon for a developer tool called vigiles that compiles
+A premium, refined logo icon for a developer tool called testbud that compiles
 typed TypeScript specs to AI instruction files. Inspired by OpenAI geometric aesthetic and Apple
 minimalism. A single abstract geometric shape: an upward-pointing flame composed
 of 3 overlapping translucent rounded shapes, creating depth through overlap —
@@ -74,7 +74,7 @@ enough to be an app icon. Luxurious, premium, modern tech company feel.
 
 ## Design principles
 
-- **Flame/torch motif** — vigiles were Rome's night watchmen who carried torches
+- **Flame/torch motif** — testbud were Rome's night watchmen who carried torches
 - **Amber/orange palette** — matches GitHub Action branding color
 - **No text in the icon** — must work at 16px favicon size
 - **Dark background variant** for README, light/transparent variant for npm

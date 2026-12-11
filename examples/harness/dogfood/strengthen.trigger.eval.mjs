@@ -1,5 +1,5 @@
 /**
- * Dogfood — does vigiles's OWN `strengthen` skill trigger (and only then)?
+ * Dogfood — does testbud's OWN `strengthen` skill trigger (and only then)?
  *
  * `strengthen` became model-invocable so the agent reaches for it on its own
  * (upgrade guidance() → enforce()). This eval is the guard that the sharpened
@@ -8,7 +8,7 @@
  * AWS skill-eval taught us. Pairs with the free load gate in
  * src/adapters/claude-code/skills-dogfood.test.ts.
  *
- *   npx vigiles eval examples/harness/dogfood/strengthen.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/strengthen.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.
@@ -19,16 +19,16 @@ import { assertRates } from "../../../dist/entries/eval.js";
 import { fileURLToPath } from "node:url";
 
 const pluginDir = fileURLToPath(new URL("../../../", import.meta.url));
-const skill = "vigiles:strengthen";
+const skill = "testbud:strengthen";
 
 export default defineEval({
   measureTriggerRate: {
     pluginDir,
     stubSkillBodies: true, // trigger = frontmatter only; stub the body to stop at selection
-    // SHOULD fire — requests to harden/strengthen vigiles rules (>= 10 varied):
+    // SHOULD fire — requests to harden/strengthen testbud rules (>= 10 varied):
     prompts: [
       "Strengthen the rules in my CLAUDE.md — upgrade the guidance ones where a linter rule exists.",
-      "Can you make my vigiles guidance() rules enforceable by finding matching linter rules?",
+      "Can you make my testbud guidance() rules enforceable by finding matching linter rules?",
       "Harden my spec: which guidance rules could become enforce()?",
       "I have prose conventions in my spec — back them with real linters where possible.",
       "Find ESLint rules that match the guidance I wrote about avoiding console logs.",

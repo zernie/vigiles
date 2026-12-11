@@ -1,5 +1,5 @@
 /**
- * Everything `vigiles compile` writes passes our own `lint` and `audit` (#673).
+ * Everything `testbud compile` writes passes our own `lint` and `audit` (#673).
  *
  * The point of compiling is output that is correct by construction, so a finding
  * on a file compile wrote is a wrong answer we ship, not a nudge. This test
@@ -265,7 +265,7 @@ function compileAndCheck(
     JSON.stringify({ name: "fixture", version: "0.0.0" }),
   );
   writeFileSync(
-    join(dir, ".vigilesrc.json"),
+    join(dir, ".testbudrc.json"),
     JSON.stringify({ harnesses: config, ...repo.config }),
   );
   for (const [path, source] of [

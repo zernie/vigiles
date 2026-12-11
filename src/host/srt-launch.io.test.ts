@@ -1,5 +1,5 @@
 /**
- * Who stops a confined run, through the REAL srt CLI: vigiles's timeout, a
+ * Who stops a confined run, through the REAL srt CLI: testbud's timeout, a
  * terminal Ctrl-C to the caller's group, a signal to the caller alone, the
  * in-sandbox deadline after the caller is SIGKILLed, and what happens to a
  * background child once the command has exited. Each hook leaves `sleep`
@@ -79,12 +79,12 @@ function hangingHook(secs: number): string {
 }
 
 describe.skipIf(where.kind !== "found")(
-  "a timeout is vigiles's own fact",
+  "a timeout is testbud's own fact",
   () => {
     test("sync: timed out, and nothing is left once it returns", async () => {
       const secs = uniqueSleep();
       const r = runSrtSync(runOf(hangingHook(secs), 1500));
-      // Guards: srt exits 0 on SIGTERM; only vigiles's timer can say "timed out".
+      // Guards: srt exits 0 on SIGTERM; only testbud's timer can say "timed out".
       expect(r.timedOut).toBe(true);
       expect(await until(() => alive(secs) === 0, 1000)).toBe(true);
     });
@@ -103,7 +103,7 @@ describe.skipIf(where.kind !== "found")(
   },
 );
 
-/** A node process, in its own group, that runs one confined hook through vigiles. */
+/** A node process, in its own group, that runs one confined hook through testbud. */
 function driver(mode: "sync" | "async", run: SrtRun): ChildProcess {
   const code = `import { runSrt, runSrtSync } from ${JSON.stringify(SRT_IO)};
 const run = ${JSON.stringify(run)};

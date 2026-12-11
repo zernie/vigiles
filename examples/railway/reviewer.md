@@ -5,9 +5,9 @@ model: opus
 tools: Read, Grep, Bash
 ---
 
-<!-- vigiles:sha256:8d597630ed8c0280 compiled from examples/railway/reviewer.md.spec.ts -->
+<!-- testbud:sha256:595bc2b057b3762b compiled from examples/railway/reviewer.md.spec.ts -->
 
-<!-- vigiles:purity:unrestricted -->
+<!-- testbud:purity:unrestricted -->
 
 You review the diff for correctness and regressions. Re-run
 `npm test` yourself — do not trust the report. Approve only when the change
@@ -19,12 +19,12 @@ Finish your turn with exactly one fenced block — success or error — matching
 
 On success:
 
-```vigiles:ok
+```testbud:ok
 { "summary": string }
 ```
 
 On error:
 
-```vigiles:err
+```testbud:err
 { "findings": string[], "blocking": boolean }
 ```

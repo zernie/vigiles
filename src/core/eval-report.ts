@@ -4,8 +4,8 @@
  * `assertRates`, a baseline).
  *
  * They live in core, not beside the runners in `src/eval.ts`, because more than
- * one package entry speaks them: the root (`defineEval`, `vigilesMatchers`) and
- * `vigiles/eval` (the paid runners and the readers). Each entry imports them
+ * one package entry speaks them: the root (`defineEval`, `testbudMatchers`) and
+ * `testbud/eval` (the paid runners and the readers). Each entry imports them
  * from here, and none imports another entry's barrel. Pure data, no behaviour.
  *
  * A run scored with `checks` returns the same `EvalReport` as one scored with
@@ -91,7 +91,7 @@ export interface ArmReport {
   readonly usage: ArmUsage;
   /**
    * Stub invocations no rule answered, across this arm's trials. Non-empty means
-   * the arm measured at least one answer nobody wrote: `vigiles eval` exits 2 on
+   * the arm measured at least one answer nobody wrote: `testbud eval` exits 2 on
    * it and `--update` refuses to record the lock. Empty when the eval has no stubs.
    */
   readonly unansweredStubCalls: readonly StubCall[];

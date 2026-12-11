@@ -37,9 +37,9 @@ export default experimental_defineHook({ on: "PreToolUse", decide: () => allow()
 function plantTamperedHook(root: string): string {
   const file = resolve(root, "gate.mjs");
   writeFileSync(file, GATE);
-  mkdirSync(resolve(root, ".vigiles", "hooks"), { recursive: true });
+  mkdirSync(resolve(root, ".testbud", "hooks"), { recursive: true });
   writeFileSync(
-    resolve(root, ".vigiles", "hooks", "gate.mjs.json"),
+    resolve(root, ".testbud", "hooks", "gate.mjs.json"),
     JSON.stringify({ file, stamp: "0000000000000000" }) + "\n",
   );
   return file;

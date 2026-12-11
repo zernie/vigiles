@@ -1,8 +1,8 @@
 /**
  * Effect-boundary position-aware state tracking.
- * Mirrors active-unit tracking (.vigiles/active-agent.json / .vigiles/active-skill.json).
+ * Mirrors active-unit tracking (.testbud/active-agent.json / .testbud/active-skill.json).
  * The PreToolUse hook reads this file to decide whether the agent is inside an
- * effect boundary (set by `vigiles hook-runtime effect-enter`) or outside it.
+ * effect boundary (set by `testbud hook-runtime effect-enter`) or outside it.
  */
 import {
   existsSync,
@@ -15,11 +15,11 @@ import { resolve, dirname } from "node:path";
 
 import {
   EFFECT_ACTIVE_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
 } from "../../local-files.js";
 
-const EFFECT_ACTIVE_PATH = `${VIGILES_DIR}/${EFFECT_ACTIVE_FILE}`;
+const EFFECT_ACTIVE_PATH = `${TESTBUD_DIR}/${EFFECT_ACTIVE_FILE}`;
 
 /** Record that the agent has entered an effect boundary. */
 export function setEffectActive(cwd: string): void {
@@ -49,7 +49,7 @@ export function readEffectActive(cwd: string): boolean {
   }
 }
 
-/** True iff the compiled markdown declares an effect boundary (`<!-- vigiles:effect -->`). */
+/** True iff the compiled markdown declares an effect boundary (`<!-- testbud:effect -->`). */
 export function hasEffectBoundary(markdown: string): boolean {
-  return markdown.includes("<!-- vigiles:effect -->");
+  return markdown.includes("<!-- testbud:effect -->");
 }

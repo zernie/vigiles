@@ -8,10 +8,10 @@
  * matrix whose diagonal is recall and whose off-diagonal mass is collision.
  * `assertNoCollision` gates it: fail the build when a sibling steals the prompt.
  *
- *   npx vigiles eval examples/harness/skill-selection-collision.eval.mjs
+ *   npx testbud eval examples/harness/skill-selection-collision.eval.mjs
  *
  * Claude-Code-only (it reads which skill the selector chose — Codex has no
- * skill-selection event), so it imports from `vigiles/harness/claude-code`. Prompts are
+ * skill-selection event), so it imports from `testbud/harness/claude-code`. Prompts are
  * auto-derived from each skill's description here (zero setup); pass your own for
  * a curated benchmark. Real model → real cost; needs `claude` + auth + a built dist/.
  */

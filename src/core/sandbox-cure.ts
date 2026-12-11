@@ -102,8 +102,8 @@ function sudoFor(release: OsRelease): Sudo {
 
 function osCure(os: string): readonly string[] {
   return os === "win32"
-    ? ["run vigiles inside WSL2 (Ubuntu), where bubblewrap works"]
-    : [`vigiles has no sandbox for ${os}; run on macOS or Linux`];
+    ? ["run testbud inside WSL2 (Ubuntu), where bubblewrap works"]
+    : [`testbud has no sandbox for ${os}; run on macOS or Linux`];
 }
 
 const OFF_IN_A_THROWAWAY =

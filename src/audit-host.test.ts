@@ -93,9 +93,9 @@ describe("formatHostSandboxLine", () => {
 const REPORT: AuditReport = {
   meta: {
     schemaVersion: AUDIT_SCHEMA_VERSION,
-    tool: "vigiles",
+    tool: "testbud",
     kind: "audit",
-    vigilesVersion: "0.0.0",
+    testbudVersion: "0.0.0",
     harness: "h",
     dir: "/x",
   },

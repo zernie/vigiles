@@ -1,11 +1,11 @@
 /**
  * Hook installation — the bridge from a typed hook program to a wired harness,
- * folded into `vigiles compile` (there is no stray `compile-hook` verb; the
+ * folded into `testbud compile` (there is no stray `compile-hook` verb; the
  * cohesive-cli-surface rule).
  *
- * The typed hook program is harness-NEUTRAL — it imports `vigiles/hook` and
+ * The typed hook program is harness-NEUTRAL — it imports `testbud/hook` and
  * compiles to whatever harness — so its SOURCE lives in the agnostic,
- * committed {@link HOOKS_DIR} (`.vigiles/hooks/`), never in a harness's own
+ * committed {@link HOOKS_DIR} (`.testbud/hooks/`), never in a harness's own
  * `.claude/`. `compile` discovers each hook there — a hook is a `.hook.` file
  * and nothing else, decided by `source-kinds.ts` — compiles it, and MERGES the
  * result into the active harness's native config (`.claude/settings.json` JSON
@@ -52,11 +52,11 @@ const stringifyToml = (value: unknown): string =>
   );
 
 /** The committed home for registered context-provider SOURCE (v2). */
-export const PROVIDERS_DIR = ".vigiles/providers";
+export const PROVIDERS_DIR = ".testbud/providers";
 
 /** What discovery found in one source directory, split by what `compile` owes each part. */
 export interface Discovered {
-  /** Files this directory's role compiles: `.hook.` files in `.vigiles/hooks/`, `.provider.` files in `.vigiles/providers/`. */
+  /** Files this directory's role compiles: `.hook.` files in `.testbud/hooks/`, `.provider.` files in `.testbud/providers/`. */
   readonly claimed: readonly string[];
   /**
    * Runnable files nothing claims here. `compile` REFUSES these out loud
@@ -86,7 +86,7 @@ function claimOf(role: CompilableMarker, found: SourceKind): Claim {
       return found.kind === role ? "claim" : "refuse";
     case "unclaimed":
       return "refuse";
-    case "vigiles-test":
+    case "testbud-test":
     case "declaration":
     case "stamp":
     case "non-source":
@@ -130,7 +130,7 @@ export type InvalidArgReason =
   | "not-a-source"
   | "outside-hooks-dir";
 
-/** What `vigiles compile <files…>` makes of the paths it was handed. */
+/** What `testbud compile <files…>` makes of the paths it was handed. */
 export interface HookArgs {
   readonly hooks: readonly string[];
   /** Runnable files nothing claims (or a marked file in the wrong directory): refused, with the fix. */
@@ -169,8 +169,8 @@ function insideDir(path: string, dir: string): boolean {
 
 /**
  * Is `path` directly in the hooks directory of this project? Compared on the
- * resolved directory, so `./.vigiles/hooks/a` and an absolute path agree, and
- * `packages/a/.vigiles/hooks/b` (another project's directory) does not.
+ * resolved directory, so `./.testbud/hooks/a` and an absolute path agree, and
+ * `packages/a/.testbud/hooks/b` (another project's directory) does not.
  */
 function inHooksDir(path: string): boolean {
   return hookDirEntry(normalizeHookRef(path.replace(/\\/g, "/"))) !== undefined;
@@ -180,16 +180,16 @@ function inHooksDir(path: string): boolean {
  * Sort explicit `compile` arguments by the same classifier discovery uses, so
  * `compile guard.mjs` and a bare `compile` give the same answer about it.
  *
- * A hook source lives directly in `.vigiles/hooks/` and nowhere else: a hook or
+ * A hook source lives directly in `.testbud/hooks/` and nowhere else: a hook or
  * an unmarked runnable file named anywhere else (`.claude/hooks/x.hook.mjs`, a
  * subdirectory, a plugin's `hooks/`) is an error that writes nothing. Bare
  * `compile` and lint never look elsewhere, so `compile <path>` must not either.
  *
  * A path that is missing, a directory or not a regular file is an error (it used
  * to fail, and the first version of the marker rule turned it into a green run).
- * The one lenient case exists for a shell glob (`compile .vigiles/hooks/*`): a
+ * The one lenient case exists for a shell glob (`compile .testbud/hooks/*`): a
  * test, declaration or stamp is reported as skipped, and so is a README or
- * `.gitkeep` — but only inside the two vigiles source directories, where a glob
+ * `.gitkeep` — but only inside the two testbud source directories, where a glob
  * would sweep one up. A `/etc/passwd` is not a README.
  */
 export function partitionHookArgs(
@@ -224,7 +224,7 @@ export function partitionHookArgs(
         if (inHooksDir(path)) unclaimed.push(path);
         else skipped.push({ path, kind: found.kind });
         break;
-      case "vigiles-test":
+      case "testbud-test":
       case "declaration":
       case "stamp":
         skipped.push({ path, kind: found.kind });
@@ -248,11 +248,11 @@ export function invalidArgMessage(
     case "missing":
       return `${path} — no such file.`;
     case "directory":
-      return `${path} — is a directory. Name hook files, or run \`vigiles compile\` with no arguments to discover them.`;
+      return `${path} — is a directory. Name hook files, or run \`testbud compile\` with no arguments to discover them.`;
     case "not-a-source":
       return `${path} — not a hook source (a hook is a \`<name>.hook.<ext>\` file).`;
     case "outside-hooks-dir":
-      return `${path} — hook sources live directly in \`${HOOKS_DIR}/\`. Move it there: docs/compiled-hooks.md#move-a-hook-into-vigileshooks`;
+      return `${path} — hook sources live directly in \`${HOOKS_DIR}/\`. Move it there: docs/compiled-hooks.md#move-a-hook-into-testbudhooks`;
   }
 }
 
@@ -298,7 +298,7 @@ export function renameCommand(path: string, role: CompilableMarker): string {
     case "hook":
       return (
         `cp -n -- ${shq(path)} ${shq(target)} && ` +
-        `npx vigiles compile ${shq(target)} && ` +
+        `npx testbud compile ${shq(target)} && ` +
         `rm -f -- ${shq(path)} ${shq(hookStampRef(path))}`
       );
     case "provider":
@@ -336,7 +336,7 @@ export function unclaimedMessage(
   const dir = dirName(path);
   const target = markedName(path, role);
   const found = classifySource(baseName(path)).kind;
-  const head = `${path} — not compiled: a ${role} source must carry \`.${role}.\` before its extension (${baseName(target)}), and this name carries no marker vigiles knows.`;
+  const head = `${path} — not compiled: a ${role} source must carry \`.${role}.\` before its extension (${baseName(target)}), and this name carries no marker testbud knows.`;
   const misplaced =
     found === "provider" || found === "hook"
       ? `  It is marked as a ${found}, which belongs in ${found === "hook" ? HOOKS_DIR : PROVIDERS_DIR}/ — move it there.`
@@ -346,7 +346,7 @@ export function unclaimedMessage(
   if (targetExists)
     return [
       head,
-      `  ${target} already exists beside it, so nothing is printed that could overwrite it. If ${path} is the ${role}, compare the two by hand, keep the content you want in ${target}, delete ${path}${role === "hook" ? ` and its stamp, and run \`npx vigiles compile ${target}\`` : ""}.`,
+      `  ${target} already exists beside it, so nothing is printed that could overwrite it. If ${path} is the ${role}, compare the two by hand, keep the content you want in ${target}, delete ${path}${role === "hook" ? ` and its stamp, and run \`npx testbud compile ${target}\`` : ""}.`,
       notIt,
     ].join("\n");
   return [
@@ -382,7 +382,7 @@ interface SettingsJson {
  * the emitted runtime command AND how an existing entry is recognized as "this
  * hook", so the merge is keyed by the FILE, not by the string the user typed.
  *
- * Without this, `vigiles compile x.hook.ts` and `vigiles compile ./x.hook.ts`
+ * Without this, `testbud compile x.hook.ts` and `testbud compile ./x.hook.ts`
  * wired the SAME file twice: the second run's `hookPath` (`./x.hook.ts`) wasn't a
  * substring of the first run's command (`… run-program x.hook.ts`), so nothing
  * was replaced and a second `{matcher, hooks:[…]}` block was appended. A few
@@ -416,14 +416,14 @@ export function readHookRuntime(cwd: string): HookRuntime {
 
 /**
  * The wiring references a hook file owns: its own, and — for `x.hook.ts` — the
- * one an older vigiles wrote when the file was still called `x.ts`.
+ * one an older testbud wrote when the file was still called `x.ts`.
  *
  * 🔴 WITHOUT THE SECOND, RENAMING A HOOK TO CARRY ITS MARKER LEAVES A DEAD ENTRY.
  * Wiring is keyed by path, so compiling `guard.hook.mjs` appended a new entry and
  * left the one for `guard.mjs` in `settings.json`, pointing at a file that is
  * about to be deleted. That entry cannot load; wired as a gate it blocks every
  * Bash call, the repair included (see {@link unclaimedMessage}). The marker rename
- * is the one rename vigiles itself asks of every consumer, so it is the one the
+ * is the one rename testbud itself asks of every consumer, so it is the one the
  * merge is told about: the renamed file takes over the old file's wiring.
  */
 function ownedRefs(hookPath: string): readonly string[] {
@@ -473,7 +473,7 @@ function managesHook(
  * block wholesale.
  *
  * Measured 2026-09-15 on a real `.claude/settings.json`: its
- * `PostToolUse`/`Edit|Write|MultiEdit` entry held SIX commands — four vigiles
+ * `PostToolUse`/`Edit|Write|MultiEdit` entry held SIX commands — four testbud
  * hooks and the user's own `kb-lint.mjs post` and `paper-lint.mjs post`.
  * Recompiling any ONE of the four took all six, so two hand-written checks
  * silently stopped running. Silently is the operative word: the file stayed

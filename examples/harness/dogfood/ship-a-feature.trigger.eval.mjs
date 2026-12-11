@@ -3,13 +3,13 @@
  *
  * `ship-a-feature` lives under `.claude/skills/` (this repo's own harness, not
  * the shipped plugin). It must FIRE when someone is about to add a capability /
- * export / public API to vigiles, and stay QUIET on the ordinary edits that
+ * export / public API to testbud, and stay QUIET on the ordinary edits that
  * surround one — a bug fix, a refactor, a doc tweak, a test. The colocated
  * harness (`.claude/skills/ship-a-feature/ship-a-feature.harness.mjs`) proves
  * the skill's CHECKS fire on their defects; only a real model can prove the
  * DESCRIPTION fires on the right prompt, which is this file.
  *
- *   npx vigiles eval examples/harness/dogfood/ship-a-feature.trigger.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/ship-a-feature.trigger.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; runs where a key is.
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 const skillsDir = fileURLToPath(
   new URL("../../../.claude/skills/", import.meta.url),
 );
-const skill = "vigiles-loose-skills:ship-a-feature";
+const skill = "testbud-loose-skills:ship-a-feature";
 
 export default defineEval({
   measureTriggerRate: {
@@ -30,9 +30,9 @@ export default defineEval({
     stubSkillBodies: true, // trigger = frontmatter only; stop at selection
     // SHOULD fire — a new capability is about to exist (>= 10 for the diversity gate):
     prompts: [
-      "Add a new export to vigiles that expands the disaster battery with equivalent commands.",
-      "I want to ship a new public function on the vigiles root surface.",
-      "Let's add a new subpath export, vigiles/providers, to the package.",
+      "Add a new export to testbud that expands the disaster battery with equivalent commands.",
+      "I want to ship a new public function on the testbud root surface.",
+      "Let's add a new subpath export, testbud/providers, to the package.",
       "Implement a new hook-vocabulary word `touchesEnv()` for compiled hooks.",
       "Add a --effort flag to the eval CLI and expose it in the API.",
       "New feature: a helper that stubs MCP tool results for the eval tier.",

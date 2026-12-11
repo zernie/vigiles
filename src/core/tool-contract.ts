@@ -17,10 +17,10 @@
  * Two failures came out of that shape:
  *
  *  - `Agent` was in the DENYLIST while its own deprecated alias `Task` was in the
- *    catalog, so vigiles rejected the platform's current name, accepted the old
+ *    catalog, so testbud rejected the platform's current name, accepted the old
  *    one, and told orchestrator subagents to remove the tool they exist to use.
  *    Nothing could notice, because the two lists were never compared.
- *  - Real tools vigiles didn't know (`EndConversation`, `TaskOutput`,
+ *  - Real tools testbud didn't know (`EndConversation`, `TaskOutput`,
  *    `Workflow`) and outright invented ones passed in silence, while typos of
  *    known names were caught — so the more wrong a name was, the likelier it
  *    went unreported.
@@ -55,9 +55,9 @@ import {
 export type ToolIssueKind =
   /** The platform removes it unconditionally — a real, scored defect. */
   | "never-available"
-  /** Not in vigiles's catalog — advisory; may be newer than our capture. */
+  /** Not in testbud's catalog — advisory; may be newer than our capture. */
   | "unknown"
-  /** Real, but removed under a condition vigiles can't see — advisory. */
+  /** Real, but removed under a condition testbud can't see — advisory. */
   | "conditional";
 
 /**

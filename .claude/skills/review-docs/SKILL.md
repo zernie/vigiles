@@ -51,7 +51,7 @@ Give EACH subagent the same rubric, only the persona changes:
 ### 3. The personas (the fan-out set)
 
 Run all of these unless the user scopes to a subset. Edit the set freely for a given
-doc — these are the default readers of vigiles's front door.
+doc — these are the default readers of testbud's front door.
 
 1. **Claude Code newcomer** — new to agentic tooling, bounces on undefined terms.
    Needs a clear "what do I do first," not theory. Catches jargon used before it's

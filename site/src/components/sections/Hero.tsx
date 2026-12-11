@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Copy, Check } from "lucide-react";
 import { Term, useCopy } from "@/components/Term";
 
-const REPO = "https://github.com/zernie/vigiles";
+const REPO = "https://github.com/zernie/testbud";
 
 // Real output of `node dist/cli.js audit .`, captured 2026-12-07 on a fixture
 // repo: a CLAUDE.md importing `@docs/conventions.md` (the file is not there), a
@@ -10,7 +10,7 @@ const REPO = "https://github.com/zernie/vigiles";
 // `release` whose description is "Helps.". Lines are cut, never edited: the
 // header, the advisory rings, the inventory and the `release` fix are left out.
 // Re-capture it the same way; never hand-edit the numbers.
-const AUDIT_OUTPUT = `$ npx vigiles audit
+const AUDIT_OUTPUT = `$ npx testbud audit
   ● Truthfulness    92  ████████████████████░░
        └ 1 instruction import naming a file that is not there (missing, or wrong letter case)
   ● Triggering      90  ████████████████████░░
@@ -67,7 +67,7 @@ const NAV_LINK =
   "ml-[22px] text-sm text-muted-foreground no-underline transition-colors hover:text-foreground";
 
 export function Hero() {
-  const cmd = useCopy("npx vigiles audit");
+  const cmd = useCopy("npx testbud audit");
   return (
     <header className="mx-auto w-full max-w-[1180px] px-6">
       <nav className="flex items-center justify-between py-[22px]">
@@ -79,7 +79,7 @@ export function Hero() {
             width={28}
             height={28}
           />
-          <span className="text-sm font-semibold">vigiles</span>
+          <span className="text-sm font-semibold">testbud</span>
         </a>
         <span>
           <a
@@ -115,10 +115,10 @@ export function Hero() {
         <button
           type="button"
           onClick={cmd.copy}
-          aria-label="Copy command: npx vigiles audit"
+          aria-label="Copy command: npx testbud audit"
           className="inline-flex items-center gap-2.5 rounded-full border border-[#d9d3c5] bg-transparent px-[18px] py-3 font-mono text-[15px] text-foreground"
         >
-          npx vigiles audit
+          npx testbud audit
           {cmd.copied ? (
             <Check className="h-3.5 w-3.5 opacity-70" aria-hidden />
           ) : (

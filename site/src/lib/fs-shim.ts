@@ -3,7 +3,7 @@
  *
  * The in-browser audit runs the CLI's own scan over a file map, so the scan
  * reaches `src/local-files.ts` (through `src/coverage-artifact.ts`, for the
- * `.vigiles/` file names) and its `node:fs` import must resolve at build time.
+ * `.testbud/` file names) and its `node:fs` import must resolve at build time.
  * A snapshot scan reads every file through the map view and writes nothing, so
  * the browser never calls these; each stub only makes such a call say what
  * happened. A binding the engine imports and this file lacks fails the build,

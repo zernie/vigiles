@@ -1,11 +1,11 @@
 /**
- * Pure decision logic for `vigiles init`.
+ * Pure decision logic for `testbud init`.
  *
  * Turns CLI args + whether a human's at a TTY into a concrete setup PLAN, so the
  * IO-heavy `setup()` in cli.ts stays a thin shell and every choice is unit-tested.
  * Best-practice onboarding: **interactive** when a human runs it in a terminal,
  * **non-interactive** (sensible defaults) for agents / CI / piped input — so
- * "set up vigiles" from a Claude Code or Codex prompt Just Works without hanging
+ * "set up testbud" from a Claude Code or Codex prompt Just Works without hanging
  * on a prompt. See docs/install.md.
  */
 
@@ -19,16 +19,16 @@ import {
 } from "./core/sandbox-cure.js";
 import { esmTypeScriptExt } from "./core/test-file-ext.js";
 
-/** What `vigiles init` will set up. */
+/** What `testbud init` will set up. */
 export interface SetupPlan {
   /** Lint pillar — verify instruction-file references (specs, types, compile, lint, hooks). */
   lint: boolean;
   /** Test pillar — test the harness (scaffold a starter harness test + CI job). */
   test: boolean;
-  /** Wire CI (the `zernie/vigiles@v1` Action; creates a workflow if none). */
+  /** Wire CI (the `zernie/testbud@v1` Action; creates a workflow if none). */
   gha: boolean;
   /**
-   * Install vigiles's skills + hooks for the agent: the package installed into
+   * Install testbud's skills + hooks for the agent: the package installed into
    * the repo, its skills LINKED and its hook rows written into each harness's
    * settings (every clone, after its package install).
    */
@@ -49,21 +49,21 @@ export interface SetupPlan {
    * a non-interactive gate is a documented follow-up (research/adoption-design.md §1).
    */
   scaffoldSpecs: boolean;
-  /** Strict rule severities in `.vigilesrc.json`. */
+  /** Strict rule severities in `.testbudrc.json`. */
   strict: boolean;
   /** Rewrite an existing STALE CI workflow in place (instead of only warning). */
   force: boolean;
 }
 
 /**
- * Whether a file this setup writes imports vigiles: a spec (`vigiles/spec`) or
- * the starter harness test (`vigiles`). Only then does a run without the plugin
- * layer declare vigiles in package.json. The CI-only gate (`--ci-only`, the
+ * Whether a file this setup writes imports testbud: a spec (`testbud/spec`) or
+ * the starter harness test (`testbud`). Only then does a run without the plugin
+ * layer declare testbud in package.json. The CI-only gate (`--ci-only`, the
  * wizard's "gate") writes neither, so it never touches package.json or the
  * lockfile: a declaration without its lockfile entry fails the next `npm ci`
  * (#1162), and the Action runs the latest release when nothing declares one.
  */
-export function writesVigilesImport(
+export function writesTestbudImport(
   plan: Readonly<Pick<SetupPlan, "lint" | "test" | "scaffoldSpecs">>,
 ): boolean {
   return plan.test || (plan.lint && plan.scaffoldSpecs);
@@ -111,7 +111,7 @@ export interface ParsedSetupArgs {
    */
   ciOnly: boolean;
   /**
-   * `--full` — run the whole setup even on a repo that already uses vigiles.
+   * `--full` — run the whole setup even on a repo that already uses testbud.
    * Without it, a re-run there is the minimal one (see {@link rerunScope}).
    */
   full: boolean;
@@ -176,9 +176,9 @@ export function defaultPlan(strict = false): SetupPlan {
 }
 
 /**
- * Pure config-merge for what `vigiles init` writes to `.vigilesrc.json`: record
+ * Pure config-merge for what `testbud init` writes to `.testbudrc.json`: record
  * the harnesses if absent, gate the structural rules by EXTENDING the
- * `vigiles:recommended` preset (never by writing each rule), add the workflow
+ * `testbud:recommended` preset (never by writing each rule), add the workflow
  * rules on `--strict`, and NEVER clobber an existing key or severity. Returns
  * the merged config, or `null` when nothing changed (so the IO layer skips the
  * write). The IO (read/parse/write + the malformed-file guard) stays in cli.ts.
@@ -265,11 +265,11 @@ function lintGate(
 }
 
 /**
- * The `extends` value `init` writes so the repo extends `vigiles:recommended`,
+ * The `extends` value `init` writes so the repo extends `testbud:recommended`,
  * or `{}` when nothing changes: it already does, `--warn-only` writes rule
  * lines instead, or the value is not a preset list at all (left for the config
  * validator to refuse, never silently rewritten). A repo that extends only
- * `vigiles:experimental` gets recommended FIRST, so its own preset still wins.
+ * `testbud:experimental` gets recommended FIRST, so its own preset still wins.
  */
 function recommendedExtends(
   current: unknown,
@@ -383,7 +383,7 @@ export async function collectSetupAnswers(ask: AskFn): Promise<SetupAnswers> {
   const gha = isYesAnswer(await ask("Wire CI (GitHub Action)? [Y/n]: ", "y"));
   const plugin = isYesAnswer(
     await ask(
-      "Install vigiles's skills + hooks for your agent (skills linked into the repo, hooks via the Claude Code plugin)? [Y/n]: ",
+      "Install testbud's skills + hooks for your agent (skills linked into the repo, hooks via the Claude Code plugin)? [Y/n]: ",
       "y",
     ),
   );
@@ -445,7 +445,7 @@ function applyAnswers(plan: SetupPlan, answers: SetupAnswers): void {
 export function gateOnlyInvitation(plan: SetupPlan): string | null {
   const gateOnly = !plan.plugin && !plan.scaffoldSpecs;
   if (!gateOnly) return null;
-  return "→ Want your agent to maintain this + measure whether your skills fire? Run `npx vigiles init --full` and choose 'full' (installs the skills). Optional — the gate above already works.";
+  return "→ Want your agent to maintain this + measure whether your skills fire? Run `npx testbud init --full` and choose 'full' (installs the skills). Optional — the gate above already works.";
 }
 
 /**
@@ -527,11 +527,11 @@ export function sandboxInitStep(f: SandboxInitFacts): SandboxInitStep {
 }
 
 /**
- * How to install vigiles's skills/hooks for ONE harness — the deterministic
+ * How to install testbud's skills/hooks for ONE harness — the deterministic
  * decision behind the IO in cli.ts, so a CI test asserts WHICH commands an
  * install runs without a network call or a real `claude`/`codex` binary.
  *
- * Since #751 nothing here installs vigiles's hooks: `init` writes them into
+ * Since #751 nothing here installs testbud's hooks: `init` writes them into
  * each harness's own settings. What is left is the GLOBAL skills install for a
  * harness whose skills could not be linked into the repo (Codex's `skills`
  * CLI); a harness with no such install gets no commands.
@@ -614,12 +614,12 @@ function globalInstallFor(
     return {
       harness,
       commands: [
-        `npx --yes skills add zernie/vigiles -a codex ${skillScope} -g -y`,
+        `npx --yes skills add zernie/testbud -a codex ${skillScope} -g -y`,
       ],
       successMessage:
-        "✓ Installed the vigiles skills into ~/.agents/skills/ (global, not vendored)",
+        "✓ Installed the testbud skills into ~/.agents/skills/ (global, not vendored)",
       manualSteps: [
-        `npx skills add zernie/vigiles -a codex ${skillScope} -g -y`,
+        `npx skills add zernie/testbud -a codex ${skillScope} -g -y`,
       ],
       notes: [
         "Codex reads AGENTS.md directly; the skills install globally to ~/.agents/skills/ (not the repo).",
@@ -649,7 +649,7 @@ export function shouldRunGlobalInstall(
 }
 
 /**
- * The top-level `.vigilesrc.json` keys that hold only a REMEMBERED ANSWER, never
+ * The top-level `.testbudrc.json` keys that hold only a REMEMBERED ANSWER, never
  * a setup: `audit` (a declined consent, `audit.measure: false`), `nudge` (a
  * dismissed adoption nudge) and `$schema` (an editor pointer, never read).
  */
@@ -660,7 +660,7 @@ const REMEMBERED_ANSWER_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * `.vigilesrc.json` as `init` reads it, parsed ONCE into what it says about
+ * `.testbudrc.json` as `init` reads it, parsed ONCE into what it says about
  * adoption (#1159).
  *
  * 🔴 PRESENCE IS NOT ADOPTION. `audit` remembers a declined consent by writing
@@ -700,14 +700,14 @@ function parsedJson(text: string): unknown {
 }
 
 /**
- * Whether this repo already uses vigiles, decided from what is ON DISK.
+ * Whether this repo already uses testbud, decided from what is ON DISK.
  *
- * 🔴 THE SIGNAL IS A SET-UP `.vigilesrc.json` OR A SPEC NEXT TO AN INSTRUCTION
- * FILE, and deliberately NOT a `vigiles` devDependency: the documented first step
- * on a new repo can be `npm i -D vigiles` followed by `npx vigiles init`, and
- * that run must still be the full setup. Every `init` writes `.vigilesrc.json`
+ * 🔴 THE SIGNAL IS A SET-UP `.testbudrc.json` OR A SPEC NEXT TO AN INSTRUCTION
+ * FILE, and deliberately NOT a `testbud` devDependency: the documented first step
+ * on a new repo can be `npm i -D testbud` followed by `npx testbud init`, and
+ * that run must still be the full setup. Every `init` writes `.testbudrc.json`
  * (it records the harnesses even on a test-only run), and a hand-written one
- * means the owner has already configured vigiles; one holding only remembered
+ * means the owner has already configured testbud; one holding only remembered
  * answers ({@link ProjectConfigState}) does not. A spec beside
  * `CLAUDE.md`/`AGENTS.md` covers a repo adopted before the config file existed.
  */
@@ -722,7 +722,7 @@ export function adoptionState(
   switch (facts.config.kind) {
     case "set-up":
     case "unreadable":
-      return { kind: "adopted", evidence: ".vigilesrc.json" };
+      return { kind: "adopted", evidence: ".testbudrc.json" };
     case "absent":
     case "answers-only": {
       const [spec] = facts.specs;
@@ -762,11 +762,11 @@ export function rerunScope(
 
 /**
  * The `devDependencies` a minimal re-run writes, or null to leave package.json
- * alone. It ADDS vigiles when no dependency field declares it and never edits an
+ * alone. It ADDS testbud when no dependency field declares it and never edits an
  * existing declaration: rewriting `^33.3.0` to `^33` loosens a pin the owner
  * chose, and moving it between fields is a decision, not a missing piece.
  */
-export function missingVigilesDevDep(
+export function missingTestbudDevDep(
   pkg: Readonly<{
     dependencies?: Readonly<Record<string, string>>;
     devDependencies?: Readonly<Record<string, string>>;
@@ -774,17 +774,17 @@ export function missingVigilesDevDep(
   spec: string,
 ): Readonly<Record<string, string>> | null {
   const declared =
-    pkg.dependencies?.vigiles !== undefined ||
-    pkg.devDependencies?.vigiles !== undefined;
-  return declared ? null : { ...pkg.devDependencies, vigiles: spec };
+    pkg.dependencies?.testbud !== undefined ||
+    pkg.devDependencies?.testbud !== undefined;
+  return declared ? null : { ...pkg.devDependencies, testbud: spec };
 }
 
 /**
- * The note for a vigiles declaration `init` keeps although it is not `spec`,
+ * The note for a testbud declaration `init` keeps although it is not `spec`,
  * or null when there is nothing to say. `init` never rewrites it: a version
  * edited beside the lockfile breaks `--frozen-lockfile` installs (#750).
  */
-export function keptVigilesSpecNote(
+export function keptTestbudSpecNote(
   pkg: Readonly<{
     name?: string;
     dependencies?: Readonly<Record<string, string>>;
@@ -792,32 +792,32 @@ export function keptVigilesSpecNote(
   }>,
   spec: string,
 ): string | null {
-  if (pkg.name === "vigiles") return null;
-  const declared = pkg.devDependencies?.vigiles ?? pkg.dependencies?.vigiles;
+  if (pkg.name === "testbud") return null;
+  const declared = pkg.devDependencies?.testbud ?? pkg.dependencies?.testbud;
   if (declared === undefined || declared === spec) return null;
-  return `ℹ Kept vigiles@${declared} as declared (this CLI is ${spec}). To upgrade, use your package manager so the lockfile follows, e.g. \`npm install -D vigiles@${spec}\`.`;
+  return `ℹ Kept testbud@${declared} as declared (this CLI is ${spec}). To upgrade, use your package manager so the lockfile follows, e.g. \`npm install -D testbud@${spec}\`.`;
 }
 
 /** The names `init`'s starter harness test can have. */
 export type StarterHarnessName =
-  | "vigiles.harness.ts"
-  | "vigiles.harness.mts"
-  | "vigiles.harness.mjs";
+  | "testbud.harness.ts"
+  | "testbud.harness.mts"
+  | "testbud.harness.mjs";
 
 /**
  * Every name, so a repo holding any one counts as already having a starter
  * (a re-run never adds a `.ts` beside an existing `.mjs`, or the reverse).
  */
 export const STARTER_HARNESS_NAMES: readonly StarterHarnessName[] = [
-  "vigiles.harness.ts",
-  "vigiles.harness.mts",
-  "vigiles.harness.mjs",
+  "testbud.harness.ts",
+  "testbud.harness.mts",
+  "testbud.harness.mjs",
 ];
 
 /**
  * The starter harness test `init` writes: TypeScript, so the author gets edit-time
  * type errors, whenever anything here can RUN a `.ts` script (`tsx`, or Node's type
- * stripping) — the same question `vigiles test` asks before it runs one
+ * stripping) — the same question `testbud test` asks before it runs one
  * (`canRunTypeScript`). Only where nothing can (Node 20 with no `tsx`) is it
  * JavaScript: a starter the runner then refused would be worse than a `.mjs`.
  * The starter uses `import`, so a package that says `"type": "commonjs"` gets
@@ -827,24 +827,24 @@ export function starterHarnessName(
   canRunTypeScript: boolean,
   packageJson: string | undefined,
 ): StarterHarnessName {
-  if (!canRunTypeScript) return "vigiles.harness.mjs";
+  if (!canRunTypeScript) return "testbud.harness.mjs";
   return esmTypeScriptExt(packageJson) === "mts"
-    ? "vigiles.harness.mts"
-    : "vigiles.harness.ts";
+    ? "testbud.harness.mts"
+    : "testbud.harness.ts";
 }
 
 /** What a full setup would add on an adopted repo — the facts that decide it. */
 export interface FullSetupGap {
-  /** `.github/workflows/vigiles.yml` is absent (and CI wiring is not opted out). */
+  /** `.github/workflows/testbud.yml` is absent (and CI wiring is not opted out). */
   readonly workflow: boolean;
-  /** `.vigilesrc.json`: absent, present without the preset, or already extending it. */
+  /** `.testbudrc.json`: absent, present without the preset, or already extending it. */
   readonly config: "missing" | "no-preset" | "has-preset";
   /** The starter harness test a full setup would scaffold — `null` when the repo
    *  already has one (either name) or the test layer is opted out. */
   readonly harnessTest: StarterHarnessName | null;
   /** Instruction files and surfaces a full setup would adopt into a spec. */
   readonly unspecced: readonly string[];
-  /** `.vigiles/generated.d.ts` / `.vigiles/schema.json` would be created. */
+  /** `.testbud/generated.d.ts` / `.testbud/schema.json` would be created. */
   readonly generated: boolean;
   /** The global plugin install / hook wiring a full setup would run, one line each. */
   readonly installs: readonly string[];
@@ -866,7 +866,7 @@ export function fullSetupFollowUps(
     : [
         "A full setup would also:",
         ...items.map((l) => `  - ${l}`),
-        "Run `npx vigiles init --full` for that (flags such as --no-gha still apply).",
+        "Run `npx testbud init --full` for that (flags such as --no-gha still apply).",
       ];
 }
 
@@ -876,8 +876,8 @@ function gapConfigLine(
   preset: string,
 ): string | null {
   return {
-    missing: `write .vigilesrc.json with your harnesses and "extends": "${preset}" (structural rules fail CI)`,
-    "no-preset": `add "extends": "${preset}" to .vigilesrc.json (structural rules fail CI)`,
+    missing: `write .testbudrc.json with your harnesses and "extends": "${preset}" (structural rules fail CI)`,
+    "no-preset": `add "extends": "${preset}" to .testbudrc.json (structural rules fail CI)`,
     "has-preset": null,
   }[config];
 }
@@ -885,7 +885,7 @@ function gapConfigLine(
 function fullSetupItems(gap: FullSetupGap, preset: string): readonly string[] {
   return [
     gap.workflow
-      ? "create .github/workflows/vigiles.yml (a CI workflow — new CI minutes)"
+      ? "create .github/workflows/testbud.yml (a CI workflow — new CI minutes)"
       : null,
     gapConfigLine(gap.config, preset),
     gap.harnessTest === null
@@ -895,7 +895,7 @@ function fullSetupItems(gap: FullSetupGap, preset: string): readonly string[] {
       ? `write specs for ${String(gap.unspecced.length)} hand-written file(s): ${gap.unspecced.join(", ")}`
       : null,
     gap.generated
-      ? "generate .vigiles/generated.d.ts and .vigiles/schema.json"
+      ? "generate .testbud/generated.d.ts and .testbud/schema.json"
       : null,
     ...gap.installs,
   ].filter((l): l is string => l !== null);
@@ -917,7 +917,7 @@ export type DryRunFacts =
 
 /**
  * What `init --force` does to an existing CI workflow: nothing, swap a removed
- * subcommand for its replacement in place, or regenerate a bare-`npx vigiles`
+ * subcommand for its replacement in place, or regenerate a bare-`npx testbud`
  * workflow. One decision read by the run and by its preview (#797).
  */
 export type WorkflowRewrite =
@@ -934,7 +934,7 @@ export interface SetupDryRunFacts {
   readonly evidence: string | null;
   /** The full setup's additions (ignored for a minimal run). */
   readonly gap: FullSetupGap;
-  /** The `.vigilesrc.json` a full run would write: created, changed, or left. */
+  /** The `.testbudrc.json` a full run would write: created, changed, or left. */
   readonly config: "create" | "update" | "unchanged";
   /** The files the full run's compile step would create or rewrite. */
   readonly compiled: Readonly<{
@@ -945,7 +945,7 @@ export interface SetupDryRunFacts {
   readonly regenerated: boolean;
   /** The rewrite `--force` makes to the existing CI workflow. */
   readonly workflowRewrite: WorkflowRewrite;
-  /** The devDependency a run would add, when nothing declares vigiles. */
+  /** The devDependency a run would add, when nothing declares testbud. */
   readonly addDevDep: string | null;
   /** The skills home each linking harness would get links in. */
   readonly skillHomes: readonly string[];
@@ -953,19 +953,19 @@ export interface SetupDryRunFacts {
   readonly baseline: string | null;
   /** The package step: files it creates, the install it runs. */
   readonly packageStep: PackageStepPreview;
-  /** The settings files that would get vigiles's hook rows, after the install. */
+  /** The settings files that would get testbud's hook rows, after the install. */
   readonly hookFiles: readonly string[];
 }
 
 /** What the package step of a run would do, observed without doing it. */
 export interface PackageStepPreview {
-  /** No `package.json` here: a private one declaring vigiles is created. */
+  /** No `package.json` here: a private one declaring testbud is created. */
   readonly createPackageJson: boolean;
   /** `node_modules/` would be added to `.gitignore`. */
   readonly gitignore: boolean;
   /** The install command it would run, or null when it runs none. */
   readonly install: string | null;
-  /** That command adds vigiles, writing it into package.json. */
+  /** That command adds testbud, writing it into package.json. */
   readonly addsDependency: boolean;
   /** The lockfile that install would create, or null when one exists. */
   readonly lockfile: string | null;
@@ -1007,7 +1007,7 @@ function setupDryRun(
     ? localDryRunItems(facts)
     : fullDryRunItems(facts, preset);
   const head = minimal
-    ? `vigiles is already set up here (found ${facts.evidence ?? "a config"}); \`init\` would add only what is missing:`
+    ? `testbud is already set up here (found ${facts.evidence ?? "a config"}); \`init\` would add only what is missing:`
     : "`init` would:";
   const tail = minimal ? fullSetupFollowUps(facts.gap, preset) : [];
   return [
@@ -1025,8 +1025,8 @@ function fullDryRunItems(
   preset: string,
 ): readonly string[] {
   const configLine = {
-    create: "create .vigilesrc.json (your harnesses and the rule gate)",
-    update: "update .vigilesrc.json (add the missing keys, keep yours)",
+    create: "create .testbudrc.json (your harnesses and the rule gate)",
+    update: "update .testbudrc.json (add the missing keys, keep yours)",
     unchanged: null,
   }[facts.config];
   return [
@@ -1039,7 +1039,7 @@ function fullDryRunItems(
     ),
     ...(facts.regenerated
       ? [
-          "regenerate .vigiles/generated.d.ts and .vigiles/schema.json (overwrites them)",
+          "regenerate .testbud/generated.d.ts and .testbud/schema.json (overwrites them)",
         ]
       : []),
     ...(configLine === null ? [] : [configLine]),
@@ -1049,17 +1049,17 @@ function fullDryRunItems(
 
 /** The preview line for the workflow rewrite `--force` makes, if any. */
 function workflowRewriteLine(rewrite: WorkflowRewrite): readonly string[] {
-  const rel = ".github/workflows/vigiles.yml";
+  const rel = ".github/workflows/testbud.yml";
   switch (rewrite.kind) {
     case "none":
       return [];
     case "subcommand":
       return [
-        `rewrite ${rel} in place: vigiles ${rewrite.sub} → vigiles ${rewrite.replacement} (overwrites it)`,
+        `rewrite ${rel} in place: testbud ${rewrite.sub} → testbud ${rewrite.replacement} (overwrites it)`,
       ];
     case "regenerate":
       return [
-        `regenerate ${rel}: it runs a bare \`npx vigiles\` (overwrites it)`,
+        `regenerate ${rel}: it runs a bare \`npx testbud\` (overwrites it)`,
       ];
   }
 }
@@ -1068,7 +1068,7 @@ function workflowRewriteLine(rewrite: WorkflowRewrite): readonly string[] {
 function packageStepItems(step: PackageStepPreview): readonly string[] {
   return [
     step.createPackageJson
-      ? "create package.json (private, declaring vigiles as a devDependency)"
+      ? "create package.json (private, declaring testbud as a devDependency)"
       : null,
     step.gitignore ? "add node_modules/ to .gitignore" : null,
     step.install === null ? null : `run \`${step.install}\`${addsNote(step)}`,
@@ -1076,9 +1076,9 @@ function packageStepItems(step: PackageStepPreview): readonly string[] {
   ].filter((l): l is string => l !== null);
 }
 
-/** What an install that adds vigiles also writes. */
+/** What an install that adds testbud also writes. */
 function addsNote(step: PackageStepPreview): string {
-  return step.addsDependency ? " (it adds vigiles to package.json)" : "";
+  return step.addsDependency ? " (it adds testbud to package.json)" : "";
 }
 
 /** The writes even a minimal re-run makes: skill links, a missing devDependency, the baseline. */
@@ -1087,14 +1087,14 @@ function localDryRunItems(facts: SetupDryRunFacts): readonly string[] {
     ...packageStepItems(facts.packageStep),
     ...facts.hookFiles.map(
       (f) =>
-        `write vigiles's hook rows into ${f} (once the install put dist/hook-entry.js on disk)`,
+        `write testbud's hook rows into ${f} (once the install put dist/hook-entry.js on disk)`,
     ),
     ...facts.skillHomes.map(
-      (h) => `link vigiles's shipped skills into ${h} (the missing ones)`,
+      (h) => `link testbud's shipped skills into ${h} (the missing ones)`,
     ),
     ...(facts.addDevDep === null
       ? []
-      : [`add vigiles@${facts.addDevDep} to devDependencies in package.json`]),
+      : [`add testbud@${facts.addDevDep} to devDependencies in package.json`]),
     ...(facts.baseline === null
       ? []
       : [`record the always-loaded baseline in ${facts.baseline}`]),

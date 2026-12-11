@@ -1,11 +1,11 @@
 /**
- * Reading an eval REPORT — the free half of `vigiles/eval`.
+ * Reading an eval REPORT — the free half of `testbud/eval`.
  *
- * `vigiles/eval` is the door of the moment you measure: the `paid_*` runners
+ * `testbud/eval` is the door of the moment you measure: the `paid_*` runners
  * produce a report and these read it. None of them spends anything; the `paid_`
  * prefix, not the door, is what marks a call that can bill you.
  *
- * Folded from eleven helpers to a few (vigiles v50):
+ * Folded from eleven helpers to a few (testbud v50):
  *
  *   - `compare(report, baseline, arm)` — per metric, the gap and whether it
  *     clears the noise floor. Replaces `compareArms`, `improvement`,

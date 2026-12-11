@@ -1,6 +1,6 @@
 /**
  * #281 — under `bundles: "all"`, a nested bundle's untested-surface check must
- * (1) resolve `include` from the directory that holds `.vigilesrc.json`, and
+ * (1) resolve `include` from the directory that holds `.testbudrc.json`, and
  * (2) print, and annotate, the finding at a path that exists from that directory.
  * Both halves: the centralized test credits the plugin skill, AND a plugin skill
  * with no test is still reported — at its repo-relative path.
@@ -50,7 +50,7 @@ const annotated = (out: string): string[] =>
 beforeEach(() => {
   dir = makeTmpDir();
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       harnesses: { [MD_HARNESS]: {} },
       bundles: "all",
@@ -109,7 +109,7 @@ test("a ROOT-relative exclude does not alias into a nested bundle (#281, same fr
   // `skills/lonely` names a path at the repo root, where nothing lives. Globbed
   // from inside `plugins/p` it would silently drop `plugins/p/skills/lonely`.
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       harnesses: { [MD_HARNESS]: {} },
       bundles: "all",

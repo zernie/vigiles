@@ -1,4 +1,4 @@
-<!-- vigiles-disable require-instructions-spec -->
+<!-- testbud-disable require-instructions-spec -->
 
 # CLAUDE.md
 

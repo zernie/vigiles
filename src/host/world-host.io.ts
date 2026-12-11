@@ -29,7 +29,7 @@ const readAt = (dir: string, rel: string): string | undefined => {
 export const worldHost: WorldHost = {
   cwd: () => process.cwd(),
   agentVersion: (binary) => {
-    // vigiles:free-tier — `--version` prints and exits; no model is reached.
+    // testbud:free-tier — `--version` prints and exits; no model is reached.
     const out = spawnSync(binary, ["--version"], { encoding: "utf-8" });
     return typeof out.stdout === "string" ? out.stdout.trim() : "";
   },

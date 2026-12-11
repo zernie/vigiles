@@ -47,7 +47,7 @@ let dir: string;
 beforeAll(() => {
   dir = makeTmpDir("lazy-providers");
   mkdirSync(join(dir, "node_modules"), { recursive: true });
-  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"), "dir");
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"), "dir");
   writeFileSync(
     join(dir, "package.json"),
     `{ "name": "lazy-fixture", "private": true, "type": "module" }\n`,
@@ -62,7 +62,7 @@ function writeHook(name: string, needs: string, body: string): string {
   const rel = `${name}.hook.mjs`;
   writeFileSync(
     join(dir, rel),
-    `import { experimental_defineHook, deny, allow, dangerously } from "vigiles/hook";
+    `import { experimental_defineHook, deny, allow, dangerously } from "testbud/hook";
 export default experimental_defineHook({
   on: "PreToolUse",
   needs: [${needs}],

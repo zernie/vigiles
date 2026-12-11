@@ -3,10 +3,10 @@ import type { AuditReport } from "./schema";
 /** Dev/fallback fixture — shown by `npm run dev` and if the CLI hasn't injected data. */
 export const SAMPLE: AuditReport = {
   meta: {
-    schemaVersion: 6,
-    tool: "vigiles",
+    schemaVersion: 7,
+    tool: "testbud",
     kind: "audit",
-    vigilesVersion: "0.0.0",
+    testbudVersion: "0.0.0",
     harness: "claude-code",
     dir: "my-plugin",
   },
@@ -47,7 +47,7 @@ export const SAMPLE: AuditReport = {
         score: 88,
         weight: 1,
         advisory: true,
-        findings: ["4 surfaces with no vigiles harness (deterministic, free)"],
+        findings: ["4 surfaces with no testbud harness (deterministic, free)"],
       },
       // The THIRD state, in the sample on purpose: a deterministic read never
       // asks whether a skill fires, so the ring says so rather than reporting an
@@ -60,7 +60,7 @@ export const SAMPLE: AuditReport = {
         notMeasured: true,
         findings: [
           "4 surfaces whose firing was never measured",
-          "not measured — run `npx vigiles audit` interactively to measure, or add a `*.eval.mjs` (`paid_measureTriggerRate`, vigiles/eval)",
+          "not measured — run `npx testbud audit` interactively to measure, or add a `*.eval.mjs` (`paid_measureTriggerRate`, testbud/eval)",
         ],
       },
     ],
@@ -106,11 +106,11 @@ export const SAMPLE: AuditReport = {
     unevaluated: 4,
   },
   adoptable: {
-    createAllCommand: "npx vigiles init",
+    createAllCommand: "npx testbud init",
     surfaces: [
       {
         path: "packages/api/CLAUDE.md",
-        command: "npx vigiles init --target=packages/api/CLAUDE.md",
+        command: "npx testbud init --target=packages/api/CLAUDE.md",
       },
     ],
   },

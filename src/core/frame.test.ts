@@ -158,25 +158,25 @@ describe("findProjectRoot: where a command's root is", () => {
     assert.equal(findProjectRoot("/r/src/core", fs("/r/.git")), "/r");
   });
 
-  it("is the nearest directory with .vigilesrc.json inside the work tree", () => {
+  it("is the nearest directory with .testbudrc.json inside the work tree", () => {
     const exists = fs(
       "/r/.git",
-      "/r/.vigilesrc.json",
-      "/r/pkg/.vigilesrc.json",
+      "/r/.testbudrc.json",
+      "/r/pkg/.testbudrc.json",
     );
     assert.equal(findProjectRoot("/r/pkg/src", exists), "/r/pkg");
     assert.equal(findProjectRoot("/r/docs", exists), "/r");
   });
 
   it("never reads a config above the work tree", () => {
-    const exists = fs("/home/.vigilesrc.json", "/home/r/.git");
+    const exists = fs("/home/.testbudrc.json", "/home/r/.git");
     assert.equal(findProjectRoot("/home/r/src", exists), "/home/r");
   });
 
   it("outside any checkout, is the nearest config's directory, else the start", () => {
     assert.equal(findProjectRoot("/tmp/x/y", fs()), "/tmp/x/y");
     assert.equal(
-      findProjectRoot("/tmp/x/y", fs("/tmp/x/.vigilesrc.json")),
+      findProjectRoot("/tmp/x/y", fs("/tmp/x/.testbudrc.json")),
       "/tmp/x",
     );
   });
@@ -199,7 +199,7 @@ describe("rebaseArg: a typed path, re-anchored at the project root", () => {
 
   it("typed AT the root, a path is left exactly as typed", () => {
     // `./x`, a glob, a typo: the message must quote what the user wrote.
-    for (const typed of ["./x.md", ".vigiles/hooks/*", "nonexistent/typo.json"])
+    for (const typed of ["./x.md", ".testbud/hooks/*", "nonexistent/typo.json"])
       assert.equal(rebaseArg(typed, "/r", "/r"), typed);
   });
 

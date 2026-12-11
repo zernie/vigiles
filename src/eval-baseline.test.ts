@@ -101,7 +101,7 @@ test("diffReports flags a significant drop as a regression", () => {
   assert.ok((diff.regressions[0]?.comparison.delta ?? 0) < 0);
 });
 
-// vigiles#416: every trial agreeing gave se = 0 and the gate read 3/3 → 0/3 as
+// testbud#416: every trial agreeing gave se = 0 and the gate read 3/3 → 0/3 as
 // an exact drop. On a 0/1 metric the decision is the Wilson verdict.
 test("diffReports: 3/3 → 0/3 on a 0/1 metric is unchanged, 10/10 → 0/10 regresses", () => {
   const tally = (k: number, n: number): MetricStat => ({

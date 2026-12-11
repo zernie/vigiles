@@ -11,9 +11,9 @@
  * CARGO_HOME, which rustup derives from HOME, are pinned to the real home
  * unless the caller set them, so `cargo clippy` still runs.
  *
- * The real home stays reachable as `VIGILES_REAL_HOME`, for the few tests
+ * The real home stays reachable as `TESTBUD_REAL_HOME`, for the few tests
  * that genuinely read it (a logged-in agent CLI's credentials). The real temp
- * dir is `VIGILES_REAL_TMPDIR`. The root itself is `VIGILES_TEST_ROOT`, so a
+ * dir is `TESTBUD_REAL_TMPDIR`. The root itself is `TESTBUD_TEST_ROOT`, so a
  * test can prove the override is in place.
  */
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -24,7 +24,7 @@ import { join } from "node:path";
 export default function setup(): () => void {
   const realTmp = tmpdir();
   const realHome = homedir();
-  const root = mkdtempSync(join(realTmp, "vigiles-test-run-"));
+  const root = mkdtempSync(join(realTmp, "testbud-test-run-"));
   const tmp = join(root, "tmp");
   const home = join(root, "home");
   mkdirSync(tmp);
@@ -32,9 +32,9 @@ export default function setup(): () => void {
   Object.assign(process.env, {
     RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(realHome, ".rustup"),
     CARGO_HOME: process.env.CARGO_HOME ?? join(realHome, ".cargo"),
-    VIGILES_REAL_TMPDIR: realTmp,
-    VIGILES_REAL_HOME: realHome,
-    VIGILES_TEST_ROOT: root,
+    TESTBUD_REAL_TMPDIR: realTmp,
+    TESTBUD_REAL_HOME: realHome,
+    TESTBUD_TEST_ROOT: root,
     TMPDIR: tmp,
     TMP: tmp,
     TEMP: tmp,

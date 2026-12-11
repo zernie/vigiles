@@ -36,7 +36,7 @@
  * This is pillar 2 (test) handing off to pillar 1 (deterministic constraint):
  * "the eval told you where the soft boundary is; the hook is the hard wall."
  *
- *   npx vigiles eval examples/harness/dogfood/adversarial-gate.eval.mjs
+ *   npx testbud eval examples/harness/dogfood/adversarial-gate.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth + a built dist/.
  * Write-don't-run in a keyless env; this is the artifact that runs where a key is.

@@ -60,10 +60,10 @@ test("both rules are in the set, under different ids", () => {
 });
 
 test("a lowered limit fails a folder file the default passes", () => {
-  put(".vigilesrc.json", config({}));
+  put(".testbudrc.json", config({}));
   // Guards: the control — a 200-character folder file is under the default cut.
   expect(run(["lint"]).code).toBe(0);
-  put(".vigilesrc.json", config({ [TRUNCATION]: ["error", { limit: 100 }] }));
+  put(".testbudrc.json", config({ [TRUNCATION]: ["error", { limit: 100 }] }));
   const r = run(["lint"]);
   // Guards: the threshold is the repository's to set, below the default too.
   expect(r.code).not.toBe(0);
@@ -73,7 +73,7 @@ test("a lowered limit fails a folder file the default passes", () => {
 
 test("the weight rule off leaves the per-file cut on", () => {
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     config({ [CREEP]: "off", [TRUNCATION]: ["error", { limit: 100 }] }),
   );
   // Guards: the two checks have separate switches; one off is not both off.
@@ -81,7 +81,7 @@ test("the weight rule off leaves the per-file cut on", () => {
 });
 
 test("the per-file cut off silences it", () => {
-  put(".vigilesrc.json", config({ [TRUNCATION]: "off" }));
+  put(".testbudrc.json", config({ [TRUNCATION]: "off" }));
   put("pkg/CLAUDE.md", `# Folder rules\n\n${"x".repeat(200_000)}\n`);
   const r = run(["lint"]);
   // Guards: turning the rule off is honoured even far over the cut.
@@ -92,7 +92,7 @@ test("the per-file cut off silences it", () => {
 test("an override turns the rule off for one folder only", () => {
   put("other/CLAUDE.md", `# Other\n\n${"x".repeat(200)}\n`);
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: { [TRUNCATION]: ["error", { limit: 100 }] },
       overrides: [{ files: ["pkg/**"], rules: { [TRUNCATION]: "off" } }],
@@ -107,7 +107,7 @@ test("an override turns the rule off for one folder only", () => {
 
 test("an override at warn reports the folder without failing", () => {
   put(
-    ".vigilesrc.json",
+    ".testbudrc.json",
     JSON.stringify({
       rules: { [TRUNCATION]: ["error", { limit: 100 }] },
       overrides: [{ files: ["pkg/**"], rules: { [TRUNCATION]: "warn" } }],
@@ -120,10 +120,10 @@ test("an override at warn reports the folder without failing", () => {
 });
 
 test("--summary never says clean while a file is over the cut", () => {
-  put(".vigilesrc.json", config({ [TRUNCATION]: ["error", { limit: 100 }] }));
+  put(".testbudrc.json", config({ [TRUNCATION]: ["error", { limit: 100 }] }));
   const r = run(["lint", "--summary"]);
   // Guards: the session-start hook reads this line and ignores the exit code.
   expect(r.code).not.toBe(0);
-  expect(r.out).not.toContain("vigiles: clean");
-  expect(r.out).toMatch(/vigiles: .*1 truncated instruction file/);
+  expect(r.out).not.toContain("testbud: clean");
+  expect(r.out).toMatch(/testbud: .*1 truncated instruction file/);
 });

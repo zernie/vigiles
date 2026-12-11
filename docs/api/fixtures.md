@@ -1,4 +1,4 @@
-# `vigiles/fixtures`
+# `testbud/fixtures`
 
 > **Beta.** Usable, but may change in a minor release; see [STABILITY.md](../../STABILITY.md).
 
@@ -7,10 +7,10 @@ services. Nothing here calls a model.
 
 **For:** test authors who need a harness run to talk to something safe: a stubbed
 `gh`, or a throwaway Postgres. This is setup, not assertion; the checks live in
-[`vigiles`](https://zernie.github.io/vigiles/api/) and the runners in
-[`vigiles/eval`](eval.md).
+[`testbud`](https://zernie.github.io/testbud/api/) and the runners in
+[`testbud/eval`](eval.md).
 
-Signatures are in the [generated API reference](https://zernie.github.io/vigiles/api/).
+Signatures are in the [generated API reference](https://zernie.github.io/testbud/api/).
 Depth: [stubbing a CLI and disposable services](../evals.md#stubbing-a-cli-the-agent-calls-experimental_stub).
 
 ## Typical tasks
@@ -21,8 +21,8 @@ A stub answers per invocation, by rules over the argv. A call no rule answers
 fails the eval.
 
 ```ts
-import { defineEval } from "vigiles";
-import { experimental_stub } from "vigiles/fixtures";
+import { defineEval } from "testbud";
+import { experimental_stub } from "testbud/fixtures";
 
 const { rest } = experimental_stub;
 const gh = experimental_stub("gh", [
@@ -61,14 +61,14 @@ as its third argument and counts answered calls only.
 ### Run a disposable service
 
 Start it, use it, and tear it down in a `finally`. This starts a Docker
-container and is the only isolation vigiles provides, so run it somewhere
+container and is the only isolation testbud provides, so run it somewhere
 disposable. Read [the safety note](../evals.md#safety-read-this-before-running-r3) first.
 
 ```ts
 import {
   experimental_startServices,
   experimental_dockerRuntime,
-} from "vigiles/fixtures";
+} from "testbud/fixtures";
 
 const svc = await experimental_startServices(
   {

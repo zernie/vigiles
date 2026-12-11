@@ -1,5 +1,5 @@
 /**
- * The hook rows `vigiles init` writes into `.claude/settings.json` (#751), as
+ * The hook rows `testbud init` writes into `.claude/settings.json` (#751), as
  * pure data: the protocol spreads them in, and the layout carries them, so the
  * scan recognises a row where the protocol (which merges settings files)
  * cannot be loaded.

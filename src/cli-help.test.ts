@@ -2,7 +2,7 @@
  * The top-level help, asserted as a CONTRACT rather than eyeballed.
  *
  * Two of these assertions exist because the old help failed them. It described `audit`
- * with "NOT a CI step — use `vigiles lint` in CI" — a sentence that says what a command
+ * with "NOT a CI step — use `testbud lint` in CI" — a sentence that says what a command
  * ISN'T, which is a description admitting it failed; deleting that sentence was the
  * checkable success criterion of the 2026-08-18 rewrite, and this test is what keeps it
  * deleted. And the module docblock listed four of the eight verbs, having quietly stopped
@@ -30,7 +30,7 @@ test("every user-facing verb appears in the grouped help exactly once", () => {
   ]) {
     const hits = help
       .split("\n")
-      .filter((l) => l.trimStart().startsWith(`vigiles ${verb} `));
+      .filter((l) => l.trimStart().startsWith(`testbud ${verb} `));
     assert.equal(
       hits.length,
       1,
@@ -47,7 +47,7 @@ test("the four checkers are grouped by whether they READ or RUN", () => {
     "both group headings must be present, read before run",
   );
   const between = (a: number, b: number, verb: string) => {
-    const at = help.indexOf(`vigiles ${verb} `, a);
+    const at = help.indexOf(`testbud ${verb} `, a);
     assert.ok(at > a && at < b, `\`${verb}\` must sit inside its own group`);
   };
   between(read, run, "audit");
@@ -69,7 +69,7 @@ test("per-verb flag detail stays OUT of the top-level list", () => {
   assert.doesNotMatch(
     help,
     /--no-html/,
-    "flag detail belongs in `vigiles <verb> --help`",
+    "flag detail belongs in `testbud <verb> --help`",
   );
-  assert.match(help, /Flags live in `vigiles <command> --help`/);
+  assert.match(help, /Flags live in `testbud <command> --help`/);
 });

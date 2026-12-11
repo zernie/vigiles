@@ -72,7 +72,7 @@ function traceOf(stdout: string): Trace {
 
 // The real capture from codex-cli 0.139.0 (see eval.test.ts): the command is
 // wrapped in `/bin/bash -lc "…"`, which the parser reads through.
-const REAL_READ = `/bin/bash -lc "sed -n '1,220p' /tmp/cxreal/.codex/skills/vigiles-marker/SKILL.md"`;
+const REAL_READ = `/bin/bash -lc "sed -n '1,220p' /tmp/cxreal/.codex/skills/testbud-marker/SKILL.md"`;
 
 describe("ToolCall.shell", () => {
   test("a command_execution carries its command as the shell fact", () => {
@@ -96,9 +96,9 @@ describe("Trace.skills — a SKILL.md read is an activation", () => {
     const t = traceOf(stream(REAL_READ));
     assert.deepEqual(t.skills, {
       observable: true,
-      fired: [{ id: "vigiles-marker", isError: false, resultText: "" }],
+      fired: [{ id: "testbud-marker", isError: false, resultText: "" }],
     });
-    assert.equal(skill("vigiles-marker").eval(t).verdict, "pass");
+    assert.equal(skill("testbud-marker").eval(t).verdict, "pass");
     assert.equal(skill("other").eval(t).verdict, "fail");
   });
 

@@ -10,7 +10,7 @@
  * adapter LABELS what the domain already found. If that inverts — if shipping
  * an adapter starts reading `.cursor/rules` in every user's repository, or a
  * surface no adapter declared becomes invisible — the audit grades a set of
- * files nobody chose, and the grade is about vigiles rather than about the
+ * files nobody chose, and the grade is about testbud rather than about the
  * repo. `claims(path)` was designed for this; `detect` was not, and until
  * 2026-09-21 it took a `root` and reached for `node:fs` itself, right beside
  * the method whose docblock explains why that is wrong.
@@ -151,7 +151,7 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
           askedHome.push(p);
           return null;
         },
-        repoDependsOnVigiles: true,
+        repoDependsOnTestbud: true,
         vendoredSkillNames: [],
       });
       for (const path of askedRepo) {
@@ -167,13 +167,13 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
 
     it("advisories() is a pure function of its reader — nothing found means nothing claimed about this install", () => {
       // The complementary half: given a reader that finds nothing AND a repo
-      // that does not depend on vigiles, no advisory may be invented. This is
+      // that does not depend on testbud, no advisory may be invented. This is
       // what stops an adapter printing machine-state chatter into every audit.
       const silent = {
         repo: () => null,
         repoLink: () => null,
         home: () => null,
-        repoDependsOnVigiles: false,
+        repoDependsOnTestbud: false,
         vendoredSkillNames: [] as readonly string[],
       };
       const once = adapter.advisories(silent);
@@ -532,7 +532,7 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
         // 2. Idempotence is conditional on `managedBy`: a command that does
         //    not mention the hook source is APPENDED, not replaced — which is
         //    exactly what keeps a user's own hand-written hooks intact.
-        const ref = ".vigiles/hooks/probe.mjs";
+        const ref = ".testbud/hooks/probe.mjs";
         const compiled = {
           PreToolUse: [
             { hooks: [{ type: "command", command: `node ${ref}` }] },
@@ -556,12 +556,12 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
         // just one table deeper, and the round-trip check passes for any shape
         // because a codec does not know what a shape means.
         //
-        // What DOES distinguish them is that vigiles emits the same
+        // What DOES distinguish them is that testbud emits the same
         // registration twice, by two different routes — the block a human
         // pastes (`registration`) and the block `install` merges into the
         // settings file (`mergeRegistrations`) — and if those disagree, one of
         // the two is a hook the harness will not run. Nothing compared them.
-        const ref = ".vigiles/hooks/probe.mjs";
+        const ref = ".testbud/hooks/probe.mjs";
         const command = `node ${ref}`;
         const pasted = adapter.hookProtocol.registration(
           "PreToolUse",
@@ -580,7 +580,7 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
         // The other half, and the one that would make a silent data-loss bug:
         // "idempotent" is satisfied by a merge that throws the existing file
         // away every time.
-        const ref = ".vigiles/hooks/probe.mjs";
+        const ref = ".testbud/hooks/probe.mjs";
         const compiled = {
           PreToolUse: [
             { hooks: [{ type: "command", command: `node ${ref}` }] },
@@ -592,7 +592,7 @@ describe.each(IMPLEMENTATIONS.map((a) => [a.name, a] as const))(
           {
             PreToolUse: [{ hooks: [{ type: "command", command: "their.sh" }] }],
           },
-          ".vigiles/hooks/theirs.mjs",
+          ".testbud/hooks/theirs.mjs",
         );
         expect(JSON.stringify(alsoTheirs)).toContain("their.sh");
         expect(JSON.stringify(alsoTheirs)).toContain(ref);
@@ -686,7 +686,7 @@ describe.each(
       if (!adapter.shellHooks)
         throw new Error("filtered to shell-hook adapters");
       const { hookProtocol } = adapter;
-      const ref = ".vigiles/hooks/probe.mjs";
+      const ref = ".testbud/hooks/probe.mjs";
       const command = `node ${ref}`;
       for (const onFailure of ["block", "continue"] as const) {
         const pasted = hookProtocol.registration(

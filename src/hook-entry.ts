@@ -2,7 +2,7 @@
  * `dist/hook-entry.js <harness> <kind>` — the process a repo's OWN hooks config
  * runs on an edit or at session start, as
  *
- *     node "$CLAUDE_PROJECT_DIR"/node_modules/vigiles/dist/hook-entry.js claude-code pre-edit || true
+ *     node "$CLAUDE_PROJECT_DIR"/node_modules/testbud/dist/hook-entry.js claude-code pre-edit || true
  *
  * and the one the plugin's dispatcher (`hooks/run.sh`) runs from the
  * repository's own install. A file under `dist/`: not a CLI verb and not a
@@ -16,7 +16,7 @@
  *   so the row's `|| true` can never erase a gate. stdout carries that ONE JSON
  *   line and nothing else: compile and generate-types write to stderr.
  * - An unknown harness or kind exits 0 with one stderr line: a hooks config
- *   written by a NEWER vigiles never blocks an older one.
+ *   written by a NEWER testbud never blocks an older one.
  * - Its own failure (stdin it cannot read, a throw, an invalid config) exits 1
  *   with one stderr line naming the fix. Never 2: a failure is not a verdict.
  *
@@ -88,9 +88,9 @@ class EntryFailure extends Error {
   }
 }
 
-const REINSTALL = "reinstall vigiles (npm ci), or report the line above";
+const REINSTALL = "reinstall testbud (npm ci), or report the line above";
 const CONFIG_FIX =
-  "if it names .vigilesrc.json, correct that file (npx vigiles lint lists every problem); otherwise reinstall vigiles";
+  "if it names .testbudrc.json, correct that file (npx testbud lint lists every problem); otherwise reinstall testbud";
 
 interface Answer {
   readonly stdout: string;
@@ -98,7 +98,7 @@ interface Answer {
   readonly code: 0 | 1;
 }
 
-/** What argv asks for: a hook this vigiles runs, or one it skips. */
+/** What argv asks for: a hook this testbud runs, or one it skips. */
 type Target =
   | {
       readonly kind: "run";
@@ -128,7 +128,7 @@ const isHarnessName = (value: string): value is HarnessName =>
 /** A hook this version does not run: one line, and exit 0 (forward skew). */
 const skip = (what: string): Target => ({
   kind: "skip",
-  line: `vigiles: hook-entry ${what}; skipped (if the hooks config is newer than vigiles, upgrade vigiles).`,
+  line: `testbud: hook-entry ${what}; skipped (if the hooks config is newer than testbud, upgrade testbud).`,
 });
 
 /** The `<harness> <kind>` arguments, resolved against what this version runs. */
@@ -169,7 +169,7 @@ async function runTarget(
     const fix = e instanceof EntryFailure ? e.fix : REINSTALL;
     const why = e instanceof Error ? e.message : String(e);
     const line = oneLine(
-      `vigiles: hook-entry ${target.name} ${target.hook} failed — ${bare(why)}. Fix: ${fix}.`,
+      `testbud: hook-entry ${target.name} ${target.hook} failed — ${bare(why)}. Fix: ${fix}.`,
     );
     return { stdout: "", stderr: `${line}\n`, code: 1 };
   }
@@ -190,7 +190,7 @@ async function runKind(
   if (event.kind === "malformed") {
     throw new EntryFailure(
       `the hook event could not be read: ${event.why}`,
-      "upgrade vigiles if the harness is newer; otherwise report it",
+      "upgrade testbud if the harness is newer; otherwise report it",
     );
   }
   const root = runtimeRoot(event, process.env, process.cwd());
@@ -294,13 +294,13 @@ function runCli(root: string, args: readonly string[]): void {
 }
 
 /**
- * The one-line lint summary at session start, for a project that uses vigiles.
+ * The one-line lint summary at session start, for a project that uses testbud.
  * SessionStart stdout reaches the agent's context, so when the summary cannot
- * be produced (an invalid `.vigilesrc.json`, say) the reason goes there too.
+ * be produced (an invalid `.testbudrc.json`, say) the reason goes there too.
  */
 async function sessionStart(root: string): Promise<string> {
-  const { usesVigiles } = await editHook();
-  if (!usesVigiles(readFile(resolve(root, "package.json")))) return "";
+  const { usesTestbud } = await editHook();
+  if (!usesTestbud(readFile(resolve(root, "package.json")))) return "";
   const run = spawnSync(process.execPath, [CLI, "lint", "--summary"], {
     cwd: root,
     encoding: "utf-8",
@@ -310,7 +310,7 @@ async function sessionStart(root: string): Promise<string> {
   if (summary !== "") return `${summary}\n`;
   if (run.status === 0) return "";
   const why = oneLine(run.stderr.trim().split("\n").at(-1) ?? "");
-  const line = `vigiles: the lint summary could not run — ${why} (run npx vigiles lint to see it)`;
+  const line = `testbud: the lint summary could not run — ${why} (run npx testbud lint to see it)`;
   return `${line}\n`;
 }
 
@@ -325,7 +325,7 @@ async function main(): Promise<void> {
 void main().catch((e: unknown) => {
   const why = e instanceof Error ? e.message : String(e);
   const line = oneLine(
-    `vigiles: hook-entry failed — ${why}. Fix: ${REINSTALL}.`,
+    `testbud: hook-entry failed — ${why}. Fix: ${REINSTALL}.`,
   );
   process.stderr.write(`${line}\n`, () => process.exit(1));
 });

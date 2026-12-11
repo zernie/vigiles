@@ -1,5 +1,5 @@
 /**
- * `vigiles compile` hands a subagent spec the SAME verify options it hands an
+ * `testbud compile` hands a subagent spec the SAME verify options it hands an
  * instruction file — the config's `catalogOnly` and `linters` (#351). A
  * subagent's `enforce()` used to be verified with no options at all, so
  * `"catalogOnly": true` was ignored for it and the linter config was read.
@@ -28,7 +28,7 @@ function project(config: Readonly<Record<string, unknown>>): string {
     'export default [{ rules: { "no-unused-vars": "error" } }];\n',
   );
   dirs.push(dir);
-  writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify(config));
+  writeFileSync(join(dir, ".testbudrc.json"), JSON.stringify(config));
   writeFileSync(
     join(dir, "worker.md.spec.ts"),
     `import { experimental_agent, enforce } from ${JSON.stringify(SPEC)};\n` +

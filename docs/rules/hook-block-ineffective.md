@@ -74,7 +74,7 @@ The detector is **conservative by design** — default severity is `warn`, never
   harness-neutral (same `core ⊄ adapter` pattern as `verifyHookEvents`). Absent ⇒
   the check doesn't run for that harness.
 
-Same detector used by `vigiles audit` (`scan`) and the `hook-block-ineffective`
+Same detector used by `testbud audit` (`scan`) and the `hook-block-ineffective`
 lint rule — one detector, two callers, no drift.
 
 ## Configuration
@@ -87,7 +87,7 @@ lint rule — one detector, two callers, no drift.
 
 | Value              | Behavior                                                      |
 | ------------------ | ------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a false-confidence block |
+| `"error"`          | `testbud lint` exits non-zero (2) on a false-confidence block |
 | `"warn"` (default) | Prints a warning, exits 0                                     |
 | `false`            | Skip the check                                                |
 
@@ -109,7 +109,7 @@ footgun the compiled-hooks design makes **unrepresentable**:
 - The role (`experimental_defineHook` / `experimental_definePromptGate` / `experimental_defineStopGate`) constrains
   which events can carry a block decision — a category mistake is a `tsc` error.
 
-Rewriting the hook as a **compiled hook** (`vigiles/hook`) is the durable
+Rewriting the hook as a **compiled hook** (`testbud/hook`) is the durable
 solution. See [docs/compiled-hooks.md](../compiled-hooks.md).
 
 ## See also

@@ -6,7 +6,7 @@
  * groups a harness's five port implementations plus a `detect` predicate, so
  * **adding a harness is writing one object** — `codexAdapter`, `geminiAdapter`,
  * `myHarnessAdapter` — not editing the core. The library stays import-named
- * (`import { claudeCodeAdapter } from "vigiles/harness/claude-code"`); the bundle is the
+ * (`import { claudeCodeAdapter } from "testbud/harness/claude-code"`); the bundle is the
  * thing the CLI auto-detects and the conformance kit checks.
  *
  * See `docs/authoring-an-adapter.md` (third-party guide) and
@@ -22,7 +22,7 @@ import type { HarnessTestDriver } from "./harness-driver.js";
 import type { HarnessLiveDriver } from "./live-driver.js";
 
 /**
- * Which vigiles pillars/tiers a harness can drive — the capability matrix made
+ * Which testbud pillars/tiers a harness can drive — the capability matrix made
  * executable (see `docs/harnesses.md`).
  *
  * 🔴 KEPT AS A TYPE, NOT AS A FIELD. The flags used to sit in a nested
@@ -118,7 +118,7 @@ export interface AdapterBase {
    * 🔴 IT TAKES A PREDICATE, NOT A ROOT, and that is the same rule `claims`
    * follows one docblock down. `detect(root: string)` handed every adapter a
    * directory and `node:fs`: an adapter could enumerate anything under it, so
-   * registering an adapter COULD change what vigiles reads in someone's
+   * registering an adapter COULD change what testbud reads in someone's
    * repository — the exact inversion `claims` exists to prevent, sitting
    * unnoticed beside it. With `exists` injected, an adapter can ask about a
    * path and nothing else, and the domain decides what asking means. It also
@@ -137,7 +137,7 @@ export interface AdapterBase {
    * 🔴 THE POINT OF THIS METHOD IS WHAT IT CANNOT DO. It takes a path and
    * returns a boolean: no root, no filesystem, no enumeration. An adapter can
    * therefore LABEL a surface the domain already found and nothing else —
-   * **registering a new adapter cannot make vigiles read more in anyone's
+   * **registering a new adapter cannot make testbud read more in anyone's
    * repository.** The rejected alternative was each adapter DECLARING roots for
    * the audit to walk, which inverts that: shipping a Cursor adapter would start
    * reading `.cursor/rules` in every user's repo, and a surface no adapter
@@ -176,7 +176,7 @@ export interface AdapterBase {
    * 🔴 IT TAKES A READER, NOT A ROOT — the same bound as `detect(exists)` one
    * docblock up, for the same reason: handed a root, an adapter could enumerate
    * anything in the repository, and registering an adapter would change what
-   * vigiles reads. {@link InstallReader.repo} answers only for paths this
+   * testbud reads. {@link InstallReader.repo} answers only for paths this
    * adapter `claims`, which `adapter-properties.test.ts` asserts.
    */
   advisories(read: InstallReader): readonly string[];
@@ -187,7 +187,7 @@ export interface AdapterBase {
  *
  * Built by the DOMAIN and handed in, so the adapter holds no filesystem. The two
  * plain FACTS are here rather than as reads because the shipped checks need them
- * from files NO adapter claims (`package.json`, and vigiles's own package inside
+ * from files NO adapter claims (`package.json`, and testbud's own package inside
  * `node_modules`) — an unclaimed read is exactly what the bound forbids, so the
  * domain reads them once and passes the answer.
  *
@@ -214,9 +214,9 @@ export interface InstallReader {
    * it feeds is advisory-only.
    */
   readonly home: (homeRelative: string) => string | null;
-  /** Does this repo take a dependency on vigiles? (From `package.json`, unclaimed.) */
-  readonly repoDependsOnVigiles: boolean;
-  /** Skill names vigiles ships inside its own installed package, if it is installed. */
+  /** Does this repo take a dependency on testbud? (From `package.json`, unclaimed.) */
+  readonly repoDependsOnTestbud: boolean;
+  /** Skill names testbud ships inside its own installed package, if it is installed. */
   readonly vendoredSkillNames: readonly string[];
 }
 
@@ -311,7 +311,7 @@ export type TestingPorts =
        */
       readonly harnessTestDriver: () => Promise<HarnessTestDriver>;
       /**
-       * The EXECUTING tiers' driver: how vigiles drives this harness against a
+       * The EXECUTING tiers' driver: how testbud drives this harness against a
        * REAL model on the user's own credentials — which eval transport, how
        * firing shows in the trace, whether a model is reachable and on whose
        * bill, and whether the probe may stub the skill bodies. See

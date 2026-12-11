@@ -70,7 +70,7 @@ test("generateHarness emits a registry, an AgentName union, and per-edge checks"
     'const _edge_0: KnownAgentName<"planner", AgentName, "ship"> = true;',
   );
   // the public spec import (default)
-  expect(r.gen).toContain('from "vigiles/spec"');
+  expect(r.gen).toContain('from "testbud/spec"');
 });
 
 test("the spec import is overridable (for the in-repo dogfood)", () => {
@@ -295,7 +295,7 @@ test("loadHarnessModel turns agents into entries and railways into edges", async
 // ---------------------------------------------------------------------------
 // tsc smoke — a CLEAN registry compiles, a DANGLING one is rejected naming ghost
 //
-// The fixture lives UNDER the repo root so `vigiles/spec` (self-reference) and
+// The fixture lives UNDER the repo root so `testbud/spec` (self-reference) and
 // the gen file's `*.spec.ts` imports resolve. Dogfoods the example-railway
 // shape (planner → implementer, fixer recovery, reporter onError).
 // ---------------------------------------------------------------------------
@@ -329,7 +329,7 @@ const TSCONFIG = JSON.stringify(
   2,
 );
 
-const PLANNER = `import { experimental_agent } from "vigiles/spec";\nconst { result } = experimental_agent;
+const PLANNER = `import { experimental_agent } from "testbud/spec";\nconst { result } = experimental_agent;
 export default experimental_agent({
   name: "planner",
   description: "Break the request into an ordered plan. Dispatch first.",
@@ -337,7 +337,7 @@ export default experimental_agent({
   output: result({ steps: "string[]" }, { reason: "string" }),
 });
 `;
-const IMPLEMENTER = `import { experimental_agent } from "vigiles/spec";\nconst { result } = experimental_agent;
+const IMPLEMENTER = `import { experimental_agent } from "testbud/spec";\nconst { result } = experimental_agent;
 export default experimental_agent({
   name: "implementer",
   description: "Implement the plan and prove the build passes.",
@@ -345,14 +345,14 @@ export default experimental_agent({
   output: result({ files: "string[]" }, { failedAt: "string" }),
 });
 `;
-const FIXER = `import { experimental_agent } from "vigiles/spec";
+const FIXER = `import { experimental_agent } from "testbud/spec";
 export default experimental_agent({
   name: "fixer",
   description: "Address the failing step's findings, then re-verify.",
   tools: ["Read", "Edit", "Bash"],
 });
 `;
-const REPORTER = `import { experimental_agent } from "vigiles/spec";
+const REPORTER = `import { experimental_agent } from "testbud/spec";
 export default experimental_agent({
   name: "reporter",
   description: "Report an exhausted failure for a human.",
@@ -367,7 +367,7 @@ function writeRailwayFixture(dir: string, target: string): void {
   writeFileSync(join(dir, "reporter.spec.ts"), REPORTER);
   writeFileSync(
     join(dir, "ship.spec.ts"),
-    `import { experimental_agent } from "vigiles/spec";\nconst { railway, delegate } = experimental_agent;
+    `import { experimental_agent } from "testbud/spec";\nconst { railway, delegate } = experimental_agent;
 export default railway({
   name: "ship",
   steps: [delegate("planner"), delegate("${target}")],
@@ -476,7 +476,7 @@ test("a DANGLING delegate is rejected by tsc, naming the missing target", async 
 // railway's second step (`implementer`) declares the `needs` shape under test.
 // ---------------------------------------------------------------------------
 
-const HANDOFF_PLANNER = `import { experimental_agent } from "vigiles/spec";\nconst { result } = experimental_agent;
+const HANDOFF_PLANNER = `import { experimental_agent } from "testbud/spec";\nconst { result } = experimental_agent;
 export default experimental_agent({
   name: "planner",
   description: "Produce the ordered plan with its step list.",
@@ -484,7 +484,7 @@ export default experimental_agent({
   output: result({ steps: "string[]" }, { reason: "string" }),
 });
 `;
-const HANDOFF_IMPLEMENTER = `import { experimental_agent } from "vigiles/spec";\nconst { result } = experimental_agent;
+const HANDOFF_IMPLEMENTER = `import { experimental_agent } from "testbud/spec";\nconst { result } = experimental_agent;
 export default experimental_agent({
   name: "implementer",
   description: "Implement the supplied plan.",
@@ -502,7 +502,7 @@ function writeHandoffFixture(
   writeFileSync(join(dir, "implementer.spec.ts"), HANDOFF_IMPLEMENTER);
   writeFileSync(
     join(dir, "ship.spec.ts"),
-    `import { experimental_agent } from "vigiles/spec";\nconst { railway, delegate, needs: experimental_needs } = experimental_agent;
+    `import { experimental_agent } from "testbud/spec";\nconst { railway, delegate, needs: experimental_needs } = experimental_agent;
 export default railway({
   name: "ship",
   steps: [delegate("planner"), delegate("implementer", undefined, experimental_needs(${needsLiteral}))],

@@ -5,7 +5,7 @@
  * the one skip policy. Test support only: no entry exports it.
  *
  * 🔴 A MANAGER THAT DOES NOT LAUNCH IS A DECLARED SKIP, NEVER A PASS. The test is skipped BY
- * NAME with the reason; under `VIGILES_INSTALL_E2E_STRICT=1` it FAILS instead, because there a
+ * NAME with the reason; under `TESTBUD_INSTALL_E2E_STRICT=1` it FAILS instead, because there a
  * missing manager is a broken environment (the same cure `research-paper-pipeline`'s install-e2e
  * uses). The switch is set by the one CI job that installs the managers (`e2e` in ci.yml), NOT
  * keyed on `CI=true`: every job has `CI=true`, and a local run without pnpm must still skip loudly.
@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 /** Where the managers are provisioned, a manager that does not launch fails. */
-export const STRICT = process.env.VIGILES_INSTALL_E2E_STRICT === "1";
+export const STRICT = process.env.TESTBUD_INSTALL_E2E_STRICT === "1";
 
 /** Corepack must never stop to ask before fetching a pinned yarn. */
 export const MANAGER_ENV: Readonly<NodeJS.ProcessEnv> = {
@@ -92,7 +92,7 @@ interface Skippable {
 export function notMeasured(ctx: Skippable, say: string): void {
   const line = `NOT MEASURED: ${say}`;
   if (STRICT)
-    throw new Error(`${line} (strict mode: VIGILES_INSTALL_E2E_STRICT=1)`);
+    throw new Error(`${line} (strict mode: TESTBUD_INSTALL_E2E_STRICT=1)`);
   ctx.skip(line);
 }
 

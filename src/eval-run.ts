@@ -1,8 +1,8 @@
 /**
- * The ONE place an eval description runs. `vigiles eval` spawns
+ * The ONE place an eval description runs. `testbud eval` spawns
  * `src/eval-program.ts`, which calls {@link main} here; the programmatic door
  * `paid_runEval(definition)` calls {@link runDefinition}. Both go through the same
- * function, so the two cannot disagree about a broken trial (vigiles#416).
+ * function, so the two cannot disagree about a broken trial (testbud#416).
  *
  * ## What a run does, in order
  *
@@ -15,20 +15,20 @@
  *      `skipIf`, so a file that skips here does not hide its misconfiguration;
  *   4. honours `skipIf` (exit 77, the runner's loud `SKIPPED`);
  *   5. runs the one declared measurement, overriding `trials` from
- *      `VIGILES_TRIALS` — which is why no eval file parses env or argv;
+ *      `TESTBUD_TRIALS` — which is why no eval file parses env or argv;
  *   6. prints the report with the formatter that matches the measurement (and,
  *      for a `runEval` spec that names a `baseline` arm, one verdict per other arm);
  *   7. fails a run that executed ZERO trials, missed its context, left a case
  *      trial unscored, or left a stub call unanswered (`runFailure` in
  *      `./eval-entry.ts`);
  *   8. calls `assert(report)`; a throw is a failed run. With no `assert` the
- *      run ends `measured`, never `passed` (vigiles#422).
+ *      run ends `measured`, never `passed` (testbud#422).
  */
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import * as Result from "effect/Result";
 
-import { withEvalLoad, withVigilesRunner } from "./core/eval-load-phase.js";
+import { withEvalLoad, withTestbudRunner } from "./core/eval-load-phase.js";
 import type { EvalHost } from "./core/eval-host.js";
 import type { ViewOf } from "./core/file-view.js";
 import {
@@ -101,7 +101,7 @@ async function runDeclared(run: DeclaredRun): Promise<AnyReport> {
  * a caller cannot read "no report" as "passed": `skipped` and `refused` carry
  * their reason, `failed` its exit code, and `measured` is a run whose
  * description declares no `assert` — it measured, and nothing could fail it
- * (vigiles#422), so it is not `passed` either. Exit 0, like `passed`.
+ * (testbud#422), so it is not `passed` either. Exit 0, like `passed`.
  *
  * @public
  */
@@ -117,7 +117,7 @@ export type EvalOutcome =
   | { readonly kind: "skipped"; readonly reason: string }
   | { readonly kind: "refused"; readonly message: string };
 
-/** The exit code `vigiles eval` gives each outcome. Pure. */
+/** The exit code `testbud eval` gives each outcome. Pure. */
 export function exitCodeOf(outcome: EvalOutcome): number {
   switch (outcome.kind) {
     case "passed":
@@ -134,7 +134,7 @@ export function exitCodeOf(outcome: EvalOutcome): number {
 
 /**
  * The exit code a CALLER of the eval sees. Equal to {@link exitCodeOf} except
- * for the unanswered-stub sentinel: the eval program exits 78 so `vigiles eval`
+ * for the unanswered-stub sentinel: the eval program exits 78 so `testbud eval`
  * can tell that failure apart, and the CLI then exits 2. The programmatic door
  * is the caller's process, so it gives the 2 directly. Pure.
  */
@@ -164,9 +164,9 @@ export interface RunDefinitionOptions {
 
 /**
  * Run one eval DESCRIPTION — the value an eval file default-exports — and say
- * how it ended. THE ONE place an eval runs: `vigiles eval` (through {@link main})
+ * how it ended. THE ONE place an eval runs: `testbud eval` (through {@link main})
  * and the programmatic door `paid_runEval(definition)` both call it, so the two
- * cannot disagree about a broken trial (vigiles#416: the old direct call returned
+ * cannot disagree about a broken trial (testbud#416: the old direct call returned
  * a report and exited 0 where the CLI exited 1). It prints what the CLI always
  * printed; it never exits the process and never throws on a failed run.
  */
@@ -182,7 +182,7 @@ export async function runDefinition(
     const refusal = refusalText(err);
     if (refusal !== undefined) return refused(`✗ ${o.label}: ${refusal}`);
     // A throwing `skipIf`, a measurement that rejects (a model below
-    // `minModel`, a failed start guard): a failed run, exit 1, as `vigiles eval`
+    // `minModel`, a failed start guard): a failed run, exit 1, as `testbud eval`
     // exits on it — never a rejection a caller could catch and exit 0 on.
     return failed(1, `✗ ${o.label}: ${errorText(err)}`, undefined);
   }
@@ -288,7 +288,7 @@ function skipped(def: EvalDefinition): EvalOutcome | undefined {
 /**
  * Run the description's own `assert`; a throw is a failed run, exit 1. With no
  * `assert` the run is `measured`: said under the report, and told to the
- * runner so its summary does not count it as passed (vigiles#422).
+ * runner so its summary does not count it as passed (testbud#422).
  */
 async function asserted(
   def: EvalDefinition,
@@ -326,7 +326,7 @@ function failed(
 }
 
 /**
- * What `vigiles eval` does with one file: import it inside the runner (its
+ * What `testbud eval` does with one file: import it inside the runner (its
  * module body in the load phase, where no model may be spawned), run the
  * description it exports, and answer with the exit code. The program root,
  * `src/eval-program.ts`, reads `argv` and the environment and exits with it.
@@ -335,7 +335,7 @@ export async function main(
   file: string,
   o: Omit<RunDefinitionOptions, "label">,
 ): Promise<number> {
-  return withVigilesRunner("eval-cli", async () => {
+  return withTestbudRunner("eval-cli", async () => {
     const mod: unknown = await withEvalLoad(
       () => import(pathToFileURL(resolve(file)).href),
     );

@@ -120,7 +120,7 @@ describe("what the glob list got WRONG, and the chain gets right", () => {
   it("a nested AGENTS.md does NOT pay into the Codex budget at a root session", () => {
     // 🔴 THIS ASSERTION IS REVERSED FROM THE ONE IT REPLACED, which read "a
     // nested AGENTS.md pays into the same Codex budget" and so encoded the
-    // over-report as if it were the contract. Vendor (zernie/vigiles#262): the
+    // over-report as if it were the contract. Vendor (zernie/testbud#262): the
     // walk goes root→cwd taking at most ONE file per directory, so at the root
     // it is one file. A monorepo with twelve package-level files was told it was
     // 12x over a budget no session ever approaches.

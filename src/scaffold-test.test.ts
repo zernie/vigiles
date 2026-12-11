@@ -16,7 +16,7 @@ import {
 /** The adapter the CLI would resolve; any binding works, the generator only spells it. */
 const adapter = {
   binding: "someAdapter",
-  specifier: "vigiles/harness/some-harness",
+  specifier: "testbud/harness/some-harness",
 } as const;
 
 /** Assert generated content is syntactically valid JS (node --check, parse only). */
@@ -26,7 +26,7 @@ function assertValidJs(content: string): void {
     const file = join(dir, "gen.mjs");
     writeFileSync(file, content);
     // Throws (non-zero exit) on a syntax error; resolves imports lazily, so the
-    // unresolvable `vigiles/*` specifiers don't matter for a parse-only check.
+    // unresolvable `testbud/*` specifiers don't matter for a parse-only check.
     execFileSync("node", ["--check", file]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -116,19 +116,19 @@ describe("scaffoldTest — hook (unit tier)", () => {
     expect(s.kind).toBe("hook");
   });
 
-  it("wires runHook from the vigiles root + the hook command", () => {
+  it("wires runHook from the testbud root + the hook command", () => {
     const { content } = scaffoldTest(input);
-    expect(content).toContain('from "vigiles"');
+    expect(content).toContain('from "testbud"');
     expect(content).toContain("runHook(");
     expect(content).toContain('"bash hooks/pre-edit.sh"');
     expect(content).toContain('check.hook("PreToolUse", { blocked: false })');
     expect(content).not.toContain("assertHookAllowed");
   });
 
-  it("takes the guard battery from vigiles/hook/testing, and prints no hidden formatter", () => {
+  it("takes the guard battery from testbud/hook/testing, and prints no hidden formatter", () => {
     const { content } = scaffoldTest(input);
     expect(content).toContain(
-      'import { runGuardrail, disasters, guardrail } from "vigiles/hook/testing"',
+      'import { runGuardrail, disasters, guardrail } from "testbud/hook/testing"',
     );
     expect(content).not.toContain("formatGuardrailReport");
   });
@@ -149,7 +149,7 @@ describe("scaffoldTest — skill (eval tier)", () => {
     adapter,
     name: "strengthen",
     path: "skills/strengthen/SKILL.md",
-    pluginName: "vigiles",
+    pluginName: "testbud",
   };
 
   it("emits an .eval.mjs at the colocated path, eval tier", () => {
@@ -159,7 +159,7 @@ describe("scaffoldTest — skill (eval tier)", () => {
   });
 
   it("is an eval DESCRIPTION: a defineEval default export, nothing awaited at the top level", () => {
-    // Guards: vigiles#586 — the old scaffold ran the eval in its module body,
+    // Guards: testbud#586 — the old scaffold ran the eval in its module body,
     // so the file the user got from `init` was refused by the runner.
     expect(describedKeys(scaffoldTest(input).content)).toEqual([
       "measureTriggerRate",
@@ -169,7 +169,7 @@ describe("scaffoldTest — skill (eval tier)", () => {
 
   it("carries the namespaced id, the precision prompts and the rate gate", () => {
     const { content } = scaffoldTest(input);
-    expect(content).toContain('"vigiles:strengthen"');
+    expect(content).toContain('"testbud:strengthen"');
     expect(content).toContain("irrelevantPrompts");
     expect(content).toContain("assertRates(report, { min: 0.8");
     expect(content).toContain("fired: check.skill(skill)");
@@ -230,8 +230,8 @@ describe("scaffoldTest — agent (harness tier)", () => {
     expect(keys).toEqual(expect.arrayContaining(["project", "model"]));
     for (const gone of ["plugin", "pluginDir", "skillsDir", "transcript"])
       expect(keys).not.toContain(gone);
-    expect(imported.get("runHarnessTest")).toBe("vigiles");
-    expect(imported.get("repo")).toBe("vigiles");
+    expect(imported.get("runHarnessTest")).toBe("testbud");
+    expect(imported.get("repo")).toBe("testbud");
     expect(imported.get(adapter.binding)).toBe(adapter.specifier);
   });
 
@@ -266,7 +266,7 @@ describe("scaffoldTest — agent with a typed contract (the typed-spec payoff)",
   it("generates an assertAgentOk outcome test from the result() contract", () => {
     const { content } = scaffoldTest(withContract);
     expect(content).toContain(
-      'import { experimental_agent, experimental_assertAgentOk } from "vigiles/spec"',
+      'import { experimental_agent, experimental_assertAgentOk } from "testbud/spec"',
     );
     expect(content).toContain("experimental_assertAgentOk(okOutput, contract)");
     // the contract is reconstructed with the REAL parsed fields

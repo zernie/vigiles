@@ -1,5 +1,5 @@
 /**
- * The pure half of the confinement backend: what vigiles asks
+ * The pure half of the confinement backend: what testbud asks
  * `@anthropic-ai/sandbox-runtime` (srt) for, and how it tells "the command ran"
  * from "srt itself failed". The process half is `src/host/srt.io.ts`.
  *
@@ -54,7 +54,7 @@ export const SECRET_HOME_PATHS: readonly string[] = [
 
 /**
  * srt binds this directory writable in every sandbox and shares it across
- * runs, so one run could leave a file another reads. vigiles denies writes to
+ * runs, so one run could leave a file another reads. testbud denies writes to
  * it; the launch script points the command's TMPDIR at the run's own scratch.
  */
 export const SRT_SHARED_TMP = "/tmp/claude";
@@ -84,7 +84,7 @@ export function secretHomes(h: {
     : [h.home, h.account];
 }
 
-/** srt's settings file, the subset vigiles writes. */
+/** srt's settings file, the subset testbud writes. */
 export interface SrtSettings {
   readonly network: {
     readonly allowedDomains: readonly string[];
@@ -97,7 +97,7 @@ export interface SrtSettings {
     readonly allowWrite: readonly string[];
     readonly denyWrite: readonly string[];
   };
-  /** The ripgrep srt scans with on Linux: vigiles's own pinned binary, not the PATH's. */
+  /** The ripgrep srt scans with on Linux: testbud's own pinned binary, not the PATH's. */
   readonly ripgrep?: { readonly command: string };
 }
 
@@ -109,7 +109,7 @@ export interface SrtSettingsInput {
   /** Existing dangerous paths inside `writable` (`caller-dir`). */
   readonly denyWrite?: readonly string[];
   readonly harnessSecrets: readonly string[];
-  /** When set, every proxied request goes to vigiles's egress proxy on this host port. */
+  /** When set, every proxied request goes to testbud's egress proxy on this host port. */
   readonly proxyPort?: number;
   /** An absolute ripgrep binary for srt's Linux scan. */
   readonly ripgrep?: string;
@@ -117,7 +117,7 @@ export interface SrtSettingsInput {
 
 /**
  * Settings for one confined run: no direct network (only, when `proxyPort` is
- * set, through vigiles's own proxy), writes only to `writable` minus
+ * set, through testbud's own proxy), writes only to `writable` minus
  * `denyWrite` and srt's shared tmp, and reads denied for the credential stores
  * under every one of `secretHomes`. Paths are absolute
  * because the confined command's HOME is a fresh empty directory, so a `~` in

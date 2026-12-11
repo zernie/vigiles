@@ -5,7 +5,7 @@ Flag **functional surface directories** (`skills/`, `agents/`, `commands/`,
 instead of at the plugin root. Surfaces placed there are **completely invisible to
 the harness** — the harness resolves them relative to the plugin root, not the
 manifest directory. Only `plugin.json` belongs inside `.claude-plugin/`. Same
-detector `vigiles audit` uses (`pluginDirLayoutIssues` in
+detector `testbud audit` uses (`pluginDirLayoutIssues` in
 `src/core/plugin-dir-layout.ts`).
 
 ## What it flags
@@ -50,7 +50,7 @@ why. This is the #1 plugin-author mistake in the OSS ecosystem (pain #E1): the
 directory structure looks reasonable, every file exists on disk, and yet nothing
 works.
 
-`vigiles audit` catches this with a pure filesystem check — no model, no key,
+`testbud audit` catches this with a pure filesystem check — no model, no key,
 offline — before a user ever runs the plugin.
 
 ## Configuration
@@ -63,7 +63,7 @@ offline — before a user ever runs the plugin.
 
 | Value              | Behavior                                                           |
 | ------------------ | ------------------------------------------------------------------ |
-| `"error"`          | `vigiles lint` exits non-zero (2) on a misplaced surface directory |
+| `"error"`          | `testbud lint` exits non-zero (2) on a misplaced surface directory |
 | `"warn"` (default) | Prints a warning, exits 0                                          |
 | `false`            | Skip the check                                                     |
 
@@ -89,7 +89,7 @@ root:
 mv .claude-plugin/skills ./skills
 ```
 
-Then recompile (`npx vigiles compile`) and rerun `npx vigiles audit` to confirm the
+Then recompile (`npx testbud compile`) and rerun `npx testbud audit` to confirm the
 rule no longer fires.
 
 ## See also

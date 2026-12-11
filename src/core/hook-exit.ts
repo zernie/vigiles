@@ -11,7 +11,7 @@
  * prompt). A failure is not a verdict about the action that happened to arrive,
  * so it exits 1, which every harness reads as a NON-blocking error; what a
  * failure does to the action is the wiring's per-hook policy (`onFailure` on
- * Claude Code, written by `vigiles compile` from the hook's role), not ours.
+ * Claude Code, written by `testbud compile` from the hook's role), not ours.
  *
  * By construction, not by convention: the runtime builds one
  * {@link HookRunOutcome} and exits with {@link hookExitCode} of it, in one
@@ -79,7 +79,7 @@ export function failureLine(
 ): string {
   const who = hookFile === undefined ? "hook runtime" : `hook ${hookFile}`;
   return oneLine(
-    `vigiles: ${who} failed — ${outcome.cause}. Fix: ${outcome.fix}.`,
+    `testbud: ${who} failed — ${outcome.cause}. Fix: ${outcome.fix}.`,
   );
 }
 

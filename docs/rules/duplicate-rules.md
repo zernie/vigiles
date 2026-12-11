@@ -40,7 +40,7 @@ because a rule that fails a correct build gets switched off rather than fixed.
 ## History
 
 Until 2026-09 this check had **no rule id at all** — the finding fed the exit
-code directly, so `vigiles lint` could exit 1 over it with no name a config could
+code directly, so `testbud lint` could exit 1 over it with no name a config could
 even mention, and no way to tier it (#181). Registering it surfaced a second
 problem: it was behaving as `error` while being a heuristic, which is exactly the
 combination the calibration rule exists to prevent. Set it back to `"error"`

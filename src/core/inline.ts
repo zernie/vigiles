@@ -1,8 +1,8 @@
 /**
- * vigiles — Inline rule mode for gradual adoption.
+ * testbud — Inline rule mode for gradual adoption.
  *
- * Parses `<!-- vigiles:enforce <linter>/<rule> "<why>" -->` HTML comments
- * out of any markdown file, so a project can adopt vigiles one rule at a
+ * Parses `<!-- testbud:enforce <linter>/<rule> "<why>" -->` HTML comments
+ * out of any markdown file, so a project can adopt testbud one rule at a
  * time without committing to a .spec.ts compile step. Every inline rule
  * goes through the same `checkLinterRule` verification as rules declared
  * in a .spec.ts — typos get closest-match suggestions, disabled rules are
@@ -10,10 +10,10 @@
  *
  * Three reference marks are comments read here — `enforce`, `file`, `cmd`.
  * The full set, including the span marks and opt-outs other modules read, is
- * `VIGILES_MARKS` below. There is no inline `guidance`: if you're editing the
+ * `TESTBUD_MARKS` below. There is no inline `guidance`: if you're editing the
  * markdown, the prose around the comment already is the guidance.
  *
- * A file is in "inline mode" iff it contains at least one vigiles:enforce
+ * A file is in "inline mode" iff it contains at least one testbud:enforce
  * comment. Marks are read in every instruction file, spec-managed or not
  * (#974): a mark that reaches the markdown is what the agent reads, so it is
  * checked wherever it stands. Marks inside code (a fence, an indented block,
@@ -31,7 +31,7 @@ export interface InlineRule {
   line: number;
 }
 
-/** A `<!-- vigiles:file <path> -->` reference (verified to exist). */
+/** A `<!-- testbud:file <path> -->` reference (verified to exist). */
 export interface InlineFileRef {
   /** Project-relative path to verify exists. */
   path: string;
@@ -39,7 +39,7 @@ export interface InlineFileRef {
   line: number;
 }
 
-/** A `<!-- vigiles:cmd "<command>" -->` reference (npm scripts verified). */
+/** A `<!-- testbud:cmd "<command>" -->` reference (npm scripts verified). */
 export interface InlineCmdRef {
   /** Command to verify (npm scripts checked against package.json). */
   command: string;
@@ -51,31 +51,31 @@ export interface InlineParseResult {
   rules: InlineRule[];
   files: InlineFileRef[];
   commands: InlineCmdRef[];
-  /** Lines that look like vigiles: markers but failed to parse. */
+  /** Lines that look like testbud: markers but failed to parse. */
   errors: { line: number; message: string; raw: string }[];
 }
 
 /**
- * Match `<!-- vigiles:enforce <linter>/<rule> "<why>" -->`. The linter
+ * Match `<!-- testbud:enforce <linter>/<rule> "<why>" -->`. The linter
  * reference allows the same characters as the TS-side `SAFE_RULE_NAME_RE`
  * plus `@` for scoped plugin names (e.g. `@typescript-eslint/...`).
  * The `why` is a simple quoted string — if someone wants newlines or
  * embedded quotes, they can move to spec mode.
  */
 const ENFORCE_RE =
-  /<!--\s*vigiles:enforce\s+([@A-Za-z0-9_/:.-]+)\s+"([^"\n]*)"\s*-->/;
+  /<!--\s*testbud:enforce\s+([@A-Za-z0-9_/:.-]+)\s+"([^"\n]*)"\s*-->/;
 
 /**
- * Match `<!-- vigiles:file <path> -->`. The path is a single whitespace-free
+ * Match `<!-- testbud:file <path> -->`. The path is a single whitespace-free
  * token (project-relative); spaces in paths are vanishingly rare and would be
  * ambiguous against the closing `-->`.
  */
-const FILE_RE = /<!--\s*vigiles:file\s+(\S+)\s*-->/;
+const FILE_RE = /<!--\s*testbud:file\s+(\S+)\s*-->/;
 
 /**
  * Strip a single surrounding pair of matching quotes from a captured token.
- * The documented `vigiles:file` syntax is an unquoted path, but users
- * reasonably quote it for symmetry with `vigiles:cmd "..."` — without this,
+ * The documented `testbud:file` syntax is an unquoted path, but users
+ * reasonably quote it for symmetry with `testbud:cmd "..."` — without this,
  * the quotes become part of the path, so it never resolves and the error
  * reads `File not found: ""path""`. Normalize at the parse boundary.
  */
@@ -84,12 +84,12 @@ function unquote(token: string): string {
 }
 
 /**
- * Match `<!-- vigiles:cmd "<command>" -->`. The command is quoted because
+ * Match `<!-- testbud:cmd "<command>" -->`. The command is quoted because
  * commands contain spaces (e.g. `npm run build`).
  */
-const CMD_RE = /<!--\s*vigiles:cmd\s+"([^"\n]*)"\s*-->/;
+const CMD_RE = /<!--\s*testbud:cmd\s+"([^"\n]*)"\s*-->/;
 
-/** How a reader writes one vigiles mark, or that a compiler writes it. */
+/** How a reader writes one testbud mark, or that a compiler writes it. */
 export type MarkSpec =
   | {
       /** A person (or an agent) writes it into the markdown by hand. */
@@ -102,62 +102,62 @@ export type MarkSpec =
       readonly syntax: string;
     }
   | {
-      /** `vigiles compile` writes it into a generated file; nobody types it. */
+      /** `testbud compile` writes it into a generated file; nobody types it. */
       readonly writer: "compiler";
     };
 
 /**
- * Every `vigiles:` mark a user's markdown can carry — the ONE list. The parser below derives its
+ * Every `testbud:` mark a user's markdown can carry — the ONE list. The parser below derives its
  * error messages and the marks it leaves to other subsystems from it, and the
  * docs test (`inline.test.ts`) requires each author mark to have a docs section
  * that prints `syntax` and an example the real parser reads back as that mark.
  * A mark missing here is one nobody can find; a mark here without a handler is
  * one that verifies nothing.
  */
-export const VIGILES_MARKS = {
+export const TESTBUD_MARKS = {
   enforce: {
     writer: "author",
     form: "comment",
     role: "reference",
-    syntax: '<!-- vigiles:enforce <linter>/<rule> "<why>" -->',
+    syntax: '<!-- testbud:enforce <linter>/<rule> "<why>" -->',
   },
   file: {
     writer: "author",
     form: "comment",
     role: "reference",
-    syntax: "<!-- vigiles:file <path> -->",
+    syntax: "<!-- testbud:file <path> -->",
   },
   cmd: {
     writer: "author",
     form: "comment",
     role: "reference",
-    syntax: '<!-- vigiles:cmd "<command>" -->',
+    syntax: '<!-- testbud:cmd "<command>" -->',
   },
   // Read from code spans by `src/core/refs.ts` and `src/core/mcp.ts`.
   symbol: {
     writer: "author",
     form: "span",
     role: "reference",
-    syntax: "vigiles:symbol <file>#<name>",
+    syntax: "testbud:symbol <file>#<name>",
   },
   mcp: {
     writer: "author",
     form: "span",
     role: "reference",
-    syntax: "vigiles:mcp <server>#<tool>",
+    syntax: "testbud:mcp <server>#<tool>",
   },
   // Read by the doc-reference check (`src/core/doc-refs.ts`).
   ignore: {
     writer: "author",
     form: "comment",
     role: "opt-out",
-    syntax: "<!-- vigiles:ignore -->",
+    syntax: "<!-- testbud:ignore -->",
   },
   "ignore-file": {
     writer: "author",
     form: "comment",
     role: "opt-out",
-    syntax: "<!-- vigiles:ignore-file -->",
+    syntax: "<!-- testbud:ignore-file -->",
   },
   // Read by the coverage rules (`src/coverage-evidence.ts`): a skill, subagent
   // or output style that carries it is reported as exempt, not untested.
@@ -165,57 +165,57 @@ export const VIGILES_MARKS = {
     writer: "author",
     form: "comment",
     role: "opt-out",
-    syntax: "<!-- vigiles:ignore-test -->",
+    syntax: "<!-- testbud:ignore-test -->",
   },
   // Skill step gates (`src/adapters/claude-code/skill-runtime.ts`).
   gate: { writer: "compiler" },
   result: { writer: "compiler" },
   // `src/core/compile.ts`: an `effect()` region, and a declared purity floor
-  // (`<!-- vigiles:purity:<level> -->`, read by the runtime purity gate).
+  // (`<!-- testbud:purity:<level> -->`, read by the runtime purity gate).
   effect: { writer: "compiler" },
   purity: { writer: "compiler" },
 } as const satisfies Record<string, MarkSpec>;
 
-/** The name of one vigiles mark. */
-export type MarkKind = keyof typeof VIGILES_MARKS;
+/** The name of one testbud mark. */
+export type MarkKind = keyof typeof TESTBUD_MARKS;
 
 function isMarkKind(kind: string): kind is MarkKind {
-  return Object.hasOwn(VIGILES_MARKS, kind);
+  return Object.hasOwn(TESTBUD_MARKS, kind);
 }
 
 /** The marks a person writes, in the order the docs list them. */
-export const AUTHOR_MARKS: readonly MarkKind[] = Object.keys(VIGILES_MARKS)
+export const AUTHOR_MARKS: readonly MarkKind[] = Object.keys(TESTBUD_MARKS)
   .filter(isMarkKind)
-  .filter((kind) => VIGILES_MARKS[kind].writer === "author");
+  .filter((kind) => TESTBUD_MARKS[kind].writer === "author");
 
 /**
- * Detects any `<!-- vigiles:<kind> -->` comment (valid or not) so we can
+ * Detects any `<!-- testbud:<kind> -->` comment (valid or not) so we can
  * surface errors for typos and reserved-but-unrecognized kinds. Uses a
  * non-greedy match for the tail so a `-` inside the kind doesn't short-
  * circuit the pattern.
  */
-const MARKER_RE = /<!--\s*vigiles:([A-Za-z_-]+)[^]*?-->/;
+const MARKER_RE = /<!--\s*testbud:([A-Za-z_-]+)[^]*?-->/;
 
 /**
- * The error for a `<!-- vigiles:<kind> ... -->` comment that none of the three
+ * The error for a `<!-- testbud:<kind> ... -->` comment that none of the three
  * reference patterns matched, or `null` when the comment belongs to another
  * subsystem (an opt-out, a compiler-written gate).
  */
 function markerError(kind: string): string | null {
   if (!isMarkKind(kind)) {
-    const supported = AUTHOR_MARKS.map((k) => `\`vigiles:${k}\``).join(", ");
-    return `Unknown vigiles marker "${kind}". The marks are: ${supported}.`;
+    const supported = AUTHOR_MARKS.map((k) => `\`testbud:${k}\``).join(", ");
+    return `Unknown testbud marker "${kind}". The marks are: ${supported}.`;
   }
-  const spec: MarkSpec = VIGILES_MARKS[kind];
+  const spec: MarkSpec = TESTBUD_MARKS[kind];
   if (spec.writer === "compiler" || spec.role === "opt-out") return null;
   if (spec.form === "span") {
-    return `vigiles:${kind} goes in a code span, not a comment — expected \`${spec.syntax}\` between backticks`;
+    return `testbud:${kind} goes in a code span, not a comment — expected \`${spec.syntax}\` between backticks`;
   }
-  return `Malformed vigiles:${kind} — expected \`${spec.syntax}\``;
+  return `Malformed testbud:${kind} — expected \`${spec.syntax}\``;
 }
 
 /**
- * Parse inline vigiles rules out of a markdown file's contents.
+ * Parse inline testbud rules out of a markdown file's contents.
  * Does not touch the filesystem and does not verify the rules against
  * any linter — callers can feed the returned rules into
  * `checkLinterRule` themselves.
@@ -259,13 +259,13 @@ export function parseInlineRules(content: string): InlineParseResult {
       commands.push({ command: cmdMatch[1], line: i + 1 });
       continue;
     }
-    // Skip the compiled-file hash header (`<!-- vigiles:sha256:... -->`)
+    // Skip the compiled-file hash header (`<!-- testbud:sha256:... -->`)
     // entirely — it's not a rule marker and should not be reported.
-    if (/<!--\s*vigiles:sha\d+:/.test(scannable)) continue;
+    if (/<!--\s*testbud:sha\d+:/.test(scannable)) continue;
 
     const markerMatch = MARKER_RE.exec(scannable);
     if (markerMatch) {
-      // Looks like a vigiles marker but didn't parse — surface it so users
+      // Looks like a testbud marker but didn't parse — surface it so users
       // catch typos like "vigile:enforce" or an unquoted why/command.
       const message = markerError(markerMatch[1]);
       if (message !== null) {
@@ -278,7 +278,7 @@ export function parseInlineRules(content: string): InlineParseResult {
 }
 
 /**
- * True if the content contains at least one parseable vigiles inline marker —
+ * True if the content contains at least one parseable testbud inline marker —
  * an `enforce` rule, a `file` reference, or a `cmd` reference (ignoring fenced
  * code blocks and malformed markers). A utility for detecting whether a file is
  * inline-managed (Level-0 mode). Deliberately delegates to `parseInlineRules` so

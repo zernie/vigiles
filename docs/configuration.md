@@ -1,11 +1,11 @@
 # Configuration
 
-vigiles runs with no configuration at all. `.vigilesrc.json` in your repo root is
+testbud runs with no configuration at all. `.testbudrc.json` in your repo root is
 how you tell it the few things it cannot work out by looking at the repo.
 
 ## Do you need one?
 
-Often not. Run `npx vigiles audit .` first and read what it says — the report
+Often not. Run `npx testbud audit .` first and read what it says — the report
 names the key when a key would help:
 
 | what you run into                                                        | the key           |
@@ -20,16 +20,16 @@ names the key when a key would help:
 
 ## Where the file goes
 
-`.vigilesrc.json`, in the root of the repo you point vigiles at. One file per
+`.testbudrc.json`, in the root of the repo you point testbud at. One file per
 repo: no cascading, no per-directory overrides, no `package.json` field.
-`npx vigiles init` writes one for you.
+`npx testbud init` writes one for you.
 
 Add `$schema` and your editor will complete key names and underline typos before
 you ever run the CLI:
 
 ```json
 {
-  "$schema": "./node_modules/vigiles/dist/vigilesrc.schema.json"
+  "$schema": "./node_modules/testbud/dist/testbudrc.schema.json"
 }
 ```
 
@@ -40,7 +40,7 @@ place and copy the two lines you want:
 
 ```json
 {
-  "$schema": "./node_modules/vigiles/dist/vigilesrc.schema.json",
+  "$schema": "./node_modules/testbud/dist/testbudrc.schema.json",
 
   "files": ["CLAUDE.md", "docs/AGENT-NOTES.md"],
   "ruleMarkers": ["headings", "checkboxes"],
@@ -57,7 +57,7 @@ place and copy the two lines you want:
   "sharedDirs": ["scripts", "references"],
   "bundles": "all",
 
-  "extends": "vigiles:recommended",
+  "extends": "testbud:recommended",
   "rules": {
     "hook-events": "warn",
     "mark-refs": "warn",
@@ -82,7 +82,7 @@ place and copy the two lines you want:
 An unknown key is refused, with the closest known key named:
 
 ```
-✗ .vigilesrc.json: unknown key "excludes" in (top level). Did you mean "exclude"?
+✗ .testbudrc.json: unknown key "excludes" in (top level). Did you mean "exclude"?
 ```
 
 ---
@@ -102,7 +102,7 @@ The instruction files to check. Relative to the repo root.
 ### `harnesses`
 
 Which agent tools this repo is written for, and where each one should look.
-Leave it out and vigiles works the tool out from what it finds.
+Leave it out and testbud works the tool out from what it finds.
 
 > Default: detected from the repo
 
@@ -110,8 +110,8 @@ The names are `claude-code` (`claude` also works) and `codex`. `{}` means "yes,
 this repo is written for it, and everything is in the usual place".
 
 Where each tool reads is fixed in its layout descriptor, not in this file:
-`vigiles:symbol src/adapters/claude-code/layout.ts#claudeCodeLayout` and
-`vigiles:symbol src/adapters/codex/layout.ts#codexLayout`. Those two are the
+`testbud:symbol src/adapters/claude-code/layout.ts#claudeCodeLayout` and
+`testbud:symbol src/adapters/codex/layout.ts#codexLayout`. Those two are the
 source of truth for every path named on this page.
 
 ```json
@@ -119,11 +119,11 @@ source of truth for every path named on this page.
 ```
 
 A plugin's `plugin.json` can list its surfaces by path instead
-(`"agents": ["./reviewer.md"]`). vigiles reads them the way Claude Code does:
+(`"agents": ["./reviewer.md"]`). testbud reads them the way Claude Code does:
 `agents` and `commands` replace the default folder, `skills` adds to it, and a
 path that does not start with `./` or leaves the plugin is reported as not
 loaded. A plugin that ships only LSP servers (`lspServers` or `.lsp.json`) has
-nothing vigiles checks, so it is not scored rather than graded F.
+nothing testbud checks, so it is not scored rather than graded F.
 
 Name two and both are graded in one report: Claude Code's `CLAUDE.md` and
 `.claude/skills`, Codex's `AGENTS.md` and `.agents/skills`. A file that both
@@ -136,13 +136,13 @@ by default.
 
 > Default: none
 
-vigiles looks for `skills/`, `agents/` and `commands/` folders in two places: the
+testbud looks for `skills/`, `agents/` and `commands/` folders in two places: the
 repo root, and one level down inside **any** folder whose name starts with a dot.
 When it finds one that no tool reads, it says so rather than skipping it quietly:
 
 ```
 Surfaces no harness reads (1):
-  ✗ .ai/skills/ holds 37 skills that no harness vigiles knows about reads, so none of
+  ✗ .ai/skills/ holds 37 skills that no harness testbud knows about reads, so none of
     it is in this grade.
 ```
 
@@ -166,7 +166,7 @@ a tool that reads nothing there and you get an error rather than a silent no-op,
 because Codex keeps its skills in `.agents/skills`:
 
 ```
-✗ .vigilesrc.json: harnesses["codex"].roots names ".ai", but codex reads no surface
+✗ .testbudrc.json: harnesses["codex"].roots names ".ai", but codex reads no surface
   there — nothing would be graded and nothing would be said.
   Looked for: .ai/.agents/skills/, .ai/prompts/
 ```
@@ -178,7 +178,7 @@ Absolute paths, `"."`, and anything containing `..` are ignored.
 Files in the repo that are not the repo's own: a vendored plugin corpus, a
 third-party `CLAUDE.md` kept as benchmark data, a frozen reproduction.
 
-> Default: none. `node_modules`, `dist`, `.git` and `.vigiles` are always excluded.
+> Default: none. `node_modules`, `dist`, `.git` and `.testbud` are always excluded.
 
 ```json
 { "exclude": ["bench", "test/dogfood/**", "research/frozen-2025"] }
@@ -215,25 +215,25 @@ reporting there, use [`overrides`](#overrides) instead.
 Start from a named set of rule severities, then adjust it with `rules`. There
 are two presets, and `extends` takes one name or a list:
 
-- `vigiles:recommended` gates the structural rules. `npx vigiles init` writes it
+- `testbud:recommended` gates the structural rules. `npx testbud init` writes it
   for you.
-- `vigiles:experimental` turns on the [experimental rules](#experimental-rules)
+- `testbud:experimental` turns on the [experimental rules](#experimental-rules)
   at `warn` — checks not yet measured reliable enough to grade you on.
 
 > Default: none — every rule at its built-in severity
 
 ```json
-{ "extends": "vigiles:recommended" }
+{ "extends": "testbud:recommended" }
 ```
 
 ```json
-{ "extends": ["vigiles:recommended", "vigiles:experimental"] }
+{ "extends": ["testbud:recommended", "testbud:experimental"] }
 ```
 
 In a list, a later preset wins over an earlier one where they set the same rule
 (today they set none in common).
 
-`vigiles:recommended` raises the **structural** rules to `error`. These rules
+`testbud:recommended` raises the **structural** rules to `error`. These rules
 fire only on a real defect, so a well-formed harness stays green:
 `spec-refs`, `mark-refs`, `symbol-refs`, `mcp-refs`,
 `subagent-tool-contract`, `subagent-frontmatter`, `hook-events`,
@@ -258,49 +258,49 @@ direction:
 
 ```json
 {
-  "extends": "vigiles:recommended",
+  "extends": "testbud:recommended",
   "rules": { "description-overlap": "warn" }
 }
 ```
 
-**Why a preset and not the rule list.** The preset is read every time vigiles
-runs. When a newer vigiles adds a rule to it, your repo gets that rule on
+**Why a preset and not the rule list.** The preset is read every time testbud
+runs. When a newer testbud adds a rule to it, your repo gets that rule on
 upgrade — no edit, no re-run of `init`. A list of rules copied into your config
 would stay the list from the day you copied it.
 
-⚠️ **Adding a rule to `vigiles:recommended` is a breaking change**, released as
+⚠️ **Adding a rule to `testbud:recommended` is a breaking change**, released as
 a new major version, because it can turn your CI red with no change on your
 side. ESLint treats `eslint:recommended` the same way. Removing a rule from the
 preset is not breaking. To control exactly when new rules start failing CI, pin
-the vigiles version in `package.json` (the GitHub Action runs that version) or
+the testbud version in `package.json` (the GitHub Action runs that version) or
 list the rules yourself in `rules` instead of extending the preset.
 
 An unknown preset name is refused:
 
 ```
-✗ .vigilesrc.json: extends is not one of the accepted values ("vigiles:recommended", "vigiles:experimental", array).
+✗ .testbudrc.json: extends is not one of the accepted values ("testbud:recommended", "testbud:experimental", array).
 ```
 
-**For one run, from the command line.** `vigiles audit` and `vigiles lint` take
-`--preset=<name>` with the same names, the `vigiles:` prefix optional:
-`--preset=experimental` is `"extends": "vigiles:experimental"` for that run. It
+**For one run, from the command line.** `testbud audit` and `testbud lint` take
+`--preset=<name>` with the same names, the `testbud:` prefix optional:
+`--preset=experimental` is `"extends": "testbud:experimental"` for that run. It
 is added ON TOP of what your file extends — it never replaces your config, and
 your explicit `rules` entries still win. Several presets: `--preset=recommended,experimental`.
 An unknown name exits `2` and lists the valid ones:
 
 ```
-✗ --preset: unknown preset "strict" — Invalid option: expected one of "vigiles:recommended"|"vigiles:experimental". Known: recommended, experimental.
+✗ --preset: unknown preset "strict" — Invalid option: expected one of "testbud:recommended"|"testbud:experimental". Known: recommended, experimental.
 ```
 
 ### Experimental rules
 
 Some checks ship before they have earned a grade: we ran them over real
 public repositories and too many of their findings were false alarms. Those
-are the **experimental** rules — checks vigiles ships but has not measured as
+are the **experimental** rules — checks testbud ships but has not measured as
 reliable enough to grade you on.
 
 - They are **off by default**.
-- Turned on, they report at **`warn`**, so `lint` still exits 0. Nothing vigiles
+- Turned on, they report at **`warn`**, so `lint` still exits 0. Nothing testbud
   writes raises one to `error`: not `init`, and not `init --strict`, which is
   for the reliable `workflow` rules.
 - They **never count toward the `audit` score**. Their findings print in a
@@ -314,18 +314,18 @@ reliable enough to grade you on.
 
 Turn them on for one run (`--preset=experimental` on `audit` or `lint`, or the
 GitHub Action's `preset` input), for the repository (`"extends":
-"vigiles:experimental"`), or one rule at a time in `rules`. An explicit `rules`
+"testbud:experimental"`), or one rule at a time in `rules`. An explicit `rules`
 entry wins over the preset either way.
 
 | Rule                                                                        | Measured precision | Why not graded yet                                                                                                                                                      |
 | --------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`skill-resource-resolves`](rules/skill-resource-resolves.md)               | 44% (7 of 16)      | 9 of its 16 findings in the measurement were false alarms; [#388](https://github.com/zernie/vigiles/issues/388) tracks raising it                                       |
+| [`skill-resource-resolves`](rules/skill-resource-resolves.md)               | 44% (7 of 16)      | 9 of its 16 findings in the measurement were false alarms; [#388](https://github.com/zernie/testbud/issues/388) tracks raising it                                       |
 | [`instruction-reference-resolves`](rules/instruction-reference-resolves.md) | 56% (67 of 119)    | measured on 119 held-out findings from public repositories it was not written against; whether a code span is a path is a judgment, and the bar for graded rules is 90% |
 
 ### `rules`
 
 Turn an individual check off, or change its severity. Names and what each one
-catches are in [what vigiles catches](what-vigiles-catches.md).
+catches are in [what testbud catches](what-testbud-catches.md).
 
 > Default: every rule at its built-in severity
 
@@ -364,7 +364,7 @@ part for this repository:
 - The keys are `instructions` (the selected output style counts with them)
   and `skill-listing`. Anything else, `0`, a fraction or a string is refused
   by the strict schema, and `lint` stops with the config error.
-- The override applies to `lint`, `compile` and `init`. `vigiles audit`
+- The override applies to `lint`, `compile` and `init`. `testbud audit`
   reports against the harness's own limits.
 - A committed `skillListingBudgetFraction` (Claude Code) or `[skills]
 max_context_tokens` (Codex) already moves the listing limit without an
@@ -372,8 +372,8 @@ max_context_tokens` (Codex) already moves the listing limit without an
 - `max` is a separate option: a ceiling on the instructions that no baseline
   lifts. See the [rule doc](rules/context-creep.md#max-an-opt-in-absolute-ceiling).
 
-The size a repository accepted over a limit lives in `.vigiles/baseline.json`,
-written by `vigiles init` or `vigiles lint --update-baseline`, never by plain
+The size a repository accepted over a limit lives in `.testbud/baseline.json`,
+written by `testbud init` or `testbud lint --update-baseline`, never by plain
 `lint`.
 
 #### `context-truncation` limit
@@ -403,7 +403,7 @@ Stylelint use: `files` are globs, `rules` are severities.
 
 ```json
 {
-  "extends": "vigiles:recommended",
+  "extends": "testbud:recommended",
   "overrides": [
     {
       "files": ["notes/**", "health/**"],
@@ -428,7 +428,7 @@ Options inside an override are refused, as is an unknown rule name (with the
 nearest name suggested) and an entry with no `files`.
 
 **An override cannot bring back what `exclude` removed.** `exclude` means
-vigiles does not read the path at all, so there is no finding for an override
+testbud does not read the path at all, so there is no finding for an override
 to change. Use `exclude` for files that are not yours; use an override for
 your own files where one rule does not apply.
 
@@ -454,7 +454,7 @@ file, so an override does not change them — set them in `rules`:
 
 ### `ruleMarkers`
 
-Which markdown constructs count as a rule when vigiles reads an instruction
+Which markdown constructs count as a rule when testbud reads an instruction
 file — headings, checkbox lines, or both.
 
 > Default: `["headings", "checkboxes"]`
@@ -478,7 +478,7 @@ See [spec format](spec-format.md) for what counts toward each.
 
 ### `linters`
 
-Where a linter keeps its rule documentation, when it is not where vigiles would
+Where a linter keeps its rule documentation, when it is not where testbud would
 look. See [linter support](linter-support.md).
 
 > Default: detected per linter
@@ -536,7 +536,7 @@ every bundle under it (`"all"`).
 ```
 
 Every path in this file — `include`, `exclude`, `sharedDirs` — is relative to the
-folder that holds `.vigilesrc.json`, for every bundle, the way ESLint and Ruff
+folder that holds `.testbudrc.json`, for every bundle, the way ESLint and Ruff
 resolve theirs. A nested bundle's findings print that way too
 (`plugins/p/skills/x/SKILL.md`, not `skills/x/SKILL.md`), and a finding that names
 no file starts with its bundle, e.g. `[plugins/p] MCP server "db" …`.
@@ -562,16 +562,16 @@ See [testing API](api/README.md#picking-a-runner).
 ### `test`
 
 `{ "runAllOn": ["shared/prompts/**"] }` — globs whose change makes
-[`vigiles test --changed`](cli.md#running-only-what-a-change-reaches---changed)
+[`testbud test --changed`](cli.md#running-only-what-a-change-reaches---changed)
 run **every** harness file. Use it for an input no rule can see: one a harness
 reads through a path that cannot be evaluated (the run lists those files). Added to the built-in triggers: `package.json`, the lockfiles,
-`.vigilesrc.json` and `.github/workflows/**`.
+`.testbudrc.json` and `.github/workflows/**`.
 
 > Default: only the built-in triggers
 
 ### `nudge`
 
-`"dismissed"` silences the one-time setup suggestion vigiles prints on a repo it
+`"dismissed"` silences the one-time setup suggestion testbud prints on a repo it
 has not seen before.
 
 > Default: unset — the nudge is shown once
@@ -584,7 +584,7 @@ never read by the CLI.
 > Default: unset
 
 ```json
-{ "$schema": "./node_modules/vigiles/dist/vigilesrc.schema.json" }
+{ "$schema": "./node_modules/testbud/dist/testbudrc.schema.json" }
 ```
 
 ---
@@ -593,15 +593,15 @@ never read by the CLI.
 
 Three changes, released together as a major version.
 
-**`vigiles:recommended` now gates `require-instructions-spec`.** A repo that
+**`testbud:recommended` now gates `require-instructions-spec`.** A repo that
 extends the preset fails `lint` on every hand-written `CLAUDE.md` or
 `AGENTS.md`, nested ones included. The finding says what to do, in order: adopt
-the file into a spec (the `adopt-spec` skill, or `npx vigiles init
+the file into a spec (the `adopt-spec` skill, or `npx testbud init
 --target=<path>`); exclude its folder if the file is not yours; or turn the rule
 off for the folders that stay hand-written, with an `overrides` entry. A repo
 that does not extend the preset is not asked for specs at all (the rule is off
 by default), and `"rules": { "require-instructions-spec": "warn" }` turns it on
-as a warning instead. A bare `npx vigiles init` adopts nested
+as a warning instead. A bare `npx testbud init` adopts nested
 instruction files too, and the gate-only setup (`--ci-only`) writes the rule as
 `"off"`.
 
@@ -610,7 +610,7 @@ instruction files too, and the gate-only setup (`--ci-only`) writes the rule as
 `overrides` entry that does the same thing built from your own globs:
 
 ```
-✗ .vigilesrc.json: "exclude" inside "orphans" moved to "overrides" — skipping paths is not a rule option any more; an override turns the rule off for them.
+✗ .testbudrc.json: "exclude" inside "orphans" moved to "overrides" — skipping paths is not a rule option any more; an override turns the rule off for them.
   Write:  "overrides": [{ "files": ["docs/archive/**"], "rules": { "orphan-docs": "off" } }]
   and remove "exclude" from "orphans". Paths top-level "exclude" removes are not read at all; an override only changes what a rule reports.
 ```
@@ -621,26 +621,26 @@ skipped those paths for all four; the suggested entry turns all four off there.
 which files are docs.
 
 **Hook lines are read by identity; `prefer-compiled-hooks` became
-`hand-written-hook`.** vigiles no longer parses a hook command line it did not
-write. A line is _compiled_ only when it is exactly the line `vigiles compile`
+`hand-written-hook`.** testbud no longer parses a hook command line it did not
+write. A line is _compiled_ only when it is exactly the line `testbud compile`
 writes for one of your hook sources; [`hook-script-exists`](rules/hook-script-exists.md)
 checks the files such a line needs (runtime, program, stamp). Every other line
 can be one [`hand-written-hook`](rules/hand-written-hook.md) finding that names
-it. That rule is OFF by default and not in `vigiles:recommended`: its only cure
+it. That rule is OFF by default and not in `testbud:recommended`: its only cure
 is a compiled hook, written with an [experimental](experimental.md) API, so it is
 opt-in until compiled hooks leave experimental. A config that still names
 `prefer-compiled-hooks` is refused with a message naming `hand-written-hook`.
 
 The loss, stated plainly: **a hand-written hook whose script is missing is no
-longer detected statically.** Compile the hook (`vigiles/hook`) and the files it
-needs are checked exactly; until then `vigiles test` (`runHook`) checks a
+longer detected statically.** Compile the hook (`testbud/hook`) and the files it
+needs are checked exactly; until then `testbud test` (`runHook`) checks a
 hand-written hook by running it.
 
 **Recompile once after upgrading.** `compile` now records each hook's role in
 its stamp, and a compiled line whose stamp has no role cannot be matched to its
 planned line. Such a line is reported by `hook-script-exists` as "edited or
-stale — recompile", an **error** under `vigiles:recommended`, until you run
-`vigiles compile`: a compiled hook is never silently left unchecked.
+stale — recompile", an **error** under `testbud:recommended`, until you run
+`testbud compile`: a compiled hook is never silently left unchecked.
 
 ## Upgrading from `harness` / `surfaceRoots`
 
@@ -648,7 +648,7 @@ Both keys are gone, with no alias and no fallback. A config still using them is
 refused, and the message writes out the replacement:
 
 ```
-✗ .vigilesrc.json: "harness" and "surfaceRoots" were replaced by one nested key, "harnesses".
+✗ .testbudrc.json: "harness" and "surfaceRoots" were replaced by one nested key, "harnesses".
   Write:  { "harnesses": { "claude-code": { "roots": [".ai"] }, "codex": {} } }
   - "harness": ["claude-code", "codex"]  →  a KEY per harness
   - "surfaceRoots": [".ai"]              →  "roots" INSIDE the harness that reads them

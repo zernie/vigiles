@@ -1,5 +1,5 @@
 /**
- * A local eval in the sandbox (vigiles#1062) through the trial pipeline of
+ * A local eval in the sandbox (testbud#1062) through the trial pipeline of
  * `./eval.ts`, driven by `runEvalWith` against a FAKE confiner registered for
  * the runner — no srt. What the fake records is what the real sandbox would
  * be asked: one check before trial 1, then one confined run per attempt,
@@ -117,7 +117,7 @@ function fakeBox(
   };
 }
 
-/** A runner vigiles "starts": it has a version and a sandbox, and is never called when confined. */
+/** A runner testbud "starts": it has a version and a sandbox, and is never called when confined. */
 function boxedRunner(box: Box | undefined): {
   readonly run: AgentRunner;
   readonly calls: () => number;
@@ -251,7 +251,7 @@ test("a run prints one sandbox line, and the host-runner warning only where proc
 
 test("a runner passed in, with no sandbox of its own, is refused before trial 1", async () => {
   const runner = boxedRunner(undefined);
-  // Guards: vigiles cannot confine an agent it does not start, so a scrubbed
+  // Guards: testbud cannot confine an agent it does not start, so a scrubbed
   // run through it refuses under "auto", naming the opt-out.
   await assert.rejects(
     runEvalWith(spec(), runner.run),

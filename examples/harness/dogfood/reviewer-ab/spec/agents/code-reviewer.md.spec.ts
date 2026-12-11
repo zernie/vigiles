@@ -1,9 +1,9 @@
 /**
- * A/B arm: the SAME code-reviewer subagent WITH a vigiles spec.
+ * A/B arm: the SAME code-reviewer subagent WITH a testbud spec.
  *
  * Controlled difference vs ../prose/agents/code-reviewer.md: the review
  * instruction is identical, but this adds our TYPED CONTRACT —
- *   - a `result()` outcome (the worker ends with a vigiles:ok/err block, so its
+ *   - a `result()` outcome (the worker ends with a testbud:ok/err block, so its
  *     outcome is deterministically parseable: experimental_assertAgentOk, no LLM judge), and
  *   - side-effect separation: a tight `tools` allowlist (read-only) + `purity:
  *     "pure"`, so a reviewer cannot write/edit. (No `disallowedTools` — it'd be

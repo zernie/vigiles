@@ -1,7 +1,7 @@
 /**
- * The shared engine of two ESLint checks on vigiles' OWN source code: each
+ * The shared engine of two ESLint checks on testbud' OWN source code: each
  * forbids generic code from writing a name that belongs to one implementation
- * — a harness (`"claude-code"`) or one of vigiles' product rules
+ * — a harness (`"claude-code"`) or one of testbud' product rules
  * (`"hook-events"`) — in a value, a type or an identifier. This file is not a
  * check by itself; it builds them (`foreignNamesRule`).
  *
@@ -147,7 +147,7 @@ const SCHEMA = [
         additionalProperties: { type: "array", items: { type: "string" } },
       },
       // Calls whose object argument is KEYED by implementation name, and only
-      // by it: `suite(title, { "<harness>": body })` (vigiles#991). Such a key
+      // by it: `suite(title, { "<harness>": body })` (testbud#991). Such a key
       // is checked by the TYPE against the registry, so it cannot go stale the
       // way a hand-written name can; the key alone is exempt, never its value.
       cellKeysOf: { type: "array", items: { type: "string" } },

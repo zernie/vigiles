@@ -46,7 +46,7 @@ test("a child that exits reads exited with its code, and both streams are read",
 
 test("a child past the deadline is killed and reads timed-out, never exit 0", async () => {
   const r = await runChild(node("setTimeout(() => {}, 30000)", 300));
-  // Guards: vigiles#743 — the timer's kill is a timeout, not a clean exit.
+  // Guards: testbud#743 — the timer's kill is a timeout, not a clean exit.
   assert.deepEqual(terminationOf(r), { kind: "timed-out", afterMs: 300 });
 });
 
@@ -86,7 +86,7 @@ test("a child a signal kills before the deadline, with its close after it, reads
 test("a binary that does not exist is not-started with its code, never an exit and never a crash", async () => {
   const missing = join(makeTmpDir("child-run"), "no-such-binary");
   const r = await runChild({ ...node("", 30_000), binary: missing });
-  // Guards: vigiles#743 — a spawn failure is its own result, settled once.
+  // Guards: testbud#743 — a spawn failure is its own result, settled once.
   assert.equal(r.kind, "not-started");
   assert.ok(r.kind === "not-started");
   assert.equal(r.binary, missing);

@@ -8,7 +8,7 @@
  *   1. Did it actually save tokens?         → measure `outputTokens` per arm
  *   2. Did it break the behaviour?          → measure the OUTCOME, gate regression
  *
- * vigiles is not a compression tool — it's the instrument that checks the claim
+ * testbud is not a compression tool — it's the instrument that checks the claim
  * AND the blast radius. Two arms over the SAME task:
  *
  *   - arm `verbose` — answer normally (the baseline)
@@ -30,11 +30,11 @@
  *   - a token win that silently drops the answer is not a win at all
  *   - this is how you'd catch either failure mode.
  *
- *   npx vigiles eval --trials=6 examples/harness/skill-compression.eval.mjs
+ *   npx testbud eval --trials=6 examples/harness/skill-compression.eval.mjs
  *
  * Real model → real cost. Needs the `claude` CLI + model auth and a built dist/.
  * External users import from the package: `defineEval` + the free checks from
- * `"vigiles"`. An eval file declares its measurement; `vigiles eval` runs it.
+ * `"testbud"`. An eval file declares its measurement; `testbud eval` runs it.
  *
  * FINDING (2026-06-17, real haiku, 3 trials/arm, on the Pro/Max subscription —
  * apiKeySource:"none", $0.1057 total). The cost-metric capture works end-to-end:

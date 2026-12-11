@@ -2,7 +2,7 @@
  * Cross-runner constraint: the harness helpers + matchers work under **vitest**.
  *
  * The library is runner-agnostic (plain functions over the CommonJS dist), so
- * the same `vigilesMatchers` object registers via `expect.extend` here exactly
+ * the same `testbudMatchers` object registers via `expect.extend` here exactly
  * as it does under jest (see matchers.jest.cjs). Pure — no model, no claude.
  *
  *   npm run test:vitest
@@ -11,7 +11,7 @@ import { test, expect } from "vitest";
 import { compare, assertImproves } from "../../dist/entries/eval.js";
 import { check, assertChecks } from "../../dist/check.js";
 import checksCases from "./checks-cases.cjs";
-// Matchers are registered by the `vigiles/vitest` entry via setupFiles
+// Matchers are registered by the `testbud/vitest` entry via setupFiles
 // (vitest.config.ts) — this file asserts that wiring works end-to-end.
 
 const report = {
@@ -33,7 +33,7 @@ const result = {
   cleanup: () => {},
 };
 
-test("vigilesMatchers register and work under vitest", () => {
+test("testbudMatchers register and work under vitest", () => {
   expect(result).toHaveCreated("DONE");
   expect(result).not.toHaveCreated("MISSING");
   expect(report).toBeatBaseline("vanilla", "gated", "caught");

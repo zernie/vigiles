@@ -254,7 +254,7 @@ export function analyzeSession(
   for (const file of changedFiles) {
     const isTracked = surface.trackedInputs.has(file) || keyFiles.has(file);
     // Treat any *.md.spec.ts as a spec even when sidecars haven't been
-    // written yet — without this, the first compile after `vigiles init`
+    // written yet — without this, the first compile after `testbud init`
     // would silently drop the spec edit from the session report.
     const isSpec = surface.specFiles.has(file) || file.endsWith(".md.spec.ts");
     const isTarget = surface.targets.has(file);
@@ -272,7 +272,7 @@ export function analyzeSession(
       findings.push({
         type: "spec-modified",
         file,
-        message: "Spec modified — run `vigiles compile` to update output",
+        message: "Spec modified — run `testbud compile` to update output",
         specs: affectedSpecs ?? [],
       });
       trackedChanges.push(file);
@@ -284,7 +284,7 @@ export function analyzeSession(
         specs: affectedSpecs ?? [],
       });
       trackedChanges.push(file);
-    } else if (!file.startsWith(".vigiles/") && !isIgnoredFile(file)) {
+    } else if (!file.startsWith(".testbud/") && !isIgnoredFile(file)) {
       // Agent modified a file not in any spec
       untrackedChanges.push(file);
       findings.push({
@@ -357,7 +357,7 @@ export function formatSessionReport(report: SessionReport): string {
   if (specMods.length > 0) {
     lines.push("  Specs modified:");
     for (const f of specMods) {
-      lines.push(`    ${f.file} — run vigiles compile`);
+      lines.push(`    ${f.file} — run testbud compile`);
     }
     lines.push("");
   }

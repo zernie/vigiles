@@ -8,9 +8,9 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 
 import {
-  removeVigilesDeclaration,
-  VIGILES_MARKETPLACE_ENTRY,
-  VIGILES_PLUGIN_ID,
+  removeTestbudDeclaration,
+  TESTBUD_MARKETPLACE_ENTRY,
+  TESTBUD_PLUGIN_ID,
 } from "./plugin-declaration.js";
 
 /** What `init` wrote, merged into `settings`. */
@@ -22,8 +22,8 @@ function declared(
   const en = (settings.enabledPlugins ?? {}) as Record<string, unknown>;
   return {
     ...settings,
-    extraKnownMarketplaces: { ...mk, vigiles: VIGILES_MARKETPLACE_ENTRY },
-    enabledPlugins: { ...en, [VIGILES_PLUGIN_ID]: enabled },
+    extraKnownMarketplaces: { ...mk, testbud: TESTBUD_MARKETPLACE_ENTRY },
+    enabledPlugins: { ...en, [TESTBUD_PLUGIN_ID]: enabled },
   };
 }
 
@@ -49,18 +49,18 @@ function realisticSettings(): Record<string, unknown> {
 
 test("removal takes out exactly the two keys and leaves the siblings", () => {
   const withOurs = declared(realisticSettings());
-  const r = removeVigilesDeclaration(withOurs);
+  const r = removeTestbudDeclaration(withOurs);
   assert.equal(r.changed, true);
 
   const mk = r.settings.extraKnownMarketplaces as Record<string, unknown>;
-  assert.equal(mk.vigiles, undefined, "ours is gone");
+  assert.equal(mk.testbud, undefined, "ours is gone");
   assert.deepEqual(
     mk.mattpocock,
     { source: { source: "github", repo: "mattpocock/skills" } },
     "theirs is not",
   );
   const en = r.settings.enabledPlugins as Record<string, unknown>;
-  assert.equal(en[VIGILES_PLUGIN_ID], undefined);
+  assert.equal(en[TESTBUD_PLUGIN_ID], undefined);
   assert.equal(en["mattpocock-skills@mattpocock"], true);
 
   // And nothing else was touched.
@@ -71,18 +71,18 @@ test("removal takes out exactly the two keys and leaves the siblings", () => {
 test("declared → removed round-trips a file that started with neither key", () => {
   const original = { permissions: { allow: ["Bash(ls)"] } };
   const there = declared(original);
-  const back = removeVigilesDeclaration(there);
+  const back = removeTestbudDeclaration(there);
   assert.deepEqual(back.settings, original, "no litter left behind");
 });
 
 test("removing drops an emptied parent, but keeps one that still has entries", () => {
   const onlyOurs = declared({});
-  const cleaned = removeVigilesDeclaration(onlyOurs).settings;
+  const cleaned = removeTestbudDeclaration(onlyOurs).settings;
   assert.equal(cleaned.extraKnownMarketplaces, undefined);
   assert.equal(cleaned.enabledPlugins, undefined);
 
   const shared = declared(realisticSettings());
-  const stillShared = removeVigilesDeclaration(shared).settings;
+  const stillShared = removeTestbudDeclaration(shared).settings;
   assert.ok(
     stillShared.extraKnownMarketplaces,
     "theirs keeps the parent alive",
@@ -91,7 +91,7 @@ test("removing drops an emptied parent, but keeps one that still has entries", (
 });
 
 test("removing from a file that never had it is a no-op", () => {
-  const r = removeVigilesDeclaration(realisticSettings());
+  const r = removeTestbudDeclaration(realisticSettings());
   assert.equal(r.changed, false);
   assert.deepEqual(r.settings, realisticSettings());
 });
@@ -99,18 +99,18 @@ test("removing from a file that never had it is a no-op", () => {
 test("a marketplace entry pointed elsewhere is the user's: nothing is removed", () => {
   const forked = {
     extraKnownMarketplaces: {
-      vigiles: { source: { source: "github", repo: "myorg/vigiles-fork" } },
+      testbud: { source: { source: "github", repo: "myorg/testbud-fork" } },
     },
-    enabledPlugins: { [VIGILES_PLUGIN_ID]: true },
+    enabledPlugins: { [TESTBUD_PLUGIN_ID]: true },
   };
-  const r = removeVigilesDeclaration(forked);
+  const r = removeTestbudDeclaration(forked);
   // Guards: removal is by exact value — a fork or a pinned ref stays declared.
   assert.equal(r.changed, false);
   assert.deepEqual(r.settings, forked);
 });
 
 test("a disabled flag beside our entry goes with it", () => {
-  const r = removeVigilesDeclaration(declared({}, false));
+  const r = removeTestbudDeclaration(declared({}, false));
   // Guards: `false` was written against our entry, so it is ours to remove too.
   assert.deepEqual(r.settings, {});
 });

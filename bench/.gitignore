@@ -4,8 +4,8 @@ results.csv
 run.log
 
 # Stray generate-types output inside task fixtures
-tasks/**/.vigiles/
-tasks/.vigiles/
+tasks/**/.testbud/
+tasks/.testbud/
 
 # TDD / process benchmark artifacts
 .work-tdd/

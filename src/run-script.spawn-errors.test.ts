@@ -1,7 +1,7 @@
 /**
  * `runScript` (src/run-script.ts) on a spawn that went wrong: one that never
  * started has no exit status and no signal, and is refused naming its error
- * rather than read as exit 0 (vigiles#743); one whose output passed the
+ * rather than read as exit 0 (testbud#743); one whose output passed the
  * spawn's buffer stays the `signalled` run it is. Kept beside
  * `run-script.test.ts`, which is at its size limit.
  */
@@ -42,7 +42,7 @@ test("a spawn with no exit status and no signal is refused naming its error, whi
   };
   assert.throws(
     () => direct("x", {}, deps),
-    // Guards: vigiles#743 — the refusal is in the assembly, not in one spawner.
+    // Guards: testbud#743 — the refusal is in the assembly, not in one spawner.
     (e: unknown) => e instanceof Error && e.message.includes(error),
   );
 });
@@ -50,10 +50,10 @@ test("a spawn with no exit status and no signal is refused naming its error, whi
 test("your own command in a missing cwd is refused naming ENOENT, not exit 0", () => {
   // A missing command is exit 127 under the shell; a missing cwd is the spawn
   // that never starts, so it has no status and no signal.
-  const cwd = join(mkdtempSync(join(tmpdir(), "vigiles-runscript-")), "gone");
+  const cwd = join(mkdtempSync(join(tmpdir(), "testbud-runscript-")), "gone");
   assert.throws(
     () => direct("true", { cwd }, REAL_DEPS),
-    // Guards: vigiles#743 — `runOwnCommand` carries the spawn's error.
+    // Guards: testbud#743 — `runOwnCommand` carries the spawn's error.
     (e: unknown) => e instanceof Error && e.message.includes("ENOENT"),
   );
 });

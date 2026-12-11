@@ -1,6 +1,6 @@
 /**
  * The machine side of `src/quickstart.e2e.test.ts`: a registry on 127.0.0.1 that serves the
- * packed tarball as the only `vigiles`, a command run that records instead of throwing, a pty
+ * packed tarball as the only `testbud`, a command run that records instead of throwing, a pty
  * that answers every question with Enter, and a PATH without one tool. Every function reports
  * what happened and leaves the verdict to the test. Test support only: no entry exports it.
  */

@@ -56,7 +56,7 @@ describe("the mirrored list matches srt's dist", () => {
   });
 
   test("the search depth", () => {
-    // Guards: vigiles's own walk is never shallower than srt's (srt counts
+    // Guards: testbud's own walk is never shallower than srt's (srt counts
     // path segments, so its constant over-states how many folders it reaches).
     expect(SRT_DENY_DEPTH).toBeLessThanOrEqual(DANGEROUS_HOLDER_DEPTH);
     expect(

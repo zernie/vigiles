@@ -1,10 +1,10 @@
 /**
  * Dogfood the user-invoked `skills/adopt-spec` skill. Its procedure is
  * model-driven (no deterministic logic to unit-test), but the skill SHOWS agents
- * an exact `import { … } from "vigiles/spec"` template — and a skill that teaches
+ * an exact `import { … } from "testbud/spec"` template — and a skill that teaches
  * a symbol the package no longer exports produces specs that don't compile. This
  * is the eat-our-own-dogfood check: every symbol the skill tells an agent to
- * import MUST be a real export of `vigiles/spec`. Catches skill ⇄ API drift and
+ * import MUST be a real export of `testbud/spec`. Catches skill ⇄ API drift and
  * (by naming `skills/adopt-spec`) is the surface's untested-coverage test.
  */
 import { test } from "vitest";
@@ -16,9 +16,9 @@ import * as spec from "../../entries/spec.js";
 
 const SKILL = resolve(process.cwd(), "skills/adopt-spec/SKILL.md");
 
-/** Pull every name out of the skill's `import { … } from "vigiles/spec"` block. */
+/** Pull every name out of the skill's `import { … } from "testbud/spec"` block. */
 function taughtImports(md: string): string[] {
-  const m = md.match(/import\s*\{([^}]*)\}\s*from\s*["']vigiles\/spec["']/);
+  const m = md.match(/import\s*\{([^}]*)\}\s*from\s*["']testbud\/spec["']/);
   if (!m) return [];
   return m[1]
     .split(",")
@@ -26,7 +26,7 @@ function taughtImports(md: string): string[] {
     .filter(Boolean);
 }
 
-test("adopt-spec teaches only symbols vigiles/spec actually exports", () => {
+test("adopt-spec teaches only symbols testbud/spec actually exports", () => {
   const md = readFileSync(SKILL, "utf-8");
   const names = taughtImports(md);
 
@@ -41,7 +41,7 @@ test("adopt-spec teaches only symbols vigiles/spec actually exports", () => {
   assert.deepEqual(
     missing,
     [],
-    `adopt-spec imports symbols not exported by vigiles/spec: ${missing.join(", ")}`,
+    `adopt-spec imports symbols not exported by testbud/spec: ${missing.join(", ")}`,
   );
 
   // The builders the skill's own steps lean on must be among them.

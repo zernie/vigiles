@@ -1,5 +1,5 @@
 /**
- * The container adapter against a real Docker daemon (vigiles#599): what an
+ * The container adapter against a real Docker daemon (testbud#599): what an
  * attempt leaves behind (no process, no container), how it ends (by itself,
  * by the deadline, by a cancel), what it hands back (both streams, a large
  * stdout, the exit code), what it never shows (the env's values), and which
@@ -32,7 +32,7 @@ import {
   vi,
 } from "vitest";
 import {
-  CONTAINER_VIGILES_CLI,
+  CONTAINER_TESTBUD_CLI,
   type ContainerOptions,
   type ContainerRunArgs,
   type HarnessImageRecipe,
@@ -53,7 +53,7 @@ import {
 } from "./container-preflight.io.js";
 
 const IMAGE = "node:24-slim";
-const FAKE_HARNESS_IMAGE = "vigiles-test-fake-harness:1";
+const FAKE_HARNESS_IMAGE = "testbud-test-fake-harness:1";
 const SH: HarnessImageRecipe = { base: IMAGE, npmPackages: [], binary: "sh" };
 /** The CA this machine's `NODE_EXTRA_CA_CERTS` names: the fake image trusts it as a built one does. */
 const HOST_CA = hostCaOf(process.env);
@@ -88,7 +88,7 @@ const deps = (over: Partial<ContainerHostDeps> = {}): ContainerHostDeps => ({
   // A supported Node, so each test reaches the cause it plants; the Node check has its own test.
   nodeVersion: `${String(TESTCONTAINERS_NODE.major)}.${String(TESTCONTAINERS_NODE.minor)}.0`,
   importTestcontainers: () => import("testcontainers"),
-  packVigiles: () => Promise.reject(new Error("no vigiles tarball in tests")),
+  packTestbud: () => Promise.reject(new Error("no testbud tarball in tests")),
   hostCa: () => undefined,
   ...over,
 });
@@ -272,9 +272,9 @@ withDocker("container run: the env never shows", () => {
     const key = canary();
     const args = attempt(
       freshDir(),
-      'printf %s "${#VIGILES_CANARY_API_KEY}"; sleep 3',
+      'printf %s "${#TESTBUD_CANARY_API_KEY}"; sleep 3',
       {
-        env: { VIGILES_CANARY_API_KEY: key },
+        env: { TESTBUD_CANARY_API_KEY: key },
       },
     );
     const running = host.run(args);
@@ -290,7 +290,7 @@ withDocker("container run: the env never shows", () => {
   it("is redacted from a thrown Docker error", async () => {
     const key = canary();
     const args = attempt(freshDir(), "true", {
-      env: { VIGILES_CANARY_API_KEY: key },
+      env: { TESTBUD_CANARY_API_KEY: key },
       options: { image: `localhost:1/${key}:never` },
     });
     const error = await host.run(args).then(
@@ -516,10 +516,10 @@ withDocker("container preflight: the daemon and the image", () => {
 
   it("returns image-failed when the recipe's image cannot be built", async () => {
     const h = makeContainerHost(
-      deps({ packVigiles: () => Promise.resolve(Buffer.from("tarball")) }),
+      deps({ packTestbud: () => Promise.resolve(Buffer.from("tarball")) }),
     );
     const recipe = {
-      base: "localhost:1/vigiles-none:never",
+      base: "localhost:1/testbud-none:never",
       npmPackages: [],
       binary: "sh",
     };
@@ -529,8 +529,8 @@ withDocker("container preflight: the daemon and the image", () => {
     });
   });
 
-  it("returns image-failed when the image lacks the binary or vigiles", async () => {
-    const lacking = { ...SH, binary: "vigiles-no-such-binary" };
+  it("returns image-failed when the image lacks the binary or testbud", async () => {
+    const lacking = { ...SH, binary: "testbud-no-such-binary" };
     // Guards: a ready image that cannot run the harness is caught by name.
     expect(
       await host.preflight(
@@ -538,9 +538,9 @@ withDocker("container preflight: the daemon and the image", () => {
       ),
     ).toEqual({
       kind: "image-failed",
-      detail: "no vigiles-no-such-binary on PATH",
+      detail: "no testbud-no-such-binary on PATH",
     });
-    // Guards: an image without vigiles installed is caught too (the intercept hook needs it).
+    // Guards: an image without testbud installed is caught too (the intercept hook needs it).
     expect(
       await host.preflight(preflightArgs([], { image: IMAGE })),
     ).toMatchObject({ kind: "image-failed" });
@@ -582,7 +582,7 @@ withDocker("container preflight: the mounts", () => {
 });
 
 /**
- * `node:24-slim` plus a placeholder at vigiles's CLI path, and the host CA
+ * `node:24-slim` plus a placeholder at testbud's CLI path, and the host CA
  * trusted by `node` the way a built image trusts it; builds offline.
  */
 function buildFakeHarnessImage(): void {
@@ -595,7 +595,7 @@ function buildFakeHarnessImage(): void {
       : `COPY ca.crt ${HOST_CA_IN_IMAGE}\nENV NODE_EXTRA_CA_CERTS=${HOST_CA_IN_IMAGE}\n`;
   writeFileSync(
     join(context, "Dockerfile"),
-    `FROM ${IMAGE}\n${trust}RUN mkdir -p ${dirname(CONTAINER_VIGILES_CLI)} && touch ${CONTAINER_VIGILES_CLI}\n`,
+    `FROM ${IMAGE}\n${trust}RUN mkdir -p ${dirname(CONTAINER_TESTBUD_CLI)} && touch ${CONTAINER_TESTBUD_CLI}\n`,
   );
   docker("build", "-q", "-t", FAKE_HARNESS_IMAGE, context);
 }

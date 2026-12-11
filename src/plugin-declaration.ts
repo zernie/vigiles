@@ -1,8 +1,8 @@
 /**
- * The project-level plugin DECLARATION that `vigiles init` used to write into a
- * repo's `.claude/settings.json` (`extraKnownMarketplaces.vigiles` plus
- * `enabledPlugins["vigiles@vigiles"]`), and its removal now that `init` wires
- * vigiles's hooks into the repo itself (#751).
+ * The project-level plugin DECLARATION that `testbud init` used to write into a
+ * repo's `.claude/settings.json` (`extraKnownMarketplaces.testbud` plus
+ * `enabledPlugins["testbud@testbud"]`), and its removal now that `init` wires
+ * testbud's hooks into the repo itself (#751).
  *
  * The declaration installed nothing: Claude Code only PROMPTED a collaborator
  * to install the plugin, whose hooks then ran beside the repo's own. With the
@@ -13,15 +13,15 @@
  * the user's hooks, permissions and other plugins.
  */
 
-/** The marketplace name vigiles registers under. */
-export const VIGILES_MARKETPLACE_NAME = "vigiles";
+/** The marketplace name testbud registers under. */
+export const TESTBUD_MARKETPLACE_NAME = "testbud";
 
 /** The plugin id `claude plugin install` records — `<plugin>@<marketplace>`. */
-export const VIGILES_PLUGIN_ID = "vigiles@vigiles";
+export const TESTBUD_PLUGIN_ID = "testbud@testbud";
 
 /** The marketplace entry `init` wrote (a reference, not vendored content). */
-export const VIGILES_MARKETPLACE_ENTRY = {
-  source: { source: "github", repo: "zernie/vigiles" },
+export const TESTBUD_MARKETPLACE_ENTRY = {
+  source: { source: "github", repo: "zernie/testbud" },
 } as const;
 
 /** The result of an edit: the new settings, whether anything moved, and why. */
@@ -82,7 +82,7 @@ function has(
  * install is shared by every repo on the machine, so one project cannot speak
  * for the others.
  */
-export function removeVigilesDeclaration(
+export function removeTestbudDeclaration(
   settings: Record<string, unknown>,
 ): DeclarationEdit {
   const notes: string[] = [];
@@ -104,21 +104,21 @@ export function removeVigilesDeclaration(
   };
 
   const ours = sameJson(
-    objectAt(settings, "extraKnownMarketplaces")[VIGILES_MARKETPLACE_NAME],
-    VIGILES_MARKETPLACE_ENTRY,
+    objectAt(settings, "extraKnownMarketplaces")[TESTBUD_MARKETPLACE_NAME],
+    TESTBUD_MARKETPLACE_ENTRY,
   );
   if (!ours) {
-    if (has(settings, "extraKnownMarketplaces", VIGILES_MARKETPLACE_NAME))
+    if (has(settings, "extraKnownMarketplaces", TESTBUD_MARKETPLACE_NAME))
       notes.push(
-        "kept the vigiles marketplace entry: it is not the one init wrote",
+        "kept the testbud marketplace entry: it is not the one init wrote",
       );
     return { settings, changed: false, notes };
   }
   strip(
     "extraKnownMarketplaces",
-    VIGILES_MARKETPLACE_NAME,
-    "removed the vigiles marketplace entry",
+    TESTBUD_MARKETPLACE_NAME,
+    "removed the testbud marketplace entry",
   );
-  strip("enabledPlugins", VIGILES_PLUGIN_ID, `removed ${VIGILES_PLUGIN_ID}`);
+  strip("enabledPlugins", TESTBUD_PLUGIN_ID, `removed ${TESTBUD_PLUGIN_ID}`);
   return { settings: next, changed, notes };
 }

@@ -1,5 +1,5 @@
 /**
- * Per-path rule overrides — `.vigilesrc.json#overrides`, ESLint's `{ files,
+ * Per-path rule overrides — `.testbudrc.json#overrides`, ESLint's `{ files,
  * rules }` cascade: `extends` < `rules` < each matching override, later over
  * earlier. One test per precedence step, the glob semantics shared with
  * top-level `exclude`, and the refusals.
@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import {
   configFor,
   formatConfigIssues as formatIssues,
-  VigilesConfigError,
+  TestbudConfigError,
   type ConfigIssue,
 } from "./core/config-schema.js";
 import { loadConfig as loadConfigFor } from "./core/validate.js";
@@ -21,7 +21,7 @@ import { RULES, RULE_GROUPS } from "./rules/index.js";
 
 /** The config built over the shipped rule set, as the CLI builds it. */
 const CONFIG = configFor(RULES, RULE_GROUPS);
-const parseVigilesConfig = (raw: unknown) => CONFIG.parse(raw);
+const parseTestbudConfig = (raw: unknown) => CONFIG.parse(raw);
 const formatConfigIssues = (issues: readonly ConfigIssue[]) =>
   formatIssues(CONFIG.schema, issues);
 const loadConfig = (dir: string) => loadConfigFor(CONFIG, dir);
@@ -29,7 +29,7 @@ import { ruleResolver } from "./overrides.js";
 
 /** Parse a raw config the way `loadConfig` does, or fail the test. */
 function parsed(raw: unknown) {
-  const r = parseVigilesConfig(raw);
+  const r = parseTestbudConfig(raw);
   if (!r.success)
     throw new Error(formatConfigIssues(r.error.issues).join("\n"));
   return r.data;
@@ -43,13 +43,13 @@ function at(raw: unknown, rule: "require-instructions-spec", path?: string) {
 
 /** The lines a config that cannot be honoured is refused with. */
 function refused(raw: unknown): string {
-  const r = parseVigilesConfig(raw);
+  const r = parseTestbudConfig(raw);
   expect(r.success).toBe(false);
   return r.success ? "" : formatConfigIssues(r.error.issues).join("\n");
 }
 
 const RULE = "require-instructions-spec";
-const REC = { extends: "vigiles:recommended" };
+const REC = { extends: "testbud:recommended" };
 
 describe("precedence — extends < rules < overrides, later override wins", () => {
   it("extends: the preset sets the rule", () => {
@@ -135,7 +135,7 @@ describe("refusals", () => {
         overrides: [{ files: ["a/**"], rules: { "spec-ref": "off" } }],
       }),
     ).toBe(
-      '.vigilesrc.json: unknown key "spec-ref" in overrides.0.rules. Did you mean "spec-refs"?',
+      '.testbudrc.json: unknown key "spec-ref" in overrides.0.rules. Did you mean "spec-refs"?',
     );
   });
 
@@ -166,15 +166,15 @@ describe("refusals", () => {
 });
 
 describe("the per-rule `exclude` options moved to `overrides`", () => {
-  /** What `loadConfig` says about a `.vigilesrc.json` holding `raw`. */
+  /** What `loadConfig` says about a `.testbudrc.json` holding `raw`. */
   function loaded(raw: unknown): string {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-moved-exclude-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-moved-exclude-"));
     try {
-      writeFileSync(join(dir, ".vigilesrc.json"), JSON.stringify(raw));
+      writeFileSync(join(dir, ".testbudrc.json"), JSON.stringify(raw));
       loadConfig(dir);
       return "";
     } catch (e) {
-      expect(e).toBeInstanceOf(VigilesConfigError);
+      expect(e).toBeInstanceOf(TestbudConfigError);
       return e instanceof Error ? e.message : "";
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -213,7 +213,7 @@ describe("the per-rule `exclude` options moved to `overrides`", () => {
 
   it("`include` stays a rule option", () => {
     expect(
-      parseVigilesConfig({
+      parseTestbudConfig({
         rules: {
           "untested-skill": [
             "warn",

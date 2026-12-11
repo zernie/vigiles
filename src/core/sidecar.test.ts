@@ -56,9 +56,9 @@ describe("sidecar manifests", () => {
     cleanupTmpDir(tmpDir);
   });
 
-  it("sidecarPath uses .vigiles/<target>.inputs.json", () => {
+  it("sidecarPath uses .testbud/<target>.inputs.json", () => {
     const p = sidecarPath(tmpDir, "CLAUDE.md");
-    assert.ok(p.endsWith(".vigiles/CLAUDE.md.inputs.json"));
+    assert.ok(p.endsWith(".testbud/CLAUDE.md.inputs.json"));
   });
 
   it("write then read round-trips", () => {
@@ -78,8 +78,8 @@ describe("sidecar manifests", () => {
   });
 
   it("returns null when manifest is malformed JSON", () => {
-    mkdirSync(join(tmpDir, ".vigiles"), { recursive: true });
-    writeFileSync(join(tmpDir, ".vigiles", "BAD.md.inputs.json"), "not json");
+    mkdirSync(join(tmpDir, ".testbud"), { recursive: true });
+    writeFileSync(join(tmpDir, ".testbud", "BAD.md.inputs.json"), "not json");
     assert.equal(readSidecarManifest(tmpDir, "BAD.md"), null);
   });
 });
@@ -113,7 +113,7 @@ describe("iterateSidecars", () => {
     assert.deepEqual(seen.sort(), ["A.md", "B.md"]);
   });
 
-  it("does nothing when .vigiles/ does not exist", () => {
+  it("does nothing when .testbud/ does not exist", () => {
     const empty = makeTmpDir();
     let count = 0;
     iterateSidecars(empty, () => count++);
@@ -131,7 +131,7 @@ describe("iterateSidecars", () => {
  * audit from seeing manifests it used to see.
  */
 describe("iterateSidecars and symlinks", () => {
-  it("does not descend into a directory symlink inside .vigiles/", () => {
+  it("does not descend into a directory symlink inside .testbud/", () => {
     const tmp = makeTmpDir("sidecar-symlink-dir");
     writeSidecarManifest(tmp, {
       specFile: "Real.md.spec.ts",
@@ -139,7 +139,7 @@ describe("iterateSidecars and symlinks", () => {
       compiledAt: new Date().toISOString(),
       files: {},
     });
-    // A tree OUTSIDE .vigiles/ holding something that looks like a manifest.
+    // A tree OUTSIDE .testbud/ holding something that looks like a manifest.
     const outside = join(tmp, "outside");
     mkdirSync(outside, { recursive: true });
     writeFileSync(
@@ -151,7 +151,7 @@ describe("iterateSidecars and symlinks", () => {
         files: {},
       }),
     );
-    symlinkSync(outside, join(tmp, ".vigiles", "linked"), "dir");
+    symlinkSync(outside, join(tmp, ".testbud", "linked"), "dir");
 
     const seen: string[] = [];
     iterateSidecars(tmp, (target) => seen.push(target));
@@ -169,8 +169,8 @@ describe("iterateSidecars and symlinks", () => {
       compiledAt: new Date().toISOString(),
       files: {},
     });
-    // `.vigiles/loop -> .vigiles`: statSync says "directory" on every lap.
-    symlinkSync(join(tmp, ".vigiles"), join(tmp, ".vigiles", "loop"), "dir");
+    // `.testbud/loop -> .testbud`: statSync says "directory" on every lap.
+    symlinkSync(join(tmp, ".testbud"), join(tmp, ".testbud", "loop"), "dir");
 
     const seen: string[] = [];
     // FIRES: reverting the fix reported this ONE manifest 41 times — `Real.md`,

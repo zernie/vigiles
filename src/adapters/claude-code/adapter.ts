@@ -129,7 +129,7 @@ const claudeCodePorts = {
       // Our hand-maintained tool/hook catalog vs the `@anthropic-ai/claude-code`
       // actually installed on this machine. A machine read, not a repo read.
       formatDialectDrift(checkDialectDrift()),
-      // Can the agent SEE the skills vigiles ships here? `npm install` drops
+      // Can the agent SEE the skills testbud ships here? `npm install` drops
       // them in node_modules, which Claude Code never scans; the plugin install
       // is what wires them, and until it runs the teaching surface is silently
       // absent.
@@ -165,7 +165,7 @@ export type ClaudeCodeAdapter = HarnessAdapter & {
   readonly skillFence: SkillFencePort;
   /**
    * The tools a Claude Code agent has built in: the vocabulary a typed
-   * `experimental_agent` / `experimental_skill` from `vigiles/harness/claude-code`
+   * `experimental_agent` / `experimental_skill` from `testbud/harness/claude-code`
    * checks `purity` against. The catalog tracks the CLI's tool list.
    */
   readonly builtinAgentTools: typeof claudeCodeBuiltinAgentTools;

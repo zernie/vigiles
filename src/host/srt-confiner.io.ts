@@ -3,7 +3,7 @@
  * `@anthropic-ai/sandbox-runtime` (srt): Seatbelt on macOS, bubblewrap on
  * Linux. One backend for every OS and both tiers.
  *
- * The network goes through vigiles's own egress proxy on the host, handed to
+ * The network goes through testbud's own egress proxy on the host, handed to
  * srt as `httpProxyPort`: srt then starts no proxy of its own, so every
  * proxied request reaches ours, which records it and allows only the listed
  * hosts. Under `none` no proxy runs and srt gets no network at all.

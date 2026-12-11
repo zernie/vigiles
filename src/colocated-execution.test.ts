@@ -7,13 +7,13 @@
  * the surface (`colocated`). The second printed its own caveat — *"this says the
  * file EXISTS, not that it ran"* — and on a real 52-surface repo it carried 23 of
  * the 27 covered surfaces. Those 23 are ordinary `*.harness.mjs` files that
- * `vigiles test` RUNS on every push. The run happened, the runner watched it, and
+ * `testbud test` RUNS on every push. The run happened, the runner watched it, and
  * the metric described it as a directory listing, because a harness asserting
  * through `node:assert` reports a CHECK COUNT and no surface probe.
  *
  * 🔴 THE HAZARD WHILE FIXING IT POINTS THE OTHER WAY, which is why the negatives
  * below matter more than the positive. `touch <skill>/<skill>.harness.mjs` — zero
- * bytes — already drops the untested count by one, and `vigiles test` then runs it
+ * bytes — already drops the untested count by one, and `testbud test` then runs it
  * and prints `✓ passed`, because an empty script exits 0. Attributing on "it ran
  * and exited 0" would promote that file from `colocated` to "MEASURED BY A RUN":
  * the same emptiness wearing the stronger label, which is worse than the hole
@@ -92,7 +92,7 @@ test("runsFromResults keeps a passing run that reported checks and no probes", (
 
 test("an EMPTY colocated script earns nothing — it reported no check", () => {
   // `touch foo.harness.mjs` → runs → exits 0 → `checks` is undefined, because a
-  // script that never imports vigiles cannot report. Silence is the legacy
+  // script that never imports testbud cannot report. Silence is the legacy
   // branch, never a verdict (check-count.ts), so it keeps its colocated credit
   // and gains no execution credit.
   assert.deepEqual(records({ file: HARNESS }), []);
@@ -109,7 +109,7 @@ test("a script reporting ZERO checks earns nothing", () => {
 test("a script that is not colocated with anything earns nothing", () => {
   // The generic root harness that walks every skill at runtime. It is discarded
   // deliberately: a conformance lint over 21 skills is not 21 tests, which is the
-  // measurement that retired the `vigiles:covers` tier (coverage-evidence.ts).
+  // measurement that retired the `testbud:covers` tier (coverage-evidence.ts).
   assert.deepEqual(records({ file: "skills.harness.mjs", checks: 21 }), []);
   // Right name, WRONG PLACE — a sibling directory is not beside it.
   assert.deepEqual(
@@ -243,14 +243,14 @@ test("the artifact accepts `colocated` and still rejects an unknown attribution"
 });
 
 // ---------------------------------------------------------------------------
-// The attribution cannot be DECLARED — `vigiles:covers` must not return
+// The attribution cannot be DECLARED — `testbud:covers` must not return
 // ---------------------------------------------------------------------------
 
 test("a script cannot hand-write a `colocated` probe over the wire", () => {
   // `colocated` is deliberately NOT a ProbeOrigin: the origins are the wire
   // vocabulary `parseCheckReport` reads out of a file the CHILD writes. If a
   // harness could spell it, it could mint execution coverage for any surface by
-  // declaring it — which is the retired `vigiles:covers` marker returning through
+  // declaring it — which is the retired `testbud:covers` marker returning through
   // the back door.
   const report = parseCheckReport(
     JSON.stringify({

@@ -1,5 +1,5 @@
 /**
- * Per-path rule overrides — `.vigilesrc.json#overrides`, a list of `{ files,
+ * Per-path rule overrides — `.testbudrc.json#overrides`, a list of `{ files,
  * rules }` entries in ESLint's flat-config shape (also Biome's and Stylelint's
  * `overrides`, Ruff's `per-file-ignores`): the same mechanism for EVERY rule, so
  * no rule grows its own path filter.
@@ -15,7 +15,7 @@
  * rather than accept a value nothing would read.
  *
  * WHAT IT CANNOT DO: reach a path top-level `exclude` removed. `exclude` means
- * vigiles does not read the path at all (ESLint's global ignores), so there is
+ * testbud does not read the path at all (ESLint's global ignores), so there is
  * no finding there for an override to change.
  *
  * WHICH FINDINGS: a finding tied to one file is resolved at that file's path. A
@@ -23,7 +23,7 @@
  * `rules` gives — overrides do not affect it. The list of each kind is in
  * `docs/configuration.md#overrides`.
  *
- * Paths are relative to the repository root, the directory `.vigilesrc.json`
+ * Paths are relative to the repository root, the directory `.testbudrc.json`
  * sits in; the glob semantics are top-level `exclude`'s (`./root-globs.ts`).
  */
 import { rootGlobMatcher } from "./root-globs.js";

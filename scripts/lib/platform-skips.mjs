@@ -116,7 +116,7 @@ export function platformSkipVerdict(report, expected, root) {
   };
 }
 
-/** The fields of a `vigiles test --json` document this reads. */
+/** The fields of a `testbud test --json` document this reads. */
 const TestRunSchema = z.object({
   kind: z.literal("test"),
   files: z.array(
@@ -136,7 +136,7 @@ const SCRIPT_STATUS = {
 
 /**
  * The report {@link platformSkipVerdict} reads: a vitest JSON report as it is, or a
- * `vigiles test --json` document turned into one, each script a single test named by what
+ * `testbud test --json` document turned into one, each script a single test named by what
  * it did ("(script)", or "(ran no checks)" for a script that verified nothing), so a script
  * that changes outcome no longer matches its list entry.
  *

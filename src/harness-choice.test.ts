@@ -100,7 +100,7 @@ test("auditing ANOTHER directory never asks and never writes — the fix says to
   assert.equal(choice.kind, "refused");
   assert.match(
     choice.kind === "refused" ? choice.message : "",
-    /run vigiles from \/other/,
+    /run testbud from \/other/,
   );
   assert.deepEqual(io.asked, []);
   assert.deepEqual(io.written, []);

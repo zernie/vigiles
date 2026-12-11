@@ -1,5 +1,5 @@
 /**
- * How a regression case scores a tree (vigiles#416): which of an agent's
+ * How a regression case scores a tree (testbud#416): which of an agent's
  * edits are carried into scoring, and how the scoring processes' results
  * become a trial's metrics. Pure: the git and the processes are behind
  * the {@link RegressionCaseHost} port (`src/host/regression-case.io.ts`), and

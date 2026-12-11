@@ -1,5 +1,5 @@
 /**
- * vigiles CLI — verify your agent harness is real, and prove it works.
+ * testbud CLI — verify your agent harness is real, and prove it works.
  *
  * This is the VERB barrel: what each verb does is defined here and nowhere
  * else. `src/cli.ts` loads it lazily for everything that is not a hook
@@ -60,7 +60,7 @@ import {
   type SessionShare,
 } from "./core/trifecta-fix.js";
 import { namesLine } from "./core/finding-groups.js";
-import { withVigilesRunner } from "./core/eval-load-phase.js";
+import { withTestbudRunner } from "./core/eval-load-phase.js";
 import {
   resolve,
   dirname,
@@ -115,7 +115,7 @@ import {
   onDemandLimitOptions,
   type RuleId,
   type RulesConfig,
-  type VigilesConfig,
+  type TestbudConfig,
 } from "./rules/index.js";
 import {
   anyLocksCommitted,
@@ -158,11 +158,11 @@ import {
   adoptionState,
   projectConfigState,
   rerunScope,
-  missingVigilesDevDep,
-  keptVigilesSpecNote,
+  missingTestbudDevDep,
+  keptTestbudSpecNote,
   fullSetupFollowUps,
   starterHarnessName,
-  writesVigilesImport,
+  writesTestbudImport,
   STARTER_HARNESS_NAMES,
   type AdoptionState,
   type FullSetupGap,
@@ -236,10 +236,10 @@ import {
 import type { ModelAccess } from "./core/live-driver.js";
 import {
   buildInstallReader,
-  declaresVigilesDependency,
+  declaresTestbudDependency,
 } from "./core/install-reader.js";
 import {
-  VIGILES_PACKAGE,
+  TESTBUD_PACKAGE,
   isWithinProject,
   formatSkillLinks,
   linkFailureReason,
@@ -257,7 +257,7 @@ import {
   type SkillLinkPlan,
   type SkillLinkResult,
 } from "./skill-links.js";
-import { removeVigilesDeclaration } from "./plugin-declaration.js";
+import { removeTestbudDeclaration } from "./plugin-declaration.js";
 import type { HookProtocol } from "./core/hook-protocol.js";
 import { renderSettings, type SettingsCodec } from "./core/settings-codec.js";
 import {
@@ -291,7 +291,7 @@ import { warnTrackedLocalFiles } from "./local-files-tracked.js";
 import {
   AUDIT_REPORT_DIR,
   LAST_AUDIT_FILE,
-  VIGILES_DIR,
+  TESTBUD_DIR,
   ensureLocalFilesIgnored,
   writeCoverageArtifact,
 } from "./local-files.js";
@@ -336,6 +336,16 @@ import {
   getAdapter,
   adapterForInstructionFile,
 } from "./adapter-registry.js";
+import {
+  legacyRepoNudge,
+  legacyRootFrom,
+  migrate as migrateRepo,
+} from "./migrate.js";
+import {
+  removeLegacyPackageCommand,
+  type MigrateLine,
+} from "./core/migrate.js";
+import { nodeMigrateDisk } from "./host/migrate-disk.io.js";
 import {
   skillsHome,
   type PluginLayout,
@@ -599,14 +609,14 @@ import { cleanupTmpDir } from "./core/tmp-root.js";
  * THE RULE SET, WIRED IN — the composition root's one job for rules. Core
  * declares the port and takes the set as a parameter; this file (and the
  * browser demo's entry) is the only place `src/rules/` is imported. `CONFIG`
- * is `.vigilesrc.json` built for this set, `loadConfig` the loader bound to it
+ * is `.testbudrc.json` built for this set, `loadConfig` the loader bound to it
  * (so every verb reads the same schema), and `INIT_POLICY` what `init` writes,
  * derived from the groups.
  */
 const CONFIG = configFor(RULES, RULE_GROUPS);
 const INIT_POLICY = initPolicyOf(RULES, RULE_GROUPS);
-/** Every rule at its shipped default — what a missing `.vigilesrc.json` loads as. */
-const DEFAULT_CONFIG: Readonly<VigilesConfig> = configDefaults(CONFIG);
+/** Every rule at its shipped default — what a missing `.testbudrc.json` loads as. */
+const DEFAULT_CONFIG: Readonly<TestbudConfig> = configDefaults(CONFIG);
 
 /**
  * The always-loaded rule, asked of the set by its detector rather than by
@@ -643,11 +653,11 @@ function ruleOfDetector(detector: string): RuleId {
   return rule.id;
 }
 
-/** `vigiles:enforce` / `vigiles:file` / `vigiles:cmd` marks in hand-written files. */
+/** `testbud:enforce` / `testbud:file` / `testbud:cmd` marks in hand-written files. */
 const MARK_RULE: RuleId = ruleOfDetector(verifyMarkdownModeRules.name);
 /** `path.ext#symbol` references in instruction files. */
 const SYMBOL_RULE: RuleId = ruleOfDetector(verifySymbolRefs.name);
-/** `vigiles:mcp server#tool` marks, checked against the live servers. */
+/** `testbud:mcp server#tool` marks, checked against the live servers. */
 const MCP_MARK_RULE: RuleId = ruleOfDetector(verifyMcpRefs.name);
 
 /** Parse a rule id another module handed back as a string. */
@@ -684,9 +694,9 @@ function repoFiles(root: string): BaselineFiles {
   };
 }
 
-/** The always-loaded rule's limit options, as `.vigilesrc.json` sets them. */
+/** The always-loaded rule's limit options, as `.testbudrc.json` sets them. */
 function alwaysLoadedLimits(
-  config: Readonly<VigilesConfig> | undefined,
+  config: Readonly<TestbudConfig> | undefined,
 ): ContextCreepLimits {
   const value: unknown = config?.rules?.[ALWAYS_LOADED_RULE];
   const parsed = contextCreepOptions.safeParse(
@@ -709,9 +719,9 @@ const ON_DEMAND_RULE: RuleId = ((): RuleId => {
   return rule.id;
 })();
 
-/** The on-demand per-file cut override, as `.vigilesrc.json` sets it. */
+/** The on-demand per-file cut override, as `.testbudrc.json` sets it. */
 function onDemandLimit(
-  config: Readonly<VigilesConfig> | undefined,
+  config: Readonly<TestbudConfig> | undefined,
 ): number | undefined {
   const value: unknown = config?.rules?.[ON_DEMAND_RULE];
   const parsed = onDemandLimitOptions.safeParse(
@@ -723,11 +733,11 @@ function onDemandLimit(
 /** The resolver over this set's ids. */
 type RuleResolver = AnyRuleResolver<RuleId>;
 
-/** `.vigilesrc.json` for this rule set; see `core/validate.ts` `loadConfig`. */
+/** `.testbudrc.json` for this rule set; see `core/validate.ts` `loadConfig`. */
 function loadConfig(
   searchFrom?: string,
   opts?: Parameters<typeof loadConfigFor>[2],
-): Readonly<VigilesConfig> {
+): Readonly<TestbudConfig> {
   return loadConfigFor(CONFIG, searchFrom, opts);
 }
 
@@ -798,7 +808,7 @@ const require = createRequire(import.meta.url);
 // Constants
 // ---------------------------------------------------------------------------
 
-// The always-excluded floor (node_modules/dist/.git/.vigiles) lives in
+// The always-excluded floor (node_modules/dist/.git/.testbud) lives in
 // src/exclude.ts, folded into every ExcludeSet — no walk carries a private copy.
 
 // ---------------------------------------------------------------------------
@@ -806,7 +816,7 @@ const require = createRequire(import.meta.url);
 // ---------------------------------------------------------------------------
 
 /**
- * Every `*.md.spec.ts` under cwd that `.vigilesrc.json#exclude` does not drop.
+ * Every `*.md.spec.ts` under cwd that `.testbudrc.json#exclude` does not drop.
  *
  * 🔴 `excludes` IS REQUIRED, NOT DEFAULTED (#192). This function hard-coded its
  * own ignore list for a year while the loaded config's `exclude` never reached
@@ -877,7 +887,7 @@ function auditOutput(args: readonly string[]): {
   const format = Result.match(parsed, {
     onSuccess: (f) => f,
     onFailure: (message) => {
-      console.error(`✗ vigiles audit: ${message}`);
+      console.error(`✗ testbud audit: ${message}`);
       return stopRun(EXIT.cannotRun);
     },
   });
@@ -918,13 +928,13 @@ function readTextOrUndefined(path: string): string | undefined {
 
 /** Stamp a finished audit for `lint --summary` (#475). Best-effort. */
 function recordAuditRun(projectRoot: string): void {
-  const dir = resolve(projectRoot, VIGILES_DIR);
+  const dir = resolve(projectRoot, TESTBUD_DIR);
   try {
     mkdirSync(dir, { recursive: true });
     ensureLocalFilesIgnored(dir);
     writeFileSync(resolve(dir, LAST_AUDIT_FILE), lastAuditRecord(new Date()));
   } catch {
-    /* advisory — an unwritable .vigiles/ fails nothing */
+    /* advisory — an unwritable .testbud/ fails nothing */
   }
 }
 
@@ -961,8 +971,8 @@ function compareBase(args: readonly string[], root: string): BaseAudit {
 }
 
 /**
- * The vigiles bin beside this module. Not `process.argv[1]`: under `run(argv)` in
- * another program (a test runner) that is the host's entry, not vigiles.
+ * The testbud bin beside this module. Not `process.argv[1]`: under `run(argv)` in
+ * another program (a test runner) that is the host's entry, not testbud.
  */
 function ownBin(): string {
   return resolve(import.meta.dirname, "cli.js");
@@ -988,7 +998,7 @@ export function specLoadFailureReason(): string | null {
  * law; a repo with genuinely slow specs should be able to raise it rather than
  * discover the number by hitting it.
  */
-const SPEC_DEADLINE_MS = Number(process.env.VIGILES_SPEC_TIMEOUT_MS) || 15_000;
+const SPEC_DEADLINE_MS = Number(process.env.TESTBUD_SPEC_TIMEOUT_MS) || 15_000;
 
 type HostReply =
   | { path: string; phase: "start" }
@@ -1010,7 +1020,7 @@ type Host = {
    *
    * ⚠️ **Honest scope of that claim.** The mispairing is wrong by construction,
    * but it is NOT observable today: the one concurrent caller aggregates and
-   * never asks which spec it got. Measured — the same `vigiles lint` run with a
+   * never asks which spec it got. Measured — the same `testbud lint` run with a
    * last-wins dispatch produces byte-identical output. So this is a latent
    * defect closed before it had consequences, not a bug anyone hit; the visible
    * symptom was only the MaxListeners warning. I could not construct an
@@ -1034,8 +1044,8 @@ function hostEntry(): string {
 /**
  * This package's own root — `dist/`'s parent, since this file compiles to
  * `dist/cli.js`. Handed to the host so its resolve hook can serve the spec's
- * `vigiles/spec` import from OUR install (see `src/self-resolve.mts`), which is
- * what lets a repo with no `node_modules/vigiles` — a Python or Rust repo has
+ * `testbud/spec` import from OUR install (see `src/self-resolve.mts`), which is
+ * what lets a repo with no `node_modules/testbud` — a Python or Rust repo has
  * no `package.json` to install into at all — compile a spec.
  */
 function selfRoot(): string {
@@ -1046,7 +1056,7 @@ function startHost(): Host {
   const child = spawn(process.execPath, [hostEntry()], {
     cwd: process.cwd(),
     stdio: ["pipe", "pipe", "pipe"],
-    env: { ...process.env, VIGILES_SELF_ROOT: selfRoot() },
+    env: { ...process.env, TESTBUD_SELF_ROOT: selfRoot() },
   });
   const h: Host = { child, pending: new Map(), started: null, buffered: "" };
 
@@ -1174,7 +1184,7 @@ async function loadSpec(specPath: string): Promise<AnySpec | null> {
     dropHost();
     lastSpecLoadFailure =
       `evaluating ${relative(process.cwd(), culprit)} exceeded ` +
-      `${SPEC_DEADLINE_MS}ms and was killed. Set VIGILES_SPEC_TIMEOUT_MS to ` +
+      `${SPEC_DEADLINE_MS}ms and was killed. Set TESTBUD_SPEC_TIMEOUT_MS to ` +
       `raise the limit, or look for a top-level await that never settles.`;
     return null;
   }
@@ -1278,7 +1288,7 @@ async function compileInstructionFileToFile(
   root: string,
   spec: InstructionFileSpec,
   specPath: string,
-  config: VigilesConfig,
+  config: TestbudConfig,
   dialect: HarnessDialect,
 ): Promise<boolean> {
   const basePath = root;
@@ -1526,7 +1536,7 @@ async function compileAgentToFile(
   root: string,
   spec: AgentSpec,
   specPath: string,
-  config: Readonly<VigilesConfig>,
+  config: Readonly<TestbudConfig>,
   dialect: HarnessDialect,
   requirePurity: boolean,
 ): Promise<boolean> {
@@ -1601,7 +1611,7 @@ async function collectAgentNames(excludes: ExcludeSet): Promise<string[]> {
 interface CompileRun {
   readonly root: string;
   readonly specPath: string;
-  readonly config: VigilesConfig;
+  readonly config: TestbudConfig;
   readonly dialect: HarnessDialect;
   readonly excludes: ExcludeSet;
   readonly harnessFlag: string | undefined;
@@ -1725,7 +1735,7 @@ function compileAdapter(selection: HarnessSelection): HarnessAdapter {
 
 async function compile(
   specPaths: string[],
-  config: VigilesConfig,
+  config: TestbudConfig,
   excludes: ExcludeSet,
   opts: { harnessFlag?: string } = {},
 ): Promise<boolean> {
@@ -1763,7 +1773,7 @@ async function compile(
     }
     if (!isSpecKind(spec._specType)) {
       console.log(
-        `\n✗ ${specPath} — its default export is not a spec vigiles compiles (_specType: ${String(spec._specType)})`,
+        `\n✗ ${specPath} — its default export is not a spec testbud compiles (_specType: ${String(spec._specType)})`,
       );
       allValid = false;
       continue;
@@ -1841,7 +1851,7 @@ function ghAnnotate(
 
 /**
  * The explicit paths `lint` was handed, before any rule runs: a path that does
- * not exist is FATAL (a typo'd `vigiles lint typo.md` must not exit clean, and
+ * not exist is FATAL (a typo'd `testbud lint typo.md` must not exit clean, and
  * no rule level can make it), and the hand-written files are counted once.
  * Integrity itself is `checkIntegrityForFiles`.
  */
@@ -1871,8 +1881,8 @@ function checkPaths(
   ).length;
   if (handWritten > 0 && !silent)
     console.log(
-      `\nℹ ${String(handWritten)} hand-written instruction file(s): no vigiles hash, nothing to verify ` +
-        "(`vigiles init --target=<file>` compiles one from a spec)",
+      `\nℹ ${String(handWritten)} hand-written instruction file(s): no testbud hash, nothing to verify ` +
+        "(`testbud init --target=<file>` compiles one from a spec)",
     );
   return missing.length;
 }
@@ -1897,7 +1907,7 @@ function obligationCarriers(
  * Paths are keyed repo-relative to `root`. */
 function lintKindResolver(
   root: string,
-  config: Readonly<VigilesConfig>,
+  config: Readonly<TestbudConfig>,
   ruleOn: (path: string) => boolean,
 ): (path: string, content: string) => InstructionKind {
   const rel = (p: string): string => relative(root, resolve(root, p));
@@ -1918,7 +1928,7 @@ function lintKindResolver(
 function validateSpecs(
   root: string,
   filePaths: string[],
-  { config, silent }: Readonly<{ config: VigilesConfig; silent: boolean }>,
+  { config, silent }: Readonly<{ config: TestbudConfig; silent: boolean }>,
 ): number {
   const rulesConfig = config.rules;
   const rules = ruleResolver(config.rules, config.overrides);
@@ -1937,7 +1947,7 @@ function validateSpecs(
     // Multi-target: if file has a "compiled from" hash, it has a spec
     // even if it's not named <file>.spec.ts (e.g., AGENTS.md from CLAUDE.md.spec.ts)
     const hashMatch = content.match(
-      /<!-- vigiles:sha256:[a-f0-9]+ compiled from (.+) -->/,
+      /<!-- testbud:sha256:[a-f0-9]+ compiled from (.+) -->/,
     );
     if (hashMatch) {
       // Verify the referenced spec still exists
@@ -2007,7 +2017,7 @@ function check(
   silent = false,
   // The run's config when the caller has it — so a `--preset=` the run was
   // given reaches the spec checks too, rather than a second read of the file.
-  config?: Readonly<VigilesConfig>,
+  config?: Readonly<TestbudConfig>,
 ): CombinedCheckResult {
   const missingFiles = checkPaths(root, frame, filePaths, silent);
   const vConfig = config ?? loadConfig(root);
@@ -2052,7 +2062,7 @@ async function findDuplicateRules(
   const allSpecs = findSpecs(excludes);
   // If lint was invoked with explicit file arguments, only scan the specs
   // for those files — otherwise an unrelated duplicate elsewhere in the
-  // repo would fail a targeted CI check (e.g. `vigiles lint path/foo.md`).
+  // repo would fail a targeted CI check (e.g. `testbud lint path/foo.md`).
   //
   // Resolve each requested file to its real source spec by reading the
   // compiled-from header. Multi-target projects compile one spec to
@@ -2065,7 +2075,7 @@ async function findDuplicateRules(
       ? (() => {
           const wanted = new Set<string>();
           const compiledFromRe =
-            /<!--\s*vigiles:sha256:[a-f0-9]+\s+compiled from (.+?)\s*-->/;
+            /<!--\s*testbud:sha256:[a-f0-9]+\s+compiled from (.+?)\s*-->/;
           for (const f of scopeFiles) {
             let resolved: string | undefined;
             try {
@@ -2327,7 +2337,7 @@ function headerOnce(title: string, silent: boolean): () => void {
 }
 
 /**
- * Check `vigiles:mcp server#tool` marks in instruction files against the MCP
+ * Check `testbud:mcp server#tool` marks in instruction files against the MCP
  * config, WITHOUT starting a server (#949): `lint` is a read, and starting a
  * declared server is what connects to a real backend. A mark on an undeclared
  * server is an error; a mark on a declared one is reported as not checked (its
@@ -2358,7 +2368,7 @@ function verifyMarkdownMcpRefs(
       });
 }
 
-/** Triage each file's `vigiles:mcp` marks against the declared server names. */
+/** Triage each file's `testbud:mcp` marks against the declared server names. */
 function triageMcpMarks(
   frame: Frame,
   files: readonly string[],
@@ -2425,12 +2435,12 @@ function mcpMarksUncheckedMessage(
 ): string {
   const lines = live.map((r) => String(r.line)).join(", ");
   return (
-    `[${rule}] ${filePath}:${lines} ${String(live.length)} vigiles:mcp mark(s) not checked: ` +
-    "lint never starts an MCP server; `vigiles audit` checks them live once you allow it."
+    `[${rule}] ${filePath}:${lines} ${String(live.length)} testbud:mcp mark(s) not checked: ` +
+    "lint never starts an MCP server; `testbud audit` checks them live once you allow it."
   );
 }
 
-/** Does this markdown file carry a `vigiles:mcp` mark? An unreadable one does not. */
+/** Does this markdown file carry a `testbud:mcp` mark? An unreadable one does not. */
 function hasMcpMarks(path: string): boolean {
   try {
     return parseMcpRefs(readFileSync(path, "utf-8")).length > 0;
@@ -2442,7 +2452,7 @@ function hasMcpMarks(path: string): boolean {
 /**
  * The marks could not be checked because the config file that declares their
  * servers does not parse (#742): one error, and only when a mark is there to
- * check — a broken config with no `vigiles:mcp` mark is the `mcp-config` rule's.
+ * check — a broken config with no `testbud:mcp` mark is the `mcp-config` rule's.
  */
 function unparsedMcpFileError(
   frame: Frame,
@@ -2468,7 +2478,7 @@ function unparsedMcpFileError(
   };
   return reportBrokenMarks(frame, { filePath: unread.file, out, at: atLine }, [
     {
-      message: `The vigiles:mcp marks in ${marked.join(", ")} were not checked: ${unread.file} does not parse.`,
+      message: `The testbud:mcp marks in ${marked.join(", ")} were not checked: ${unread.file} does not parse.`,
     },
   ]);
 }
@@ -2476,7 +2486,7 @@ function unparsedMcpFileError(
 /**
  * The audit's LIVE MCP checks, run only under consent on the user's own repo:
  * each STARTS the declared servers. The contract tools agents reference, then
- * the `vigiles:mcp` marks `lint` leaves as "not checked" (#949).
+ * the `testbud:mcp` marks `lint` leaves as "not checked" (#949).
  */
 async function printLiveMcpChecks(
   report: ScanReport,
@@ -2564,7 +2574,7 @@ function lintEndReason(report: LintReport): RunEndReason {
 }
 
 /**
- * Verify inline `<!-- vigiles:enforce ... -->` comments in an instruction
+ * Verify inline `<!-- testbud:enforce ... -->` comments in an instruction
  * file. Each comment's linter rule goes through the same verification as
  * spec-declared enforce rules (existence, enabled status, closest-match
  * suggestions on typo).
@@ -2670,7 +2680,7 @@ function verifyOneRule(
 }
 
 /**
- * Verify the `vigiles:file` / `vigiles:cmd` references a markdown file declares
+ * Verify the `testbud:file` / `testbud:cmd` references a markdown file declares
  * (inline comments or frontmatter lists), using the same engine spec mode uses:
  * file paths via existsSync, npm scripts and script-runner commands via
  * package.json / the filesystem. References resolve relative to the markdown
@@ -2767,7 +2777,7 @@ function verifyInlineRules(
 }
 
 /**
- * Verify `vigiles.enforce` rules declared in a file's YAML frontmatter.
+ * Verify `testbud.enforce` rules declared in a file's YAML frontmatter.
  * Same engine as inline/spec rules. Rules whose reference already appeared
  * in `exclude` (e.g. declared inline in the same file) are skipped so a
  * rule present in both sources is reported once, not twice.
@@ -2837,10 +2847,10 @@ interface MarkdownModeTotals {
 }
 
 /**
- * Frontmatter mode (Level 1 — a `vigiles:` YAML block) is DISABLED in lint:
+ * Frontmatter mode (Level 1 — a `testbud:` YAML block) is DISABLED in lint:
  * KEPT IN CODE (`src/core/frontmatter.ts`, `verifyFrontmatterRules`,
- * `vigiles generate schema`), but INERT — lint no longer reads or verifies a
- * `vigiles:` block, so it never fires and never fails a build.
+ * `testbud generate schema`), but INERT — lint no longer reads or verifies a
+ * `testbud:` block, so it never fires and never fails a build.
  *
  * WHY disabled-not-removed: the three-rung adoption ladder (inline / frontmatter
  * / typed spec) collapsed to TWO on-ramps — inline comments (the zero-TS floor)
@@ -2855,8 +2865,8 @@ interface MarkdownModeTotals {
 const FRONTMATTER_MODE_ENABLED: boolean = false;
 
 /**
- * Verify inline `<!-- vigiles:enforce -->` comments (and, when
- * {@link FRONTMATTER_MODE_ENABLED}, `vigiles:` YAML frontmatter) in every
+ * Verify inline `<!-- testbud:enforce -->` comments (and, when
+ * {@link FRONTMATTER_MODE_ENABLED}, `testbud:` YAML frontmatter) in every
  * instruction file, spec-managed or not.
  *
  * #974: a mark that reaches the markdown is what the agent reads, so it is
@@ -2872,7 +2882,7 @@ function verifyMarkdownModeRules(
   files: string[],
   opts: Readonly<{
     silent: boolean;
-    config?: VigilesConfig;
+    config?: TestbudConfig;
     rules: RuleResolver;
   }>,
 ): MarkdownModeTotals {
@@ -2898,7 +2908,7 @@ function verifyMarkdownModeRules(
     const inline = verifyInlineRules(frame, filePath, out, linterOptions);
     totals.inlineErrors += inline.errorCount;
     totals.inlineRules += inline.ruleCount;
-    // Frontmatter mode is DISABLED (kept in code, inert in lint) — a `vigiles:`
+    // Frontmatter mode is DISABLED (kept in code, inert in lint) — a `testbud:`
     // block is ignored, never verified. See FRONTMATTER_MODE_ENABLED.
     if (FRONTMATTER_MODE_ENABLED) {
       const fm = verifyFrontmatterRules(
@@ -2919,7 +2929,7 @@ function verifyMarkdownModeRules(
     totals.frontmatterRules === 0
   ) {
     console.log(
-      "  (no inline vigiles:enforce comments or vigiles: frontmatter found)",
+      "  (no inline testbud:enforce comments or testbud: frontmatter found)",
     );
   }
   return totals;
@@ -2960,7 +2970,7 @@ export function discoverNestedBundles(
     ".git",
     "dist",
     "coverage",
-    ".vigiles",
+    ".testbud",
   ]);
   const isBundle = (dir: string): boolean =>
     existsSync(join(dir, ".claude-plugin", "plugin.json")) ||
@@ -3021,10 +3031,10 @@ export function discoverNestedBundles(
  * three fields, and `annotate` refuses a path in any other frame.
  */
 interface BundleCheck {
-  readonly config: VigilesConfig | undefined;
+  readonly config: TestbudConfig | undefined;
   /**
    * Every rule's severity for a finding's own path — `rules` with
-   * `.vigilesrc.json#overrides` applied (`src/overrides.ts`). A check reads
+   * `.testbudrc.json#overrides` applied (`src/overrides.ts`). A check reads
    * its severity here per finding, never once from `config.rules`, or a folder
    * turned off by an override would still be reported.
    */
@@ -3105,7 +3115,7 @@ function graded<F extends object>(
  * off. Rule-wide: `overrides` are not applied (#568).
  */
 function ruleVerdict(
-  config: Readonly<VigilesConfig> | undefined,
+  config: Readonly<TestbudConfig> | undefined,
   rule: RuleId,
 ): Verdict | false {
   const sev = ruleSeverity<unknown>(config?.rules?.[rule]);
@@ -3248,9 +3258,9 @@ function overBundles<T extends Record<string, number>>(
  * green forever after the referenced file is deleted: `compile` errors, `lint`
  * prints "hash valid — All compiled files intact" and exits 0. Reproduced:
  *
- *     $ vigiles compile CLAUDE.md.spec.ts
+ *     $ testbud compile CLAUDE.md.spec.ts
  *     ✗ [stale-file] File not found: "docs/guide.md"
- *     $ vigiles lint .
+ *     $ testbud lint .
  *     ✓ CLAUDE.md — hash valid       # exit 0
  *
  * The reporter named this residue himself when filing #173 and I deferred it;
@@ -3305,7 +3315,7 @@ function uncheckedFence(at: {
 
 async function checkSpecRefs(
   excludes: ExcludeSet,
-  config: VigilesConfig | undefined,
+  config: TestbudConfig | undefined,
   rules: RuleResolver,
   silent: boolean,
   dialect: HarnessDialect,
@@ -3420,7 +3430,7 @@ interface SpecCompileContext {
   /** The project root the spec's references resolve against. */
   readonly root: string;
   readonly dialect: HarnessDialect;
-  readonly config: VigilesConfig | undefined;
+  readonly config: TestbudConfig | undefined;
   /**
    * Every agent defined in the project, asked for only by the kinds that
    * delegate. A thunk, so no kind can be handed an empty list by forgetting to
@@ -3543,7 +3553,7 @@ interface SpecCompileFindings {
  * can never measure against different numbers.
  */
 function compileBudgetOptions(
-  config: Readonly<VigilesConfig> | undefined,
+  config: Readonly<TestbudConfig> | undefined,
   target: string,
 ): Pick<
   CompileInstructionFileOptions,
@@ -3579,7 +3589,7 @@ async function lintChecks(
     restArgs: string[];
     flags: string[];
     excludes: ExcludeSet;
-    config: VigilesConfig | undefined;
+    config: TestbudConfig | undefined;
   }>,
 ): Promise<LintCounts> {
   const { restArgs, flags, excludes, config } = args;
@@ -3593,7 +3603,7 @@ async function lintChecks(
   // to an explicit DIRECTORY target when one is given, instead of always scanning
   // the whole working dir and reporting surfaces the user didn't point at. Only a
   // SINGLE existing directory narrows; a file / several paths / none → cwd, so
-  // bare `vigiles lint` (the CI-common case) stays byte-identical. scanPlugin
+  // bare `testbud lint` (the CI-common case) stays byte-identical. scanPlugin
   // reads only under this root, so a surface outside it can never enter the report.
   // Computed BEFORE the harness resolves so auto-detection keys on the TARGET, not
   // cwd — `lint path/to/codex-repo` picks that repo's harness, not the caller's.
@@ -3670,13 +3680,13 @@ async function lintChecks(
         : // A notice about the run's scope, not a finding: no `⚠` (#767).
           `\nℹ ${String(nestedBundles.length)} nested bundle(s) discovered but NOT scored: ${rel.join(", ")}\n` +
             `  Their skills/agents/hooks are not in the counters below. Add \`"bundles": "all"\` to ` +
-            `.vigilesrc.json (or pass --bundles=all) to score them in this run.`,
+            `.testbudrc.json (or pass --bundles=all) to score them in this run.`,
     );
   }
 
   // Discover the compiled files whose integrity is verified. Include the active
   // harness's subagent dir (dogfood E2): a compiled `agents/<name>.md` carries a
-  // vigiles hash, but the default glob only matched CLAUDE/AGENTS/SKILL, so a
+  // testbud hash, but the default glob only matched CLAUDE/AGENTS/SKILL, so a
   // hand-edit of a compiled subagent slipped past `lint`. A hand-written agent
   // (no hash header) stays a no-op, and require-instructions-spec is filename-
   // scoped to CLAUDE/AGENTS so agents are never falsely flagged as spec-less.
@@ -3746,13 +3756,13 @@ async function lintChecks(
     silent,
   );
 
-  // 7. Orphan docs check — OPT-IN (the `orphans` block in .vigilesrc.json is
+  // 7. Orphan docs check — OPT-IN (the `orphans` block in .testbudrc.json is
   // the on-switch). "Unreferenced" only means "rot" for a hand-cross-linked
   // corpus; on a nav-managed doc site (Docusaurus/MkDocs) the page graph lives
   // in config, not inline links, so an unconditional scan is ~all false
   // positives there (an OSS sweep confirmed it). So we scan only when the repo
   // declares the block; its `include` defaults to docs/ (research/ etc. are
-  // opted into explicitly). `enforce("vigiles/orphan-docs")` in a spec only
+  // opted into explicitly). `enforce("testbud/orphan-docs")` in a spec only
   // validates the rule NAME — the block is what drives the scan.
   // 🔴 SEVERITY IS READ, not just the block's presence (#181). `orphan-docs` had
   // a declared meta and a documented severity, and nothing ever read it: both
@@ -3816,7 +3826,7 @@ async function lintChecks(
     }
   } else if (!silent) {
     console.log(
-      "  ⊘ not enabled — add an `orphans` block to .vigilesrc.json to opt in (scans docs/ by default)",
+      "  ⊘ not enabled — add an `orphans` block to .testbudrc.json to opt in (scans docs/ by default)",
     );
   }
 
@@ -3866,7 +3876,7 @@ async function lintChecks(
   // docs/rules/hook-script-exists.md and tools/measure-validate-overlap.mjs.
   const hookScripts = overBundles(checkHookScriptExists, run, lintRoots);
 
-  // 7i². Hand-written hooks — every hook line vigiles did not write, by name.
+  // 7i². Hand-written hooks — every hook line testbud did not write, by name.
   const handWrittenHooks = overBundles(checkHandWrittenHooks, run, lintRoots);
 
   // 7j. Disallowed-tools — a `disallowedTools:` block-list typo blocks nothing
@@ -3995,9 +4005,9 @@ async function lintChecks(
     },
   });
 
-  // 8. Validate vigiles builder calls inside markdown code blocks — the
+  // 8. Validate testbud builder calls inside markdown code blocks — the
   // `doc-refs` rule, DEFAULT OFF. Illustrative blocks opt out via
-  // `<!-- vigiles:ignore -->` (single block) or `<!-- vigiles:ignore-file -->`
+  // `<!-- testbud:ignore -->` (single block) or `<!-- testbud:ignore-file -->`
   // (whole file). Same engine as spec.ts.
   //
   // 🔴 WHY OFF BY DEFAULT — the measurement, not a preference. Run across two
@@ -4109,7 +4119,7 @@ async function lintChecks(
     rules,
   });
 
-  // 10. Check `vigiles:mcp server#tool` marks against the MCP config — a read:
+  // 10. Check `testbud:mcp server#tool` marks against the MCP config — a read:
   // lint never starts a server (#949). See verifyMarkdownMcpRefs.
   const mcpRefErrors = verifyMarkdownMcpRefs(frame, files, {
     silent,
@@ -4210,7 +4220,7 @@ async function runLint(
   restArgs: string[],
   flags: string[],
   excludes: ExcludeSet,
-  config?: VigilesConfig,
+  config?: TestbudConfig,
 ): Promise<LintReport> {
   const summary = flags.includes("--summary");
   const json = flags.includes("--json");
@@ -4264,7 +4274,7 @@ function printLintResult(
     // Only here — plain `lint` and CI never print it.
     const auditLine = lastAuditLine(
       parseLastAudit(
-        readTextOrUndefined(resolve(root, VIGILES_DIR, LAST_AUDIT_FILE)),
+        readTextOrUndefined(resolve(root, TESTBUD_DIR, LAST_AUDIT_FILE)),
       ),
       new Date(),
     );
@@ -4294,7 +4304,7 @@ export function summaryText(
 ): string {
   if (parts.length > 0) return parts.join(" / ");
   return findings > 0
-    ? `${String(findings)} finding(s), run \`vigiles lint\` for details`
+    ? `${String(findings)} finding(s), run \`testbud lint\` for details`
     : "clean";
 }
 
@@ -4336,12 +4346,12 @@ function printLintSummary(report: LintReport): void {
         ]
       : [];
   console.log(
-    `vigiles: ${summaryText([...parts, ...truncated], report.totals.findings)}`,
+    `testbud: ${summaryText([...parts, ...truncated], report.totals.findings)}`,
   );
   // One extra line per note, only when there is one: the command to record or
   // migrate the baseline reaches the agent through the session-start hook.
   report.contextCreepNotes.forEach((note) => {
-    console.log(`vigiles: note — ${note}`);
+    console.log(`testbud: note — ${note}`);
   });
 }
 
@@ -4464,18 +4474,18 @@ function getVersion(): string {
   }
 }
 
-/** The dependency range to pin `vigiles` to (the running CLI's major, e.g.
+/** The dependency range to pin `testbud` to (the running CLI's major, e.g.
  * `^3`). Falls back to `latest` for the unreleased dev placeholder version. */
-function vigilesDepSpec(): string {
+function testbudDepSpec(): string {
   const major = parseInt(getVersion(), 10);
   return Number.isFinite(major) && major > 0 ? `^${String(major)}` : "latest";
 }
 
-/** True when the file carries a vigiles integrity hash (i.e. it is a compiled artifact we own,
+/** True when the file carries a testbud integrity hash (i.e. it is a compiled artifact we own,
  * safe to overwrite — not hand-written prose).
  *
  * 🔴 This used to read the FIRST LINE only. A compiled SKILL.md carries the header after its
- * frontmatter, so the first line is `---` and this returned false — vigiles would have treated
+ * frontmatter, so the first line is `---` and this returned false — testbud would have treated
  * its own compiled skill as hand-written prose and refused to overwrite it. The whole-file read
  * is the cost of not encoding the header's position in a fourth place. */
 function targetHasHash(absPath: string): boolean {
@@ -4491,7 +4501,7 @@ function targetHasHash(absPath: string): boolean {
  * verb, NOT the wizard. Creates exactly one sibling `<target>.spec.ts`: it
  * faithfully ADOPTS an existing hand-written instruction file (non-destructive —
  * never overwrites the markdown) or writes a blank starter for a greenfield
- * target. Called directly for `vigiles init --target=<file>`, and once per
+ * target. Called directly for `testbud init --target=<file>`, and once per
  * target by `setupPillar1`. The full onboarding (both layers, deps, CI, plugin)
  * is `setup()`.
  */
@@ -4552,7 +4562,7 @@ function instructionKindResolver(
  */
 function adoptionRules(
   searchFrom: string,
-  config: Readonly<VigilesConfig>,
+  config: Readonly<TestbudConfig>,
 ): RuleResolver {
   const raw = readRawConfig(searchFrom);
   const own: unknown =
@@ -4626,7 +4636,7 @@ function handWrittenInstructionFiles(
 
 /** The hand-written instruction files BELOW the root — the ones `init`'s
  * root-level `determineTargets` does not see. Bare `init` adopts them too, so a
- * repo it sets up passes `require-instructions-spec` (in `vigiles:recommended`)
+ * repo it sets up passes `require-instructions-spec` (in `testbud:recommended`)
  * on its first `lint`. Read with the repo's own `exclude`, as the harnesses
  * `init` is setting up load them. */
 function nestedHandWrittenInstructionFiles(
@@ -4660,7 +4670,7 @@ function discoverAdoptableForAudit(
   }: Readonly<{
     instructionFile: string;
     excludes: ExcludeSet;
-    config: VigilesConfig;
+    config: TestbudConfig;
   }>,
 ): string[] {
   // `config` was loaded from the project root, which every verb runs in.
@@ -4813,7 +4823,7 @@ function gatherInstructionFiles(
     collect(name);
   // Nested subdirectory memory, minus fixture/demo/build/test noise. Two
   // filters, deliberately: `isFixturePath` is the zero-config floor (audit
-  // reads any repo with no .vigilesrc.json), and the configured `exclude` is
+  // reads any repo with no .testbudrc.json), and the configured `exclude` is
   // unioned ON TOP for the dirs the heuristic cannot guess (#192).
   try {
     const nested = globSync(["**/CLAUDE.md", "**/AGENTS.md"], {
@@ -4957,7 +4967,7 @@ function formatAdoptableNudge(instructions: readonly string[]): string {
   );
   // The remembered-decline affordance (non-evil contract): one keystroke to
   // silence, stated where it's shown so it's never a surprise nag.
-  lines.push(`  (set "nudge": "dismissed" in .vigilesrc.json to hide this)`);
+  lines.push(`  (set "nudge": "dismissed" in .testbudrc.json to hide this)`);
   return lines.join("\n");
 }
 
@@ -4971,7 +4981,7 @@ function formatTriggerNudge(triggerableSkills: number): string {
   const n = triggerableSkills;
   return (
     `ℹ Do your ${String(n)} skill${n === 1 ? "" : "s"} actually fire? The deterministic read can't tell — ` +
-    `run \`audit\` interactively to measure, or add a \`*.eval.mjs\` declaring \`measureTriggerRate\` (vigiles).`
+    `run \`audit\` interactively to measure, or add a \`*.eval.mjs\` declaring \`measureTriggerRate\` (testbud).`
   );
 }
 
@@ -5070,7 +5080,7 @@ function scaffoldSpec(args: string[]): void {
   // (no integrity header), faithfully convert it into a spec instead of
   // scaffolding a blank one — so `init` leaves you with a spec, not homework, and
   // `require-instructions-spec` is satisfied by construction. The compile that
-  // follows reproduces the file byte for byte (+ the header); `vigiles eject`
+  // follows reproduces the file byte for byte (+ the header); `testbud eject`
   // hands it back. See research/install-enforcement-dx.md.
   const targetAbs = resolve(process.cwd(), target);
   if (existsSync(targetAbs) && !targetHasHash(targetAbs)) {
@@ -5089,11 +5099,11 @@ function scaffoldSpec(args: string[]): void {
     writeFileSync(specAbs, source);
     const refCount = adoptedRefs?.length ?? 0;
     console.log(
-      `Adopted ${target} → ${specPath} (${String(sectionCount)} section${sectionCount === 1 ? "" : "s"}, verbatim: \`vigiles compile\` writes the file back unchanged, plus a header line). ` +
+      `Adopted ${target} → ${specPath} (${String(sectionCount)} section${sectionCount === 1 ? "" : "s"}, verbatim: \`testbud compile\` writes the file back unchanged, plus a header line). ` +
         (refCount > 0
           ? `${String(refCount)} reference${refCount === 1 ? "" : "s"} resolved and became verified \`file()\`/\`dir()\` calls — they now fail the build if the file moves. `
           : "") +
-        `Run \`vigiles compile\` and review the diff; the \`/strengthen\` skill upgrades prose to verified rules.`,
+        `Run \`testbud compile\` and review the diff; the \`/strengthen\` skill upgrades prose to verified rules.`,
     );
     // Adoption infers NO RULES (that stays `strengthen`'s job) but it DOES now
     // extract refs that resolve — measured 2026-08-28 on a 51-skill monorepo,
@@ -5119,9 +5129,9 @@ function scaffoldSpec(args: string[]): void {
   // the moment this is committed, because the enforce()/guidance() examples
   // below are commented out. The commented import shows what to add when you
   // write a real rule.
-  const template = `import { instructionFile } from "vigiles/spec";
+  const template = `import { instructionFile } from "testbud/spec";
 // When you add rules below, import the builders you use, e.g.:
-// import { instructionFile, enforce, guidance } from "vigiles/spec";
+// import { instructionFile, enforce, guidance } from "testbud/spec";
 
 export default instructionFile({${targetLine}
   sections: {
@@ -5134,7 +5144,7 @@ export default instructionFile({${targetLine}
 
     // This section is included in the compiled output to help agents
     // understand how to work with specs. Remove it once your team is familiar.
-    "how-to-edit": "This file is compiled from a .spec.ts file. Do not edit it directly — edit the spec and run 'npx vigiles compile'. To add a rule: add to the rules object in the spec.",
+    "how-to-edit": "This file is compiled from a .spec.ts file. Do not edit it directly — edit the spec and run 'npx testbud compile'. To add a rule: add to the rules object in the spec.",
   },
 
   commands: {
@@ -5154,12 +5164,12 @@ export default instructionFile({${targetLine}
 `;
   mkdirSync(dirname(specAbs), { recursive: true });
   writeFileSync(specAbs, template);
-  console.log(`Created ${specPath} — edit it and run \`vigiles compile\`.`);
+  console.log(`Created ${specPath} — edit it and run \`testbud compile\`.`);
 }
 
 /**
- * `vigiles eject [file]` — the inverse of `compile`: hand a compiled instruction
- * file back to the user as plain, hand-owned markdown. Strips the `vigiles:sha256`
+ * `testbud eject [file]` — the inverse of `compile`: hand a compiled instruction
+ * file back to the user as plain, hand-owned markdown. Strips the `testbud:sha256`
  * integrity header, adds a `require-instructions-spec` disable marker so `lint` stays quiet,
  * and removes the spec that managed it (`--keep-spec` to leave it). The
  * "managed-but-ejectable" escape hatch: adopting a typed spec is never a one-way
@@ -5177,7 +5187,7 @@ function eject(args: string[]): void {
   const ejected = ejectMarkdown(readFileSync(abs, "utf-8"));
   if (!ejected) {
     console.log(
-      `${file} is not vigiles-managed (no integrity header) — nothing to eject.`,
+      `${file} is not testbud-managed (no integrity header) — nothing to eject.`,
     );
     return;
   }
@@ -5200,7 +5210,7 @@ function eject(args: string[]): void {
       );
     } else if (keepSpec) {
       console.log(
-        `  Kept ${ejected.specFile} (--keep-spec) — but \`vigiles compile\` would re-manage ${file}.`,
+        `  Kept ${ejected.specFile} (--keep-spec) — but \`testbud compile\` would re-manage ${file}.`,
       );
     } else if (specReferencedElsewhere(ejected.specFile, file)) {
       // A multi-target spec (e.g. `target: ["CLAUDE.md", "docs/AGENTS.md"]`, or a
@@ -5220,7 +5230,7 @@ function eject(args: string[]): void {
   // so only mention it when it was actually written.
   if (ejected.markdown.startsWith(REQUIRE_INSTRUCTIONS_SPEC_DISABLE)) {
     console.log(
-      `  Left a \`${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\` marker so \`vigiles lint\` won't ask for a spec; delete it if you remove vigiles entirely.`,
+      `  Left a \`${REQUIRE_INSTRUCTIONS_SPEC_DISABLE}\` marker so \`testbud lint\` won't ask for a spec; delete it if you remove testbud entirely.`,
     );
   }
 }
@@ -5285,7 +5295,7 @@ function specReferencedElsewhere(
 // Setup wizard
 // ---------------------------------------------------------------------------
 
-/** Full GitHub Actions workflow that wires the production `zernie/vigiles@v1`
+/** Full GitHub Actions workflow that wires the production `zernie/testbud@v1`
  * Action (lint pillar) and, when the test pillar is set up, a deterministic
  * harness job. */
 /** The npm package(s) that provide each harness's CLI binary — the deterministic
@@ -5299,7 +5309,7 @@ function harnessTestBinaries(harnesses: string[]): string {
   return (pkgs.length > 0 ? pkgs : ["@anthropic-ai/claude-code"]).join(" ");
 }
 
-function vigilesWorkflow(
+function testbudWorkflow(
   plan: SetupPlan,
   harnesses: string[],
   { hasPackageJson, ci }: Readonly<{ hasPackageJson: boolean; ci: CiInstall }>,
@@ -5318,14 +5328,14 @@ function vigilesWorkflow(
       - uses: actions/setup-node@v4
         with:
           node-version: "lts/*"
-      # No \`version:\` on purpose: the Action runs the vigiles your
+      # No \`version:\` on purpose: the Action runs the testbud your
       # package.json declares (the latest release when nothing declares it),
-      # so CI and a local \`npx vigiles\` cannot drift onto two pins.
-      - uses: zernie/vigiles@v1
+      # so CI and a local \`npx testbud\` cannot drift onto two pins.
+      - uses: zernie/testbud@v1
 `
     : "";
   // The test pillar's harness job runs `*.harness.*` files that
-  // `import "vigiles"`, so it needs vigiles RESOLVABLE — a package.json +
+  // `import "testbud"`, so it needs testbud RESOLVABLE — a package.json +
   // install. A repo with no package.json can't run the JS test tier in CI at all
   // (the import won't resolve even though the CLI itself came from npx), so the
   // harness job is emitted ONLY when a package.json exists (Codex review / #111 /
@@ -5349,14 +5359,14 @@ function vigilesWorkflow(
           node-version: "lts/*"
 ${install}
       - run: npm i -g ${harnessTestBinaries(harnesses)} # mock tier needs the binary, no API key
-      - run: npx vigiles test
+      - run: npx testbud test
 
   eval-check:
     # Eval staleness gate — real-model evals run LOCALLY on your subscription
-    # (\`npx vigiles eval --update\`, which commits a lock); this job VERIFIES those
+    # (\`npx testbud eval --update\`, which commits a lock); this job VERIFIES those
     # committed results against the current inputs with NO model call.
     # \`--min=0\` is deliberate: a repo with no eval file yet matches nothing, and
-    # \`vigiles eval --check\` fails on an empty match by default (a gate that
+    # \`testbud eval --check\` fails on an empty match by default (a gate that
     # verified nothing must not read as a pass). With \`--min=0\` this job is green
     # until the first \`*.eval.*\` file exists; from then on it is red until that
     # eval's lock is committed. Raise the floor (\`--min=N\`) once you want
@@ -5368,7 +5378,7 @@ ${install}
         with:
           node-version: "lts/*"
 ${install}
-      - run: npx vigiles eval --check --min=0
+      - run: npx testbud eval --check --min=0
 `
       : "";
   // No selectable jobs (e.g. `--no-lint --no-test`, or `--test` on a repo with no
@@ -5376,7 +5386,7 @@ ${install}
   // no children is rejected by GitHub Actions and would leave the repo with broken
   // CI (Codex review). The generator never produces an invalid workflow.
   if (lint === "" && harness === "") return "";
-  return `name: vigiles
+  return `name: testbud
 on:
   pull_request:
   push:
@@ -5390,16 +5400,16 @@ jobs:${lint}${harness}`;
 }
 
 /**
- * Detect a workflow that drives vigiles through an OLD API — a bare `npx vigiles`
- * (a no-op help screen in v2+) rather than the `zernie/vigiles@` Action or a real
+ * Detect a workflow that drives testbud through an OLD API — a bare `npx testbud`
+ * (a no-op help screen in v2+) rather than the `zernie/testbud@` Action or a real
  * subcommand (`lint`/`test`/…). Upgrading users whose workflow predates the
  * subcommand split silently lose CI validation, so we flag it loudly.
  */
 function workflowUsesStaleApi(content: string): boolean {
-  if (content.includes("zernie/vigiles@")) return false; // uses the Action — fine
-  if (!/\bvigiles\b/.test(content)) return false; // not a vigiles workflow
+  if (content.includes("zernie/testbud@")) return false; // uses the Action — fine
+  if (!/\btestbud\b/.test(content)) return false; // not a testbud workflow
   const hasModernCmd =
-    /vigiles\s+(lint|test|eval|compile|audit|generate-types|generate-schema|init)\b/.test(
+    /testbud\s+(lint|test|eval|compile|audit|generate-types|generate-schema|init)\b/.test(
       content,
     );
   return !hasModernCmd;
@@ -5416,24 +5426,24 @@ const REMOVED_SUBCOMMANDS: Record<string, string> = {
   scan: "audit", // renamed: the Lighthouse report verb is `audit`
 };
 
-/** The first removed/renamed `vigiles <sub>` a workflow still calls, if any. */
+/** The first removed/renamed `testbud <sub>` a workflow still calls, if any. */
 function workflowRemovedSubcommand(
   content: string,
 ): { sub: string; replacement: string } | null {
   for (const [sub, replacement] of Object.entries(REMOVED_SUBCOMMANDS)) {
-    if (new RegExp(`vigiles\\s+${sub}\\b`).test(content))
+    if (new RegExp(`testbud\\s+${sub}\\b`).test(content))
       return { sub, replacement };
   }
   return null;
 }
 
-/** Rewrite removed/renamed `vigiles <sub>` invocations in place (scan → audit).
+/** Rewrite removed/renamed `testbud <sub>` invocations in place (scan → audit).
  * Surgical — preserves the rest of the user's workflow. */
 function rewriteRemovedSubcommands(content: string): string {
   let out = content;
   for (const [sub, replacement] of Object.entries(REMOVED_SUBCOMMANDS)) {
     out = out.replace(
-      new RegExp(`(vigiles\\s+)${sub}\\b`, "g"),
+      new RegExp(`(testbud\\s+)${sub}\\b`, "g"),
       `$1${replacement}`,
     );
   }
@@ -5442,7 +5452,7 @@ function rewriteRemovedSubcommands(content: string): string {
 
 /**
  * The rewrite `--force` makes to an existing workflow's text: swap a removed
- * subcommand in place, or regenerate a bare-`npx vigiles` workflow when the
+ * subcommand in place, or regenerate a bare-`npx testbud` workflow when the
  * plan has jobs to put in it. `wireGha` and the dry run both ask this (#797).
  */
 function forcedWorkflowRewrite(
@@ -5461,21 +5471,21 @@ function keptWorkflowNote(content: string, force: boolean): string | null {
   const removed = workflowRemovedSubcommand(content);
   if (removed)
     return (
-      `⚠ ${WORKFLOW_REL} is STALE — it runs \`vigiles ${removed.sub}\`,\n` +
-      `  which was removed/renamed (now \`vigiles ${removed.replacement}\`). That CI\n` +
+      `⚠ ${WORKFLOW_REL} is STALE — it runs \`testbud ${removed.sub}\`,\n` +
+      `  which was removed/renamed (now \`testbud ${removed.replacement}\`). That CI\n` +
       "  step is silently broken. Fix it:\n" +
-      `    - re-run \`vigiles init --force\` to rewrite it in place (vigiles ${removed.sub} → ${removed.replacement}), or\n` +
-      "    - switch the run step to `uses: zernie/vigiles@v1` (the composite Action)."
+      `    - re-run \`testbud init --force\` to rewrite it in place (testbud ${removed.sub} → ${removed.replacement}), or\n` +
+      "    - switch the run step to `uses: zernie/testbud@v1` (the composite Action)."
     );
   if (!workflowUsesStaleApi(content))
     return `✓ ${WORKFLOW_REL} already exists (up to date)`;
   // With --force the plan had no jobs to regenerate it with: leave it quietly.
   return force
     ? null
-    : `⚠ ${WORKFLOW_REL} is STALE — it runs a bare \`npx vigiles\`,\n` +
+    : `⚠ ${WORKFLOW_REL} is STALE — it runs a bare \`npx testbud\`,\n` +
         "  which is a no-op help screen now. CI is silently not validating anything. Fix it:\n" +
-        "    - re-run `vigiles init --force` to regenerate the workflow, or\n" +
-        "    - replace its run step with `uses: zernie/vigiles@v1` + `run: npx vigiles test`.";
+        "    - re-run `testbud init --force` to regenerate the workflow, or\n" +
+        "    - replace its run step with `uses: zernie/testbud@v1` + `run: npx testbud test`.";
 }
 
 /** Apply `--force`'s rewrite to an existing workflow, or report it kept. Returns the files written. */
@@ -5492,13 +5502,13 @@ function wireExistingWorkflow(
     case "subcommand":
       writeFileSync(path, rewriteRemovedSubcommands(content));
       console.log(
-        `✓ Rewrote ${WORKFLOW_REL} (vigiles ${rewrite.sub} → ${rewrite.replacement})`,
+        `✓ Rewrote ${WORKFLOW_REL} (testbud ${rewrite.sub} → ${rewrite.replacement})`,
       );
       return [WORKFLOW_REL];
     case "regenerate":
       writeFileSync(path, workflow);
       console.log(
-        `✓ Regenerated ${WORKFLOW_REL} (was a stale bare \`npx vigiles\`)`,
+        `✓ Regenerated ${WORKFLOW_REL} (was a stale bare \`npx testbud\`)`,
       );
       return [WORKFLOW_REL];
     case "none": {
@@ -5515,17 +5525,17 @@ function existingWorkflowText(): string | null {
   return existsSync(path) ? readFileSync(path, "utf-8") : null;
 }
 
-const WORKFLOW_REL = ".github/workflows/vigiles.yml";
+const WORKFLOW_REL = ".github/workflows/testbud.yml";
 
-/** Create `.github/workflows/vigiles.yml`. Returns the files it wrote (for the
+/** Create `.github/workflows/testbud.yml`. Returns the files it wrote (for the
  * commit hint). An existing workflow is never clobbered unless `--force`, but a
- * STALE one (old bare-`npx vigiles` API, or a removed subcommand) is reported
+ * STALE one (old bare-`npx testbud` API, or a removed subcommand) is reported
  * loudly instead of silently skipped — and rewritten in place with `--force`. */
 async function wireGha(
   plan: SetupPlan,
   harnesses: string[],
 ): Promise<readonly string[]> {
-  const workflow = vigilesWorkflow(plan, harnesses, {
+  const workflow = testbudWorkflow(plan, harnesses, {
     hasPackageJson: existsSync(resolve(process.cwd(), "package.json")),
     ci: ciInstall((await managerHere(process.cwd())).facts, (name) =>
       installDependenciesCommand(name, { frozenLockFile: true }),
@@ -5543,22 +5553,22 @@ async function wireGha(
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, workflow);
   console.log(
-    "✓ Created .github/workflows/vigiles.yml (uses zernie/vigiles@v1)",
+    "✓ Created .github/workflows/testbud.yml (uses zernie/testbud@v1)",
   );
   return [WORKFLOW_REL];
 }
 
 /** @internal The starter harness test `init` writes; exported for its test. */
 export const STARTER_HARNESS = `/**
- * Starter harness test (Pillar 2) — scaffolded by \`vigiles init\`.
+ * Starter harness test (Pillar 2) — scaffolded by \`testbud init\`.
  * Proves a hook actually FIRES, deterministically and with no API key.
  *
- *   npm i -D vigiles          # the testing API this imports
- *   npx vigiles test          # runs every *.harness.* file
+ *   npm i -D testbud          # the testing API this imports
+ *   npx testbud test          # runs every *.harness.* file
  *
- * Guide: https://github.com/zernie/vigiles/blob/main/docs/harness-testing.md
+ * Guide: https://github.com/zernie/testbud/blob/main/docs/harness-testing.md
  */
-import { runHook } from "vigiles";
+import { runHook } from "testbud";
 import assert from "node:assert/strict";
 
 // EXAMPLE — replace with one of YOUR hooks. This PreToolUse Bash guard blocks a
@@ -5608,11 +5618,11 @@ function scaffoldPillar2(): string[] {
   );
   writeFileSync(resolve(cwd, name), STARTER_HARNESS);
   const why =
-    name === "vigiles.harness.mjs"
+    name === "testbud.harness.mjs"
       ? " (JavaScript: this Node can't run TypeScript — install tsx or use Node >= 22.6 for a .ts starter)"
       : "";
   console.log(
-    `✓ Scaffolded ${name} — Pillar 2 starter (npx vigiles test)${why}`,
+    `✓ Scaffolded ${name} — Pillar 2 starter (npx testbud test)${why}`,
   );
   return [name];
 }
@@ -5863,9 +5873,9 @@ function collapseMirroredTargets(
 }
 
 /**
- * When a detected rule-sync tool (rulesync / Ruler) regenerates a file vigiles
+ * When a detected rule-sync tool (rulesync / Ruler) regenerates a file testbud
  * would compile to, REDIRECT the compile target to the tool's source slot
- * (`.ruler/AGENTS.md`, `.rulesync/rules/vigiles.md`). vigiles compiles upstream;
+ * (`.ruler/AGENTS.md`, `.rulesync/rules/testbud.md`). testbud compiles upstream;
  * the tool distributes to CLAUDE.md/AGENTS.md/Cursor/… — so the integrity hash
  * never collides with the tool's output (the "Compose With Sync Tools" rule).
  */
@@ -5889,13 +5899,13 @@ function redirectSyncToolTargets(cwd: string, targets: string[]): string[] {
   return out;
 }
 
-/** The two files `init`'s lint layer generates under `.vigiles/`. */
-const GENERATED_TYPES = ".vigiles/generated.d.ts";
-const GENERATED_SCHEMA = ".vigiles/schema.json";
+/** The two files `init`'s lint layer generates under `.testbud/`. */
+const GENERATED_TYPES = ".testbud/generated.d.ts";
+const GENERATED_SCHEMA = ".testbud/schema.json";
 
 /**
  * The specs `init` compiles: those whose output is missing or already carries
- * vigiles's hash. An adopted hand-written file is never compiled over. The real
+ * testbud's hash. An adopted hand-written file is never compiled over. The real
  * run and `init --dry-run` both ask this.
  */
 function initCompileSpecs(
@@ -5972,7 +5982,7 @@ async function setupPillar1(
   // Generate types + schema.
   console.log("\nScanning linters and package scripts...");
   const typesResult = generateTypes({ basePath: cwd });
-  const outDir = resolve(cwd, ".vigiles");
+  const outDir = resolve(cwd, ".testbud");
   if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
   writeFileSync(resolve(cwd, GENERATED_TYPES), typesResult.dts);
   for (const l of typesResult.linters) {
@@ -5983,7 +5993,7 @@ async function setupPillar1(
   if (typesResult.scripts.length > 0) {
     console.log(`  npm scripts: ${String(typesResult.scripts.length)}`);
   }
-  console.log("✓ Generated .vigiles/generated.d.ts");
+  console.log("✓ Generated .testbud/generated.d.ts");
   written.push(GENERATED_TYPES);
 
   const schemaResult = generateSchema({
@@ -5991,20 +6001,20 @@ async function setupPillar1(
     linters: loadConfig().linters,
   });
   writeFileSync(resolve(cwd, GENERATED_SCHEMA), schemaResult.json);
-  console.log("✓ Generated .vigiles/schema.json (YAML-LSP frontmatter schema)");
+  console.log("✓ Generated .testbud/schema.json (YAML-LSP frontmatter schema)");
   written.push(GENERATED_SCHEMA);
 
   // Compile — but NEVER overwrite an existing hand-written file during `init`:
   // we compile only GREENFIELD targets (the file doesn't exist yet) and targets
   // we already manage (carry our hash). An ADOPTED file is left untouched — the
-  // user reviews the generated spec and runs `vigiles compile` themselves to
+  // user reviews the generated spec and runs `testbud compile` themselves to
   // switch it to spec-managed (non-destructive by default; the compile is
   // byte-faithful, but it's the user's call to make, with a diff to review).
   //
-  // There is no longer an "only if vigiles resolves" gate here. The spec host
-  // serves a spec's `vigiles/spec` import from the CLI's OWN install (the
+  // There is no longer an "only if testbud resolves" gate here. The spec host
+  // serves a spec's `testbud/spec` import from the CLI's OWN install (the
   // resolve hook in src/self-resolve.mts), so compiling needs no
-  // `node_modules/vigiles` in the user's repo — and a repo with no
+  // `node_modules/testbud` in the user's repo — and a repo with no
   // `package.json` at all (Python, Rust, Go) has no install to run.
   const initConfig = loadConfig();
   const excludes = excludeSet(cwd, initConfig.exclude);
@@ -6037,7 +6047,7 @@ function runInstall(
 
 /**
  * Report a plan's outcome. On anything but success, be LOUD — when an AGENT runs
- * `init` (no human at the TTY), a quiet "Install vigiles:" hint followed by
+ * `init` (no human at the TTY), a quiet "Install testbud:" hint followed by
  * `/plugin` slash commands is a trap: the agent can't run a TUI slash command,
  * so the plugin silently never installs. Surface the failure as a warning AND
  * lead with the shell-runnable CLI form (which an agent CAN run), keeping the
@@ -6054,8 +6064,8 @@ function reportInstall(
   }
   console.log(
     outcome === "failed"
-      ? `⚠ vigiles plugin auto-install for ${plan.harness} FAILED — the plugin (hooks + skills) is NOT installed.`
-      : `⚠ vigiles plugin for ${plan.harness} was NOT installed (the ${plan.harness} CLI isn't on PATH here).`,
+      ? `⚠ testbud plugin auto-install for ${plan.harness} FAILED — the plugin (hooks + skills) is NOT installed.`
+      : `⚠ testbud plugin for ${plan.harness} was NOT installed (the ${plan.harness} CLI isn't on PATH here).`,
   );
   if (plan.commands.length > 0) {
     console.log("  Finish from a shell (an agent can run these):");
@@ -6069,7 +6079,7 @@ function reportInstall(
 }
 
 /**
- * Link vigiles's shipped skills for the chosen harness(es), and run a global
+ * Link testbud's shipped skills for the chosen harness(es), and run a global
  * skills install only where the links could not be made
  * (`shouldRunGlobalInstall`). The hooks are not here: `wireInitHooks` writes
  * them into each harness's settings. The decisions are pure and unit-tested;
@@ -6082,7 +6092,7 @@ function installPlugins(harnesses: readonly string[]): readonly string[] {
     console.log("");
     const home = plan.linkSkills ? harnessSkillsHome(plan.harness) : null;
     const outcome =
-      home === null ? null : linkVigilesSkills(home, process.cwd());
+      home === null ? null : linkTestbudSkills(home, process.cwd());
     if (outcome !== null)
       formatSkillLinks(outcome).forEach((l) => {
         console.log(l);
@@ -6265,7 +6275,7 @@ type SkillLinkSite =
     };
 
 /**
- * Everything `linkVigilesSkills` decides before its first write: whether this
+ * Everything `linkTestbudSkills` decides before its first write: whether this
  * repo gets links at all, which skills, and where. Reads only, so
  * `init --dry-run` asks the same question.
  */
@@ -6281,7 +6291,7 @@ function skillLinkSite(
   // Physical, so the relative target computed against the (physical) skills
   // home is right even when the checkout sits under a symlink (macOS /tmp).
   const project = realpathSync(cwd);
-  const site = vigilesPackageSite(project);
+  const site = testbudPackageSite(project);
   const precondition = linkPreconditionAt(project, site, willDeclare);
   if (precondition !== null) return blocked(precondition);
   if (site.kind === "unsure") return blocked(site.reason);
@@ -6299,10 +6309,10 @@ function skillLinkSite(
   return { kind: "ready", project, site, names, absHome };
 }
 
-/** Where the vigiles package is, seen from `project`. */
-function vigilesPackageSite(project: string): PackageSite {
+/** Where the testbud package is, seen from `project`. */
+function testbudPackageSite(project: string): PackageSite {
   return locatePackage(project, {
-    isPackage: (dir) => packageNameAt(dir) === VIGILES_PACKAGE,
+    isPackage: (dir) => packageNameAt(dir) === TESTBUD_PACKAGE,
     isRepoRoot: (dir) => existsSync(join(dir, ".git")),
     isWorkspaceRoot: (dir) =>
       existsSync(join(dir, "pnpm-workspace.yaml")) ||
@@ -6312,7 +6322,7 @@ function vigilesPackageSite(project: string): PackageSite {
 
 /**
  * Why `project` gets no skill links at all, or null when it may.
- * `willDeclare`: the run declares the vigiles devDependency before linking.
+ * `willDeclare`: the run declares the testbud devDependency before linking.
  */
 function linkPreconditionAt(
   project: string,
@@ -6323,9 +6333,9 @@ function linkPreconditionAt(
     ? readFileSync(join(project, PACKAGE_JSON), "utf-8")
     : null;
   return linkPrecondition({
-    isVigilesItself: packageNameAt(project) === VIGILES_PACKAGE,
-    dependsOnVigiles:
-      willDeclare || (pkgText !== null && declaresVigilesDependency(pkgText)),
+    isTestbudItself: packageNameAt(project) === TESTBUD_PACKAGE,
+    dependsOnTestbud:
+      willDeclare || (pkgText !== null && declaresTestbudDependency(pkgText)),
     installed: site.kind === "installed",
   });
 }
@@ -6362,11 +6372,11 @@ function skillLinksWouldChange(
 }
 
 /**
- * Link vigiles's shipped skills into `home` (repo-relative) — the IO half of
+ * Link testbud's shipped skills into `home` (repo-relative) — the IO half of
  * `src/skill-links.ts`, which decides everything: where the package is, what
  * each entry becomes, and what the report says.
  */
-function linkVigilesSkills(home: string, cwd: string): SkillLinkOutcome {
+function linkTestbudSkills(home: string, cwd: string): SkillLinkOutcome {
   const ready = skillLinkSite(home, cwd);
   if (ready.kind === "blocked") return ready.outcome;
   const { project, absHome } = ready;
@@ -6390,7 +6400,7 @@ type PackageSiteFacts = Omit<RowSite, "harness">;
 
 /** The installed package's directory, relative to the project, or null. */
 function installedEntryDir(project: string): string | null {
-  const site = vigilesPackageSite(project);
+  const site = testbudPackageSite(project);
   return site.kind === "installed" &&
     existsSync(join(site.dir, HOOK_ENTRY_FILE))
     ? portableTarget(relative(project, site.dir))
@@ -6398,7 +6408,7 @@ function installedEntryDir(project: string): string | null {
 }
 
 /**
- * Write vigiles's hook rows into each harness's own settings (#751). Only when
+ * Write testbud's hook rows into each harness's own settings (#751). Only when
  * the install put `dist/hook-entry.js` on disk: a row written before it would
  * fail open on every event, and the legacy plugin declaration it replaces is
  * kept until then. Returns the settings files written.
@@ -6410,7 +6420,7 @@ function wireInitHooks(
   const packageDir = installedEntryDir(process.cwd());
   if (packageDir === null) {
     console.log(
-      `\n  vigiles's hook rows are not written yet: node_modules/vigiles/${HOOK_ENTRY_FILE} is not installed here. Install vigiles, then re-run \`npx vigiles init\`.`,
+      `\n  testbud's hook rows are not written yet: node_modules/testbud/${HOOK_ENTRY_FILE} is not installed here. Install testbud, then re-run \`npx testbud init\`.`,
     );
     return [];
   }
@@ -6419,7 +6429,7 @@ function wireInitHooks(
   );
 }
 
-/** One harness's settings file with vigiles's rows merged in, read from disk. */
+/** One harness's settings file with testbud's rows merged in, read from disk. */
 type RowsPlan =
   | { readonly kind: "none"; readonly why: string }
   | {
@@ -6481,7 +6491,7 @@ function plannedRows(name: string, at: Readonly<PackageSiteFacts>): RowsPlan {
   if (packageDir === null)
     return {
       kind: "none",
-      why: "its rows find vigiles from the git root, and this is not a git repository",
+      why: "its rows find testbud from the git root, and this is not a git repository",
     };
   const { settingsPath: rel, settings: codec } = adapter.layout;
   const path = resolve(process.cwd(), rel);
@@ -6520,7 +6530,7 @@ function wireHarnessRows(
 ): readonly string[] {
   const rows = plannedRows(name, at);
   if (rows.kind === "none") {
-    console.log(`  No vigiles hook rows for ${name}: ${rows.why}.`);
+    console.log(`  No testbud hook rows for ${name}: ${rows.why}.`);
     return [];
   }
   return writeRows(rows);
@@ -6531,12 +6541,12 @@ function writeRows(
   rows: Readonly<Extract<RowsPlan, { kind: "merge" }>>,
 ): readonly string[] {
   if (!rows.changes) {
-    console.log(`  ${rows.rel} already holds vigiles's hook rows.`);
+    console.log(`  ${rows.rel} already holds testbud's hook rows.`);
     return [];
   }
   mkdirSync(dirname(rows.path), { recursive: true });
   writeFileSync(rows.path, rows.text);
-  console.log(`✓ Wrote vigiles's hook rows into ${rows.rel} (commit it)`);
+  console.log(`✓ Wrote testbud's hook rows into ${rows.rel} (commit it)`);
   printLegacyPluginUninstall(rows.protocol);
   return [rows.rel];
 }
@@ -6549,7 +6559,7 @@ function writeRows(
 function withoutPluginDeclaration(
   settings: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> {
-  const edit = removeVigilesDeclaration({ ...settings });
+  const edit = removeTestbudDeclaration({ ...settings });
   return edit.changed ? edit.settings : settings;
 }
 
@@ -6571,7 +6581,7 @@ function printLegacyPluginUninstall(protocol: HookProtocol): void {
     );
     if (registry.success && Object.hasOwn(registry.data.plugins, plugin.id))
       console.log(
-        `  The vigiles plugin an earlier install put on this machine would run the same hooks twice: \`${plugin.uninstall}\``,
+        `  The testbud plugin an earlier install put on this machine would run the same hooks twice: \`${plugin.uninstall}\``,
       );
   } catch {
     // No registry on this machine: nothing to uninstall.
@@ -6603,15 +6613,15 @@ async function managerHere(cwd: string): Promise<ManagerHere> {
   return { pm, facts, pkg };
 }
 
-/** The step to run for vigiles here, or null when there is nothing to run. */
+/** The step to run for testbud here, or null when there is nothing to run. */
 function runnableStep(here: ManagerHere, cwd: string): RunnableStep | null {
-  if (here.pkg === null || here.pkg.name === VIGILES_PACKAGE) return null;
+  if (here.pkg === null || here.pkg.name === TESTBUD_PACKAGE) return null;
   const step = installStep({
     declared:
-      here.pkg.devDependencies?.vigiles !== undefined ||
-      here.pkg.dependencies?.vigiles !== undefined,
-    installed: vigilesPackageSite(cwd).kind === "installed",
-    spec: vigilesDepSpec(),
+      here.pkg.devDependencies?.testbud !== undefined ||
+      here.pkg.dependencies?.testbud !== undefined,
+    installed: testbudPackageSite(cwd).kind === "installed",
+    spec: testbudDepSpec(),
     workspaceRoot: atWorkspaceRoot(here.facts),
   });
   return step.kind === "none" ? null : step;
@@ -6619,18 +6629,18 @@ function runnableStep(here: ManagerHere, cwd: string): RunnableStep | null {
 
 /**
  * The package step of `init` (#751): create a private package.json where there
- * is none, then add, install or keep vigiles through the repo's own package
+ * is none, then add, install or keep testbud through the repo's own package
  * manager. `install: false` (`--no-install`) only declares it and prints the
  * command.
  */
-async function vigilesPackageStep(
+async function testbudPackageStep(
   install: boolean,
 ): Promise<PackageStepOutcome> {
   const cwd = process.cwd();
   const created = createPackageJsonIfMissing(cwd);
   const here = await managerHere(cwd);
   const step = runnableStep(here, cwd);
-  if (step === null && created.length === 0) printKeptVigilesSpec();
+  if (step === null && created.length === 0) printKeptTestbudSpec();
   const ran =
     step === null
       ? { failed: false, written: [] }
@@ -6639,7 +6649,7 @@ async function vigilesPackageStep(
   return { written, manager: here.pm.name, failed: ran.failed };
 }
 
-/** Run the step, or with `--no-install` declare vigiles and print the command. */
+/** Run the step, or with `--no-install` declare testbud and print the command. */
 async function doPackageStep({
   step,
   here,
@@ -6654,7 +6664,7 @@ async function doPackageStep({
   console.log(`  Not installing (--no-install): run \`${command}\``);
   const declared =
     step.kind === "add"
-      ? addMissingVigilesDevDep(
+      ? addMissingTestbudDevDep(
           await stepCommand({ kind: "install" }, here.facts),
         )
       : [];
@@ -6669,11 +6679,11 @@ async function runPackageStep(
 ): Promise<Pick<PackageStepOutcome, "failed" | "written">> {
   const cwd = process.cwd();
   const lockfiles = lockfileSnapshot(here.pm, cwd);
-  console.log(`\nInstalling vigiles: ${command}`);
+  console.log(`\nInstalling testbud: ${command}`);
   const outcome = await runStep(step, here.pm, cwd);
   if (outcome.kind === "failed") {
     console.log(
-      `✗ Installing vigiles failed (${outcome.why}). Everything else is written; retry with: ${command}`,
+      `✗ Installing testbud failed (${outcome.why}). Everything else is written; retry with: ${command}`,
     );
     return { failed: true, written: [] };
   }
@@ -6688,8 +6698,8 @@ async function runPackageStep(
 function createPackageJsonIfMissing(cwd: string): readonly string[] {
   const pkgPath = resolve(cwd, PACKAGE_JSON);
   if (existsSync(pkgPath)) return [];
-  writeFileSync(pkgPath, privatePackageJson(vigilesDepSpec()));
-  console.log("\n✓ Created package.json (private) declaring vigiles");
+  writeFileSync(pkgPath, privatePackageJson(testbudDepSpec()));
+  console.log("\n✓ Created package.json (private) declaring testbud");
   const ignore = plannedGitignore(cwd);
   if (ignore === null) return [PACKAGE_JSON];
   writeFileSync(resolve(cwd, ".gitignore"), ignore);
@@ -6718,7 +6728,7 @@ async function packageManagerAccepted(plugin: boolean): Promise<boolean> {
   return false;
 }
 
-/** Map a canonical harness name (as stored in `.vigilesrc.json`, e.g.
+/** Map a canonical harness name (as stored in `.testbudrc.json`, e.g.
  * `claude-code`) back to the SHORT working form the install/plan path keys on
  * (`claude`). Everything else passes through trimmed + lowercased. */
 function shortHarness(name: string): string {
@@ -6742,7 +6752,7 @@ type InitHarnesses =
 
 /**
  * Which harnesses to set up, in precedence order: an explicit `--harness=`
- * list, else an EXISTING `.vigilesrc.json#harnesses`, else the repository's
+ * list, else an EXISTING `.testbudrc.json#harnesses`, else the repository's
  * OWN files (#1025) — at a terminal as the pre-selected answer to one
  * question, headless as the answer. With no own files, headless refuses: a
  * shared `AGENTS.md` (or nothing) never chooses, and `--yes` never picks.
@@ -6780,7 +6790,7 @@ function pinnedHarnesses(
     ...new Set(normalizeHarnessList(configHarness).map(shortHarness)),
   ];
   return fromConfig.length > 0
-    ? { kind: "chosen", harnesses: fromConfig, basis: VIGILESRC }
+    ? { kind: "chosen", harnesses: fromConfig, basis: TESTBUDRC }
     : undefined;
 }
 
@@ -6828,7 +6838,7 @@ function harnessesFromEvidence(
   return asked
     ? {
         kind: "refused",
-        message: `✗ that answer names no harness vigiles knows (${ADAPTERS.map((a) => a.name).join(", ")}) — nothing was written`,
+        message: `✗ that answer names no harness testbud knows (${ADAPTERS.map((a) => a.name).join(", ")}) — nothing was written`,
       }
     : {
         kind: "chosen",
@@ -6896,24 +6906,24 @@ function printSetupSummary(opts: {
     // Adoption is NON-DESTRUCTIVE: the file is untouched until you compile, so
     // the diff to review is what compile WOULD produce (byte-faithful).
     nextSteps.push(
-      `Run \`npx vigiles compile\` to put ${adopted.join(", ")} under spec management — it reproduces the file + adds an integrity header, so review the diff (\`vigiles eject\` reverses it)`,
+      `Run \`npx testbud compile\` to put ${adopted.join(", ")} under spec management — it reproduces the file + adds an integrity header, so review the diff (\`testbud eject\` reverses it)`,
     );
     nextSteps.push(
       "Run the `/strengthen` skill to upgrade prose rules to verified enforce()/guard()",
     );
   } else if (specPathsList.length > 0) {
     nextSteps.push(
-      `Edit ${specPathsList.join(", ")} — add your conventions, then \`npx vigiles compile\` (and \`/strengthen\`)`,
+      `Edit ${specPathsList.join(", ")} — add your conventions, then \`npx testbud compile\` (and \`/strengthen\`)`,
     );
   }
   if (plan.test) {
     nextSteps.push(
-      "Edit the starter vigiles.harness.* to test a real hook, then `npx vigiles test`",
+      "Edit the starter testbud.harness.* to test a real hook, then `npx testbud test`",
     );
   }
   if (!strict) {
     nextSteps.push(
-      "When ready, enforce specs + tests in CI: `npx vigiles init --strict`",
+      "When ready, enforce specs + tests in CI: `npx testbud init --strict`",
     );
   }
   nextSteps.forEach((s, i) => {
@@ -6924,13 +6934,13 @@ function printSetupSummary(opts: {
   const files = [...new Set(written)];
   if (files.length > 0) {
     console.log(
-      `\n  Commit:\n    git add ${files.join(" ")} && git commit -m "Add vigiles"`,
+      `\n  Commit:\n    git add ${files.join(" ")} && git commit -m "Add testbud"`,
     );
   }
 }
 
 /** The project config file `init` reads and writes. */
-const VIGILESRC = ".vigilesrc.json";
+const TESTBUDRC = ".testbudrc.json";
 
 async function setup(args: string[]): Promise<void> {
   const parsed = parseSetupArgs(args);
@@ -6962,10 +6972,10 @@ async function setup(args: string[]): Promise<void> {
     .filter(Boolean)
     .join(" + ");
   console.log(
-    `vigiles setup${strict ? " (strict)" : ""} — pillars: ${pillars}\n`,
+    `testbud setup${strict ? " (strict)" : ""} — pillars: ${pillars}\n`,
   );
 
-  // Detect project. An existing `.vigilesrc.json` `harness` (from a prior init /
+  // Detect project. An existing `.testbudrc.json` `harness` (from a prior init /
   // a hand-authored config) wins over auto-detection (dogfood I3).
   const detected = detectProject();
   // Refuses (exit 2) before anything is written when it may not choose (#1025).
@@ -7001,11 +7011,11 @@ async function setup(args: string[]): Promise<void> {
 
   // The package step (#751): the hooks run from the installed package, so the
   // plugin layer adds or installs it through the repo's package manager.
-  // Without that layer, vigiles is declared only when nothing declares it AND a
+  // Without that layer, testbud is declared only when nothing declares it AND a
   // file this run writes imports it (a spec, a starter test): the CI-only gate
   // writes neither, so it leaves package.json and the lockfile alone (#1162).
   // An existing declaration is never edited (#750).
-  const pkgStep = plan.plugin ? await vigilesPackageStep(parsed.install) : null;
+  const pkgStep = plan.plugin ? await testbudPackageStep(parsed.install) : null;
   written.push(...(pkgStep?.written ?? (await setupDevDep(plan))));
 
   // CI — the production Action (+ a harness job when Pillar 2 is on).
@@ -7026,7 +7036,7 @@ async function setup(args: string[]): Promise<void> {
       "\n  Codex / Copilot reads AGENTS.md directly — no hooks needed.",
     );
     console.log(
-      "  Run `npx vigiles compile` after spec edits. CI enforces freshness.",
+      "  Run `npx testbud compile` after spec edits. CI enforces freshness.",
     );
   }
   if (detected.otherConfigs.length > 0 && detected.syncTools.length === 0) {
@@ -7075,7 +7085,7 @@ async function setup(args: string[]): Promise<void> {
     console.log(`\n${invite}`);
   } else if (!prompted) {
     console.log(
-      "\nℹ Ran the standard setup. Already have a harness, or not a JS/Python repo, and want only the CI integrity gate (nothing installed)? Re-run `npx vigiles init --ci-only`.",
+      "\nℹ Ran the standard setup. Already have a harness, or not a JS/Python repo, and want only the CI integrity gate (nothing installed)? Re-run `npx testbud init --ci-only`.",
     );
   }
   if (pkgStep?.failed === true) setExitCode(1);
@@ -7139,19 +7149,19 @@ async function askSandboxInstall(
 
 /**
  * The devDependency a run without the plugin layer adds, when nothing declares
- * vigiles and a file it writes imports vigiles ({@link writesVigilesImport}).
+ * testbud and a file it writes imports testbud ({@link writesTestbudImport}).
  */
 async function setupDevDep(
   plan: Readonly<SetupPlan>,
 ): Promise<readonly string[]> {
-  if (!writesVigilesImport(plan)) return [];
+  if (!writesTestbudImport(plan)) return [];
   const { facts } = await managerHere(process.cwd());
-  return addMissingVigilesDevDep(await stepCommand({ kind: "install" }, facts));
+  return addMissingTestbudDevDep(await stepCommand({ kind: "install" }, facts));
 }
 
-/** Whether this repo already uses vigiles, read from disk (#338). */
+/** Whether this repo already uses testbud, read from disk (#338). */
 function currentAdoptionState(): AdoptionState {
-  const configPath = resolve(process.cwd(), VIGILESRC);
+  const configPath = resolve(process.cwd(), TESTBUDRC);
   return adoptionState({
     // A file that exists but cannot be read (a directory, no permission) is
     // passed as "", which parses as `unreadable`, never as `absent`.
@@ -7166,15 +7176,15 @@ function currentAdoptionState(): AdoptionState {
 
 /**
  * The minimal re-run on an adopted repo (#338): add what is missing AND local —
- * the vigiles package (through the repo's package manager, #751), the skill
+ * the testbud package (through the repo's package manager, #751), the skill
  * links, the hook rows in each harness's settings and a missing devDependency —
  * then say what a full setup would add and the flag that does it. Since #751
  * the contract includes the package install and the hook rows: the hooks live
  * in the repo now, so a re-run that skipped them would leave a repo upgraded
  * from the plugin with no hooks at all. It writes NOTHING else: no CI workflow,
- * no `.vigilesrc.json` edit, no harness/schema scaffold, no spec for a
+ * no `.testbudrc.json` edit, no harness/schema scaffold, no spec for a
  * hand-written file, no edit to an existing version pin, no global install.
- * The decisions are pure (`setup-plan.ts`, `vigiles-install.ts`); this is the IO.
+ * The decisions are pure (`setup-plan.ts`, `testbud-install.ts`); this is the IO.
  */
 async function minimalRerun(
   parsed: Readonly<ParsedSetupArgs>,
@@ -7186,7 +7196,7 @@ async function minimalRerun(
   const chosen = await initHarnesses(parsed, false);
   const { harnesses } = chosen;
   console.log(
-    `vigiles is already set up here (found ${state.evidence}) — adding only what is missing.\n`,
+    `testbud is already set up here (found ${state.evidence}) — adding only what is missing.\n`,
   );
   printDetection(detected, harnesses, chosen.basis);
   const { written, failed } = await minimalWrites(plan, parsed, harnesses);
@@ -7198,7 +7208,7 @@ async function minimalRerun(
   if (followUps.length > 0) console.log(`\n${followUps.join("\n")}`);
   if (written.length > 0)
     console.log(
-      `\n  Commit:\n    git add ${written.join(" ")} && git commit -m "Update vigiles"`,
+      `\n  Commit:\n    git add ${written.join(" ")} && git commit -m "Update testbud"`,
     );
   if (failed) setExitCode(1);
 }
@@ -7214,7 +7224,7 @@ async function minimalWrites(
   parsed: Readonly<ParsedSetupArgs>,
   harnesses: readonly string[],
 ): Promise<{ readonly written: readonly string[]; readonly failed: boolean }> {
-  const pkgStep = plan.plugin ? await vigilesPackageStep(parsed.install) : null;
+  const pkgStep = plan.plugin ? await testbudPackageStep(parsed.install) : null;
   const links = plan.plugin ? linkSkillsOnly(harnesses) : [];
   const rows =
     pkgStep === null ? [] : wireInitHooks(harnesses, pkgStep.manager);
@@ -7307,7 +7317,7 @@ function plannedWorkflowRewrite(
     ? { kind: "none" }
     : forcedWorkflowRewrite(
         content,
-        vigilesWorkflow(plan, [...harnesses], {
+        testbudWorkflow(plan, [...harnesses], {
           hasPackageJson: existsSync(resolve(process.cwd(), "package.json")),
           // Only whether a workflow is written matters here, not its install.
           ci: { kind: "npm" },
@@ -7334,8 +7344,8 @@ async function localFacts({
     >
   >
 > {
-  // With the plugin layer the package manager adds vigiles, unless told not to.
-  const writesDevDep = plan.plugin ? !install : writesVigilesImport(plan);
+  // With the plugin layer the package manager adds testbud, unless told not to.
+  const writesDevDep = plan.plugin ? !install : writesTestbudImport(plan);
   const addDevDep = writesDevDep
     ? (plannedMissingDevDep()?.spec ?? null)
     : null;
@@ -7361,7 +7371,7 @@ async function pluginFacts(
 > {
   const packageStep = await plannedPackageStep(opts.install);
   const manager = (await managerHere(process.cwd())).pm.name;
-  // Both runs declare and install vigiles BEFORE they link skills, so the
+  // Both runs declare and install testbud BEFORE they link skills, so the
   // preview asks the link question in that order.
   const willDeclare =
     opts.declaresDevDep ||
@@ -7383,7 +7393,7 @@ const NO_PACKAGE_STEP: PackageStepPreview = {
   lockfile: null,
 };
 
-/** What `vigilesPackageStep` would do here, without doing it. */
+/** What `testbudPackageStep` would do here, without doing it. */
 async function plannedPackageStep(
   install: boolean,
 ): Promise<PackageStepPreview> {
@@ -7391,9 +7401,9 @@ async function plannedPackageStep(
   const createPackageJson = !existsSync(resolve(cwd, PACKAGE_JSON));
   const gitignore = createPackageJson && plannedGitignore(cwd) !== null;
   const found = await managerHere(cwd);
-  // A package.json the run creates declares vigiles, so the step installs it.
+  // A package.json the run creates declares testbud, so the step installs it.
   const here = createPackageJson
-    ? { ...found, pkg: { devDependencies: { vigiles: vigilesDepSpec() } } }
+    ? { ...found, pkg: { devDependencies: { testbud: testbudDepSpec() } } }
     : found;
   const preview = { ...NO_PACKAGE_STEP, createPackageJson, gitignore };
   const step = install ? runnableStep(here, cwd) : null;
@@ -7416,7 +7426,7 @@ function plannedHookFiles(
 ): readonly string[] {
   const packageDir = installedEntryDir(process.cwd());
   const at = {
-    packageDir: packageDir ?? "node_modules/vigiles",
+    packageDir: packageDir ?? "node_modules/testbud",
     packageManager,
   };
   return harnesses.flatMap((h) => {
@@ -7460,7 +7470,7 @@ function notYetOnDisk(targets: readonly string[]): readonly string[] {
 
 /**
  * The skills homes where linking would create or rewrite a link.
- * `willDeclare`: the run adds the vigiles devDependency before it links.
+ * `willDeclare`: the run adds the testbud devDependency before it links.
  */
 function skillHomesToLink(
   harnesses: readonly string[],
@@ -7475,7 +7485,7 @@ function skillHomesToLink(
   });
 }
 
-/** The dry-run word for a planned `.vigilesrc.json` write. */
+/** The dry-run word for a planned `.testbudrc.json` write. */
 function configChange(
   config: PlannedProjectConfig,
 ): "create" | "update" | "unchanged" {
@@ -7511,7 +7521,7 @@ function plannedBaseline(config: PlannedProjectConfig): string | null {
 function printCompileWeight(
   projectRoot: string,
   harnessFlag: string | undefined,
-  config: Readonly<VigilesConfig>,
+  config: Readonly<TestbudConfig>,
 ): void {
   // No harness chosen → no harness limits to measure against: skip the line.
   const adapter = selectedAdapter(
@@ -7566,7 +7576,7 @@ function initBaseline(): readonly string[] {
  */
 function baselineOutcome(
   files: BaselineFiles,
-  config: Readonly<VigilesConfig>,
+  config: Readonly<TestbudConfig>,
 ): InitBaseline {
   const root = process.cwd();
   if (!ruleSeverity<unknown>(config.rules?.[ALWAYS_LOADED_RULE]))
@@ -7602,7 +7612,7 @@ function linkSkillsOnly(harnesses: readonly string[]): readonly string[] {
   return planPluginInstall(harnesses).flatMap((plan) => {
     const home = plan.linkSkills ? harnessSkillsHome(plan.harness) : null;
     if (home === null) return [];
-    const outcome = linkVigilesSkills(home, process.cwd());
+    const outcome = linkTestbudSkills(home, process.cwd());
     console.log("");
     formatSkillLinks(outcome).forEach((l) => {
       console.log(l);
@@ -7611,11 +7621,11 @@ function linkSkillsOnly(harnesses: readonly string[]): readonly string[] {
   });
 }
 
-/** Add vigiles to `devDependencies` only when nothing declares it. */
-function addMissingVigilesDevDep(fetchCommand: string): readonly string[] {
+/** Add testbud to `devDependencies` only when nothing declares it. */
+function addMissingTestbudDevDep(fetchCommand: string): readonly string[] {
   const missing = plannedMissingDevDep();
   if (missing === null) {
-    printKeptVigilesSpec();
+    printKeptTestbudSpec();
     return [];
   }
   const { pkgPath, pkg, spec, devDependencies } = missing;
@@ -7624,24 +7634,24 @@ function addMissingVigilesDevDep(fetchCommand: string): readonly string[] {
     JSON.stringify({ ...pkg, devDependencies }, null, 2) + "\n",
   );
   console.log(
-    `\n✓ Added vigiles@${spec} to devDependencies — run \`${fetchCommand}\` to fetch it`,
+    `\n✓ Added testbud@${spec} to devDependencies — run \`${fetchCommand}\` to fetch it`,
   );
   return [PACKAGE_JSON];
 }
 
 /**
- * The declared vigiles is kept as written: only the package manager may change
+ * The declared testbud is kept as written: only the package manager may change
  * a version, because only it updates the lockfile in the same step (#750).
  * When the declaration is not this CLI's range, say how to upgrade.
  */
-function printKeptVigilesSpec(): void {
+function printKeptTestbudSpec(): void {
   const pkgPath = resolve(process.cwd(), PACKAGE_JSON);
   const pkg = existsSync(pkgPath) ? readPackageJson(pkgPath) : null;
-  const note = pkg === null ? null : keptVigilesSpecNote(pkg, vigilesDepSpec());
+  const note = pkg === null ? null : keptTestbudSpecNote(pkg, testbudDepSpec());
   if (note !== null) console.log(`\n${note}`);
 }
 
-/** The devDependency a run would add because nothing declares vigiles, or null. */
+/** The devDependency a run would add because nothing declares testbud, or null. */
 function plannedMissingDevDep(): {
   readonly pkgPath: string;
   readonly pkg: Readonly<z.infer<typeof packageDepsSchema>>;
@@ -7651,9 +7661,9 @@ function plannedMissingDevDep(): {
   const pkgPath = resolve(process.cwd(), PACKAGE_JSON);
   if (!existsSync(pkgPath)) return null;
   const pkg = readPackageJson(pkgPath);
-  if (pkg === null || pkg.name === "vigiles") return null;
-  const spec = vigilesDepSpec();
-  const devDependencies = missingVigilesDevDep(pkg, spec);
+  if (pkg === null || pkg.name === "testbud") return null;
+  const spec = testbudDepSpec();
+  const devDependencies = missingTestbudDevDep(pkg, spec);
   return devDependencies === null
     ? null
     : { pkgPath, pkg, spec, devDependencies };
@@ -7697,7 +7707,7 @@ function fullSetupGap(
 ): FullSetupGap {
   const cwd = process.cwd();
   const has = (rel: string): boolean => existsSync(resolve(cwd, rel));
-  const config = readProjectConfig(resolve(cwd, VIGILESRC));
+  const config = readProjectConfig(resolve(cwd, TESTBUDRC));
   const pillar1 = plan.lint && plan.scaffoldSpecs;
   // TODO(#798): setupPillar1 collapses mirrors and redirects into a sync
   // tool's source slot; this list does not, so the preview can name a root spec.
@@ -7708,7 +7718,7 @@ function fullSetupGap(
       ].filter((t, i, all) => all.indexOf(t) === i && !has(`${t}.spec.ts`))
     : [];
   return {
-    workflow: plan.gha && !has(".github/workflows/vigiles.yml"),
+    workflow: plan.gha && !has(".github/workflows/testbud.yml"),
     config: configGap(config, plan.lint),
     harnessTest:
       plan.test && !STARTER_HARNESS_NAMES.some(has)
@@ -7723,13 +7733,13 @@ function fullSetupGap(
   };
 }
 
-/** Where `.vigilesrc.json` stands against the preset a full setup writes. */
+/** Where `.testbudrc.json` stands against the preset a full setup writes. */
 function configGap(
   config: Readonly<Record<string, unknown>> | null,
   lint: boolean,
 ): FullSetupGap["config"] {
   if (config === null) return "missing";
-  // "Has the preset" means extends RECOMMENDED: `vigiles:experimental` alone
+  // "Has the preset" means extends RECOMMENDED: `testbud:experimental` alone
   // gates nothing. A value that is not a preset list is not ours to judge here.
   const listed = extendedPresets(CONFIG.presetNames, config.extends);
   return listed !== null && !listed.includes(INIT_POLICY.preset) && lint
@@ -7737,7 +7747,7 @@ function configGap(
     : "has-preset";
 }
 
-/** `.vigilesrc.json` as a plain object, or null when absent or unreadable. */
+/** `.testbudrc.json` as a plain object, or null when absent or unreadable. */
 function readProjectConfig(
   path: string,
 ): Readonly<Record<string, unknown>> | null {
@@ -7772,7 +7782,7 @@ function harnessConfigKeys(harnesses: string[]): string[] {
 
 /**
  * Merge the resolved harness(es) (and strict rule severities) into
- * `.vigilesrc.json` without clobbering existing keys — an existing
+ * `.testbudrc.json` without clobbering existing keys — an existing
  * `harnesses` block stays, a missing one is added, a malformed file is left
  * untouched.
  */
@@ -7782,13 +7792,13 @@ function writeProjectConfig(
   const planned = plannedProjectConfig(opts);
   if (planned.kind !== "write") return;
   writeFileSync(planned.path, JSON.stringify(planned.merged, null, 2) + "\n");
-  console.log(`✓ ${planned.existed ? "Updated" : "Created"} .vigilesrc.json`);
-  if (!opts.written.includes(".vigilesrc.json")) {
-    opts.written.push(".vigilesrc.json");
+  console.log(`✓ ${planned.existed ? "Updated" : "Created"} .testbudrc.json`);
+  if (!opts.written.includes(".testbudrc.json")) {
+    opts.written.push(".testbudrc.json");
   }
 }
 
-/** What `init` records in `.vigilesrc.json`. */
+/** What `init` records in `.testbudrc.json`. */
 interface ProjectConfigInput {
   harnesses: string[];
   strict: boolean;
@@ -7800,7 +7810,7 @@ interface ProjectConfigInput {
   specs: boolean;
 }
 
-/** `.vigilesrc.json`'s JSON as an object, or null when it does not parse. */
+/** `.testbudrc.json`'s JSON as an object, or null when it does not parse. */
 function readConfigObject(path: string): Record<string, unknown> | null {
   try {
     return JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
@@ -7809,7 +7819,7 @@ function readConfigObject(path: string): Record<string, unknown> | null {
   }
 }
 
-/** The `.vigilesrc.json` write `init` would make, decided without writing. */
+/** The `.testbudrc.json` write `init` would make, decided without writing. */
 type PlannedProjectConfig =
   | { readonly kind: "malformed" }
   | { readonly kind: "unchanged" }
@@ -7822,7 +7832,7 @@ type PlannedProjectConfig =
 
 /**
  * Merge the resolved harness(es) (and strict rule severities) into
- * `.vigilesrc.json` without clobbering existing keys — an existing
+ * `.testbudrc.json` without clobbering existing keys — an existing
  * `harnesses` block stays, a missing one is added, a malformed file is left
  * untouched. Reads only: the write is `writeProjectConfig`'s, the preview
  * `init --dry-run`'s.
@@ -7830,7 +7840,7 @@ type PlannedProjectConfig =
 function plannedProjectConfig(
   opts: Readonly<ProjectConfigInput>,
 ): PlannedProjectConfig {
-  const path = resolve(process.cwd(), VIGILESRC);
+  const path = resolve(process.cwd(), TESTBUDRC);
   const existed = existsSync(path);
   const existing = existed ? readConfigObject(path) : {};
   // A user-owned malformed config is never clobbered.
@@ -7861,7 +7871,7 @@ function checkIntegrityForFiles(
   const log = (msg: string): void => {
     if (!silent) console.log(msg);
   };
-  // The verdict is the union itself: only a file carrying a vigiles hash has
+  // The verdict is the union itself: only a file carrying a testbud hash has
   // integrity to check, so a hand-written one is neither listed nor called
   // "intact" (#767), and a ✓ always names a file that was checked.
   const checked = files.flatMap((filePath) => {
@@ -7890,7 +7900,7 @@ function checkIntegrityForFiles(
 
   const broken = checked.filter((c) => c.verdict.kind === "tampered");
   if (checked.length === 0) {
-    log("  – no compiled files (none carries a vigiles hash)");
+    log("  – no compiled files (none carries a testbud hash)");
   } else if (broken.length === 0) {
     log("  All compiled files intact.");
   }
@@ -7906,7 +7916,7 @@ function checkIntegrityForFiles(
  * `claudeCodeLayout`. Reproduced 2026-08-12 on a `.codex/config.toml` fixture whose
  * only surface is `.codex/skills/foo/SKILL.md`: with the layout, one surface is
  * discovered; without it, ZERO — and a zero-surface scan is not an error, it is a
- * silence. The edit-time nudge said nothing, and `vigiles test`'s coverage
+ * silence. The edit-time nudge said nothing, and `testbud test`'s coverage
  * recorder threw away every probe an execution had legitimately produced, because
  * `recordsFrom` cannot resolve a probe against a surface list that is empty.
  *
@@ -7916,7 +7926,7 @@ function checkIntegrityForFiles(
  */
 function harnessLayoutFor(
   root: string,
-  config: VigilesConfig | undefined,
+  config: TestbudConfig | undefined,
   flag?: string,
 ): PluginLayout {
   try {
@@ -7952,7 +7962,7 @@ const UNTESTED_RULE = {
  * enabled, and the discovery options merged from whichever of the three rules
  * carries them (`include` / `testExtension` are shared).
  *
- * 🔴 ONE READER, BECAUSE THE SECOND ONE DRIFTED. `vigiles lint` read the config
+ * 🔴 ONE READER, BECAUSE THE SECOND ONE DRIFTED. `testbud lint` read the config
  * here; the PostToolUse nudge (`evalLockNudgeHookCommand`) called the same
  * detector with nothing but `basePath`. Reproduced 2026-08-12 on a two-file
  * fixture: with `"untested-skill": false` lint printed nothing and the nudge
@@ -7962,7 +7972,7 @@ const UNTESTED_RULE = {
  * linter of the same repo, in the same second, teaches people to ignore both.
  */
 function untestedRules(
-  config: VigilesConfig | undefined,
+  config: TestbudConfig | undefined,
   rules: RuleResolver,
 ): {
   /**
@@ -8030,7 +8040,7 @@ function checkUntestedSurfaces(ctx: BundleCheck): {
     ...options,
     basePath: bundle.abs,
     // #281: `include` and every reported path are relative to the
-    // frame root (where `.vigilesrc.json` lives), not to the bundle being scored.
+    // frame root (where `.testbudrc.json` lives), not to the bundle being scored.
     root: frame.root,
     layout: adapter.layout,
     // The repo-wide `exclude` — passed WHOLE so it carries its own root (#192).
@@ -8688,7 +8698,7 @@ const RULE_MODULES: readonly RuleModule[] = RULES.filter(
  * check reads (`ctx.scan`), with the repo's `sharedDirs` at the frame root.
  *
  * The first piece of the one loop the per-rule `check*` functions become
- * (vigiles#390): nothing here names a rule.
+ * (testbud#390): nothing here names a rule.
  */
 function checkRuleModule(
   ctx: BundleCheck,
@@ -9004,15 +9014,15 @@ function checkHookScriptExists(ctx: BundleCheck): {
         // `script` is absolute (the root variable resolved) — printed as-is it
         // was a machine path (#281); `scanned` makes it the bundle's own.
         .map((h) => hookScriptMissingMessage(ctx.bundle.scanned(h.script))),
-      // A line vigiles wrote that is now wrong: its own wiring, so here.
+      // A line testbud wrote that is now wrong: its own wiring, so here.
       ...scan.staleHooks.map(staleHookMessage),
     ],
   );
 }
 
 /**
- * Apply the `hand-written-hook` rule: one finding per hook line vigiles did not
- * write (or wrote and someone edited). vigiles never parses such a line, so it
+ * Apply the `hand-written-hook` rule: one finding per hook line testbud did not
+ * write (or wrote and someone edited). testbud never parses such a line, so it
  * cannot say what it runs; the finding names it and points at compiled hooks.
  */
 function checkHandWrittenHooks(
@@ -9120,7 +9130,7 @@ function checkMcpToolResolves(ctx: BundleCheck): {
 async function checkCoverageThresholds(
   excludes: ExcludeSet,
   coverage: { enabled: number; documented: number },
-  config: VigilesConfig | undefined,
+  config: TestbudConfig | undefined,
   silent: boolean,
 ): Promise<number> {
   const verdict = ruleVerdict(config, "coverage");
@@ -9241,13 +9251,13 @@ function findInstructionFiles(
 ): string[] {
   const patterns = ["**/CLAUDE.md", "**/AGENTS.md", "**/SKILL.md"];
   // Include the active harness's subagent dir so a COMPILED `agents/<name>.md`
-  // (a vigiles-hashed file) is integrity-checked (dogfood E2). Empty for a
+  // (a testbud-hashed file) is integrity-checked (dogfood E2). Empty for a
   // harness without subagents (Codex agentDir === ""), so nothing is added there.
   if (agentDir !== "") patterns.push(`**/${agentDir}/*.md`);
-  // `exclude` (from .vigilesrc.json) drops vendored/benchmark fixtures the repo's
+  // `exclude` (from .testbudrc.json) drops vendored/benchmark fixtures the repo's
   // own lint shouldn't police — a third-party CLAUDE.md isn't held to
   // require-instructions-spec. The FUNCTION face of the ExcludeSet, not the
-  // string list: `discoverIn` may glob from a subdirectory (`vigiles lint
+  // string list: `discoverIn` may glob from a subdirectory (`testbud lint
   // some/dir`), where a root-relative string pattern would match nothing.
   // Discover instruction files under one directory, as paths relative to cwd.
   const discoverIn = (dirAbs: string): string[] =>
@@ -9262,7 +9272,7 @@ function findInstructionFiles(
       .map((abs) => relative(process.cwd(), abs));
   if (restArgs.length === 0) return discoverIn(process.cwd());
   // Explicit args: expand a DIRECTORY to the instruction files inside it (so
-  // `vigiles lint .` works), keep a file arg as-is, and pass a non-existent arg
+  // `testbud lint .` works), keep a file arg as-is, and pass a non-existent arg
   // through unchanged (lint reports it as not-found rather than crashing).
   const out: string[] = [];
   for (const arg of restArgs) {
@@ -9283,20 +9293,20 @@ function flagValue(args: string[], name: string): string | undefined {
 }
 
 /**
- * The MODEL-GATED behavioral half of `vigiles audit` (the model trigger tier; the
+ * The MODEL-GATED behavioral half of `testbud audit` (the model trigger tier; the
  * deterministic core of `audit` stays free). Loads the author-supplied per-skill
  * prompt sets (`--prompts`) and reports BOTH behavioral columns: trigger-rate (does
  * each skill actually FIRE — recall + precision) and the selection-collision matrix
  * (does one skill HIJACK a sibling's prompt — the behavioral confirmation of the
  * deterministic `description-overlap` rule). Needs the harness CLI + model auth;
  * degrades honestly ("unavailable") when absent. The OSS-testing front door:
- * `vigiles audit ./plugin --prompts=p.json` (interactive — say yes when asked).
+ * `testbud audit ./plugin --prompts=p.json` (interactive — say yes when asked).
  */
 /**
  * Resolve the adapter for a COMMAND, honouring the full precedence: `--harness=`
- * flag → `.vigilesrc.json` `harness` → auto-detect (dogfood A/I3). This is the
+ * flag → `.testbudrc.json` `harness` → auto-detect (dogfood A/I3). This is the
  * ONE resolution path a command may use — resolving via the raw auto-detect
- * alone silently ignores `.vigilesrc.json#harnesses`, which is the exact bug this closes.
+ * alone silently ignores `.testbudrc.json#harnesses`, which is the exact bug this closes.
  * A dogfood test (src/cli-harness-resolution.test.ts) asserts cli.ts routes all
  * command harness resolution through here, so a future command can't regress.
  */
@@ -9395,7 +9405,7 @@ async function handleMeasure(
 }
 
 /**
- * `vigiles generate <kind>` — one verb over the three dev-toolchain generators
+ * `testbud generate <kind>` — one verb over the three dev-toolchain generators
  * (types/schema/harness). Each emits a file YOUR editor/tsc reads, not the agent
  * — grouped under one verb instead of N hyphenated siblings (cohesive-cli-surface,
  * high-bar-for-new-commands). The kind is the first positional; the rest passes
@@ -9419,7 +9429,7 @@ async function handleGenerate(
       break;
     default:
       console.error(
-        "Usage: vigiles generate <types|schema|harness> [out] [--check]",
+        "Usage: testbud generate <types|schema|harness> [out] [--check]",
       );
       stopRun(EXIT.cannotRun);
   }
@@ -9448,7 +9458,7 @@ function printUnreadableLinters(
 
 function handleGenerateTypes(args: string[], restArgs: string[]): void {
   const checkOnly = args.includes("--check");
-  const outPath = restArgs[0] ?? ".vigiles/generated.d.ts";
+  const outPath = restArgs[0] ?? ".testbud/generated.d.ts";
 
   console.log("Scanning project...\n");
   const result = generateTypes({ basePath: process.cwd() });
@@ -9470,7 +9480,7 @@ function handleGenerateTypes(args: string[], restArgs: string[]): void {
     // --check: compare against existing file, exit 1 if stale
     if (!existsSync(fullOut)) {
       console.log(
-        `\n✗ ${outPath} does not exist. Run \`vigiles generate types\` to create it.`,
+        `\n✗ ${outPath} does not exist. Run \`testbud generate types\` to create it.`,
       );
       stopRun(EXIT.problemFound);
     }
@@ -9487,7 +9497,7 @@ function handleGenerateTypes(args: string[], restArgs: string[]): void {
       console.log(`\n✓ ${outPath} is up to date`);
     } else {
       console.log(
-        `\n✗ ${outPath} is stale. Run \`vigiles generate types\` to update.`,
+        `\n✗ ${outPath} is stale. Run \`testbud generate types\` to update.`,
       );
       stopRun(EXIT.problemFound);
     }
@@ -9504,7 +9514,7 @@ function handleGenerateTypes(args: string[], restArgs: string[]): void {
 
 function handleGenerateSchema(args: string[], restArgs: string[]): void {
   const checkOnly = args.includes("--check");
-  const outPath = restArgs[0] ?? ".vigiles/schema.json";
+  const outPath = restArgs[0] ?? ".testbud/schema.json";
 
   console.log("Scanning linters...\n");
   const result = generateSchema({
@@ -9522,7 +9532,7 @@ function handleGenerateSchema(args: string[], restArgs: string[]): void {
   if (checkOnly) {
     if (!existsSync(fullOut)) {
       console.log(
-        `\n✗ ${outPath} does not exist. Run \`vigiles generate schema\` to create it.`,
+        `\n✗ ${outPath} does not exist. Run \`testbud generate schema\` to create it.`,
       );
       stopRun(EXIT.problemFound);
     }
@@ -9531,7 +9541,7 @@ function handleGenerateSchema(args: string[], restArgs: string[]): void {
       console.log(`\n✓ ${outPath} is up to date`);
     } else {
       console.log(
-        `\n✗ ${outPath} is stale. Run \`vigiles generate schema\` to update.`,
+        `\n✗ ${outPath} is stale. Run \`testbud generate schema\` to update.`,
       );
       stopRun(EXIT.problemFound);
     }
@@ -9551,7 +9561,7 @@ function handleGenerateSchema(args: string[], restArgs: string[]): void {
 }
 
 /**
- * `vigiles generate harness [dir] [out]` — emit one typed registry over every
+ * `testbud generate harness [dir] [out]` — emit one typed registry over every
  * `*.spec.ts` under `dir`, so a single `tsc --noEmit` cross-checks the whole
  * harness (dangling delegates → a tsc error; duplicate names → this command
  * exits non-zero; the capability lattice → a computed export). The third
@@ -9662,7 +9672,7 @@ async function handleGenerateHarness(
   if (checkOnly) {
     if (!existsSync(fullOut)) {
       console.log(
-        `\n✗ ${outPath} does not exist. Run \`vigiles generate harness\` to create it.`,
+        `\n✗ ${outPath} does not exist. Run \`testbud generate harness\` to create it.`,
       );
       stopRun(EXIT.problemFound);
     }
@@ -9678,7 +9688,7 @@ async function handleGenerateHarness(
       console.log(`\n✓ ${outPath} is up to date`);
     } else {
       console.log(
-        `\n✗ ${outPath} is stale. Run \`vigiles generate harness\` to update.`,
+        `\n✗ ${outPath} is stale. Run \`testbud generate harness\` to update.`,
       );
       stopRun(EXIT.problemFound);
     }
@@ -9712,42 +9722,42 @@ async function promptYesNo(question: string): Promise<boolean> {
 }
 
 /**
- * `vigiles test` / `vigiles eval` — discover and run the two-tier harness
+ * `testbud test` / `testbud eval` — discover and run the two-tier harness
  * scripts (deterministic `*.harness.mjs` / real-model `*.eval.mjs`) as child
  * `node` processes, aggregating exit codes so they work as a CI command. See
- * src/run-scripts.ts. A bare `vigiles eval` (no target) asks before fanning out
+ * src/run-scripts.ts. A bare `testbud eval` (no target) asks before fanning out
  * over the whole tree — it spends model quota (see `decideRunScripts`).
  *
- * `vigiles test` skips clean when the `claude` CLI is absent (the deterministic
+ * `testbud test` skips clean when the `claude` CLI is absent (the deterministic
  * tier needs it, just like the node:test suite). `--trials=N` is forwarded to
- * eval scripts via the `VIGILES_TRIALS` env var.
+ * eval scripts via the `TESTBUD_TRIALS` env var.
  */
 /**
  * Resolve the eval LOCK env from the `eval` flags. `--update` records each named
- * eval's report to a committed `.vigiles/eval-locks/<name>.lock.json` (run locally
+ * eval's report to a committed `.testbud/eval-locks/<name>.lock.json` (run locally
  * on your subscription); `--check` (CI) verifies the committed result against the
  * current inputs WITHOUT a model call. `--check` with no lock committed at all is
  * a FAILURE, not a green no-op ({@link refuseEvalCheckWithoutLocks}, #197): a gate
  * that has verified nothing must not read as one that passed.
  * `--check`+`--update` together is a usage error (exit 2). The behavior epoch
- * comes from `.vigilesrc.json` `eval.apiVersion` (committed).
+ * comes from `.testbudrc.json` `eval.apiVersion` (committed).
  */
 function resolveEvalLockEnv(args: string[]): Record<string, string> {
   const wantCheck = args.includes("--check");
   const wantUpdate = args.includes("--update");
   if (wantCheck && wantUpdate) {
     console.error(
-      "vigiles eval: --check and --update are mutually exclusive (one verifies, one records).",
+      "testbud eval: --check and --update are mutually exclusive (one verifies, one records).",
     );
     stopRun(EXIT.cannotRun);
   }
   const env: Record<string, string> = {};
-  if (wantCheck) env.VIGILES_EVAL_LOCK = "check";
-  if (wantUpdate) env.VIGILES_EVAL_LOCK = "update";
+  if (wantCheck) env.TESTBUD_EVAL_LOCK = "check";
+  if (wantUpdate) env.TESTBUD_EVAL_LOCK = "update";
   if (wantCheck || wantUpdate) {
     const apiVersion = loadConfig().eval?.apiVersion;
     if (apiVersion !== undefined)
-      env.VIGILES_EVAL_API_VERSION = String(apiVersion);
+      env.TESTBUD_EVAL_API_VERSION = String(apiVersion);
   }
   return env;
 }
@@ -9766,14 +9776,14 @@ function refuseEvalCheckWithoutLocks(
   if (!args.includes("--check")) return;
   if (anyLocksCommitted(resolve(process.cwd(), DEFAULT_LOCK_DIR))) return;
   console.error(
-    `✗ vigiles eval --check: ${String(evalCount)} eval file(s) have no recorded result — no eval lock is committed, so there is nothing to verify the current inputs against.\n` +
-      "  Run `vigiles eval --update` locally (on your subscription) and commit the lock(s).",
+    `✗ testbud eval --check: ${String(evalCount)} eval file(s) have no recorded result — no eval lock is committed, so there is nothing to verify the current inputs against.\n` +
+      "  Run `testbud eval --update` locally (on your subscription) and commit the lock(s).",
   );
   stopRun(EXIT.problemFound);
 }
 
 /**
- * Turn a completed run into `.vigiles/coverage.json` — the composition root for
+ * Turn a completed run into `.testbud/coverage.json` — the composition root for
  * the execution tier of coverage (`coverage-artifact.ts`).
  *
  * It resolves here, and nowhere earlier, because resolution needs DISCOVERY: a
@@ -9781,7 +9791,7 @@ function refuseEvalCheckWithoutLocks(
  * and only the repo can say whether that is a surface. Doing it inside the test
  * process would mean scanning a user's repo from inside their test.
  *
- * Best-effort throughout: a repo that cannot be scanned or a `.vigiles/` that
+ * Best-effort throughout: a repo that cannot be scanned or a `.testbud/` that
  * cannot be written must never turn a green run red.
  *
  * 🔴 A RUN RETRACTS AS WELL AS RECORDS. The scripts that executed are handed to
@@ -9806,16 +9816,16 @@ function resolveRecords(
   // 🔴 DISCOVERY MUST USE THE ACTIVE LAYOUT, or resolution silently resolves
   // nothing. This called the detector with a path alone, so a Codex repo (surfaces
   // only under `.codex/skills/`) discovered ZERO surfaces, `recordsFrom` matched
-  // every successful probe against an empty list and dropped it, and `vigiles
-  // test` / `vigiles eval` never granted execution coverage there — while
-  // `vigiles lint`, which passes `adapter.layout` to the same function, saw the
+  // every successful probe against an empty list and dropped it, and `testbud
+  // test` / `testbud eval` never granted execution coverage there — while
+  // `testbud lint`, which passes `adapter.layout` to the same function, saw the
   // surfaces perfectly well. Empty discovery does not fail; it just quietly means
   // "nothing ran".
   //
   // 🔴 AND THE ACTIVE LAYOUT INCLUDES THE FLAG. The first fix passed only
   // `(cwd, loadConfig())`, so `--harness=` — which `resolveHarnessSelection` ranks
   // ABOVE config and auto-detect, and which `cli-flag-check.ts` accepts on every
-  // verb — was dropped exactly here. `vigiles test --harness=codex` in a repo that
+  // verb — was dropped exactly here. `testbud test --harness=codex` in a repo that
   // auto-detects (or is configured) as Claude Code then discovered the Claude
   // surfaces, matched the run's Codex probes against them, resolved none, and
   // recorded no execution coverage: the same silent empty set as before, reached
@@ -9830,7 +9840,7 @@ function resolveRecords(
    *
    *   1. `.claude-plugin/plugin.json#name` — the repo's own declared name, used
    *      when the run installed the repo AS a plugin (`pluginDir`).
-   *   2. `vigiles-loose-skills` — the synthetic name OUR OWN packaging gives a
+   *   2. `testbud-loose-skills` — the synthetic name OUR OWN packaging gives a
    *      loose `.claude/skills` dir (`packageSkillsDir`, and `installNamespace`'s
    *      fallback when a plugin manifest has no name). A repo that is not a plugin
    *      still reports namespaced ids under it, so omitting it would drop every
@@ -9839,7 +9849,7 @@ function resolveRecords(
    * An unreadable or nameless manifest contributes nothing rather than a guess.
    */
   function selfNamespaces(cwd: string): readonly string[] {
-    const names = new Set<string>(["vigiles-loose-skills"]);
+    const names = new Set<string>(["testbud-loose-skills"]);
     try {
       const raw = readFileSync(
         resolve(cwd, ".claude-plugin", "plugin.json"),
@@ -9900,7 +9910,7 @@ function resolveRecords(
 }
 
 /**
- * Merge one run's records into `.vigiles/coverage.json`, retractions included.
+ * Merge one run's records into `.testbud/coverage.json`, retractions included.
  *
  * The verb's `kind` maps to the coverage TIER here, so the one call site stays a
  * single line. `harnessFlag` is the caller's `--harness=` — a SHARED flag (`cli-flag-check.ts`)
@@ -9917,7 +9927,7 @@ function recordRunCoverage(
   const tier: CoverageTierName = kind === "test" ? "harness" : "eval";
   try {
     const previous = readCoverageArtifact(diskView(cwd), cwd);
-    // `root` so an ABSOLUTE target (`vigiles test /abs/x.harness.mjs`) retracts
+    // `root` so an ABSOLUTE target (`testbud test /abs/x.harness.mjs`) retracts
     // what the same file recorded when the default glob found it relatively —
     // `discoverScripts` passes an existing file's argument through verbatim, so
     // the spelling that reaches `by` is whatever the person typed.
@@ -9962,10 +9972,10 @@ function gitHead(cwd: string): string {
 }
 
 /**
- * Why a `vigiles test` / `vigiles eval` run matched no file — the message names
+ * Why a `testbud test` / `testbud eval` run matched no file — the message names
  * what was looked for, so a stale path, a wrong glob and an empty default
  * discovery each say so. A DIRECTORY is the one stale-looking target whose cause
- * we actually know, so it is said instead of the three guesses: `vigiles test .`
+ * we actually know, so it is said instead of the three guesses: `testbud test .`
  * used to reach `spawn("node", ["."])` and surface Node's module-resolution stack.
  */
 function emptyMatchMessage(
@@ -9978,7 +9988,7 @@ function emptyMatchMessage(
   );
   if (dirs.length > 0) {
     return (
-      `✗ vigiles ${kind}: ${dirs.join(", ")} ${dirs.length === 1 ? "is a directory" : "are directories"} — ` +
+      `✗ testbud ${kind}: ${dirs.join(", ")} ${dirs.length === 1 ? "is a directory" : "are directories"} — ` +
       `pass a file, or a glob like "${defaultGlob}".\n` +
       `  A directory is not a script; nothing ran.`
     );
@@ -9986,13 +9996,13 @@ function emptyMatchMessage(
   const expected = `  If an empty match is expected here, say so with --min=0.`;
   if (targets.length === 0) {
     return (
-      `✗ vigiles ${kind}: NOTHING matched the default glob ${defaultGlob}\n` +
+      `✗ testbud ${kind}: NOTHING matched the default glob ${defaultGlob}\n` +
       `  Nothing ran. An empty run is not a pass: a renamed or moved file looks like this.\n` +
       expected
     );
   }
   return (
-    `✗ vigiles ${kind}: ${String(targets.length)} target(s) given and NOTHING matched — ` +
+    `✗ testbud ${kind}: ${String(targets.length)} target(s) given and NOTHING matched — ` +
     `${targets.join(", ")}\n` +
     `  Nothing ran. A stale path, a wrong glob, or a moved file all look like this.\n` +
     expected
@@ -10034,19 +10044,19 @@ async function handleRunScripts(
       say(`\n✓ JSON report written to ${dest}`);
     }
   };
-  // The ignore file keeps NEW copies of `.vigiles/` local files out of git, but
+  // The ignore file keeps NEW copies of `.testbud/` local files out of git, but
   // cannot untrack one a repo already committed. Said here, on the CLI, because
   // it spawns `git` — never from a hook runtime — and said FIRST, before any
   // early return: a repo whose harness was removed still carries the stale
   // committed artifact, and "no files found" must not swallow the warning
   // (Codex review on #274).
   //
-  // The ignore file is brought up to date FIRST, and only where `.vigiles/`
+  // The ignore file is brought up to date FIRST, and only where `.testbud/`
   // already exists: the writers below would otherwise make their edit after the
   // check, so a tracked ignore file dirtied by this very run went unreported on
   // the one run a user may ever do (Codex review on #275).
-  const vigilesDir = join(cwd, VIGILES_DIR);
-  if (existsSync(vigilesDir)) ensureLocalFilesIgnored(vigilesDir);
+  const testbudDir = join(cwd, TESTBUD_DIR);
+  if (existsSync(testbudDir)) ensureLocalFilesIgnored(testbudDir);
   warnTrackedLocalFiles(cwd);
   // Harness/eval scripts may be authored in JS or TS (see run-scripts.ts).
   const defaultGlob = scriptGlob(kind === "test" ? "harness" : "eval");
@@ -10087,7 +10097,7 @@ async function handleRunScripts(
     : 0;
   if (files.length < minRequired) {
     console.error(
-      `✗ vigiles ${kind}: --min=${String(minRequired)} but only ${String(files.length)} ${kind} file(s) matched — ` +
+      `✗ testbud ${kind}: --min=${String(minRequired)} but only ${String(files.length)} ${kind} file(s) matched — ` +
         "evals never executed (check the paths/globs, or that the run was reached).",
     );
     stopRun(EXIT.problemFound);
@@ -10097,11 +10107,11 @@ async function handleRunScripts(
     // 🔴 A RUN THAT MATCHES NO FILE IS A FAILURE, NAMED OR NOT.
     // An empty match used to be one silent exit 0, and it cost a real repository three
     // days of green CI verifying zero files: a named step ran
-    // `vigiles test .claude/pipeline/skills.harness.mjs` after that file had been split
+    // `testbud test .claude/pipeline/skills.harness.mjs` after that file had been split
     // into one-per-skill, printed "No **/*.harness.* files found" and passed, right next
     // to a step that was red for the same root cause. The first repair failed only the
     // NAMED case and kept bare discovery quiet ("an empty repository is a legitimate
-    // place to stand") — and bare `vigiles test` is the line `init` writes into CI, so
+    // place to stand") — and bare `testbud test` is the line `init` writes into CI, so
     // the same green no-op was one rename away from the default setup (#197).
     //
     // This is the default the field settled on: Jest and Vitest FAIL on no tests found
@@ -10122,7 +10132,7 @@ async function handleRunScripts(
   }
   if (kind === "eval") refuseEvalCheckWithoutLocks(args, files.length);
 
-  // Consent gate for a bare `vigiles eval`: it runs the REAL model on your
+  // Consent gate for a bare `testbud eval`: it runs the REAL model on your
   // subscription, and a no-target run discovered the whole tree — so never fan out
   // over an unbounded glob without explicit intent. Mirrors audit's read-vs-run
   // consent. `test` is free → always runs (decideRunScripts returns "run").
@@ -10137,10 +10147,10 @@ async function handleRunScripts(
   });
   if (runDecision.kind === "refuse") {
     console.error(
-      `✗ vigiles eval: ${String(runDecision.count)} eval file(s) matched the whole tree, and each ` +
+      `✗ testbud eval: ${String(runDecision.count)} eval file(s) matched the whole tree, and each ` +
         "runs the real model on your subscription. Refusing to fire them all non-interactively.\n" +
-        "  → name the eval(s):    vigiles eval path/to/x.eval.mjs\n" +
-        "  → or opt in to all:    vigiles eval --all",
+        "  → name the eval(s):    testbud eval path/to/x.eval.mjs\n" +
+        "  → or opt in to all:    testbud eval --all",
     );
     stopRun(EXIT.cannotRun);
   }
@@ -10183,7 +10193,7 @@ async function handleRunScripts(
   // (`model` / `minModel`), version-controlled, not a hidden override.
   const trialsFlag = args.find((a) => a.startsWith("--trials="));
   const env: NodeJS.ProcessEnv = { ...lockEnv };
-  if (trialsFlag) env.VIGILES_TRIALS = trialsFlag.split("=")[1];
+  if (trialsFlag) env.TESTBUD_TRIALS = trialsFlag.split("=")[1];
 
   // `--changed=<ref>` narrows the set AFTER `--min` has counted discovery, so a
   // broken glob still fails on a PR that touches nothing (test-selection.ts).
@@ -10228,7 +10238,7 @@ async function handleRunScripts(
   const belowFloor = ranCount < floor;
   if (belowFloor) {
     console.error(
-      `\n✗ vigiles ${kind}: --min=${String(minRequired)} but only ${String(ranCount)} of ` +
+      `\n✗ testbud ${kind}: --min=${String(minRequired)} but only ${String(ranCount)} of ` +
         `${String(toRun.length)} matched ${kind} file(s) ran — ${String(skipped)} skipped or never loaded.`,
     );
   }
@@ -10243,7 +10253,7 @@ async function handleRunScripts(
   );
   if (kind === "eval" && unanswered.length > 0) {
     console.error(
-      `\n✗ vigiles eval: unanswered stub call(s) in ${unanswered.map((r) => r.file).join(", ")} — not a usage error. ` +
+      `\n✗ testbud eval: unanswered stub call(s) in ${unanswered.map((r) => r.file).join(", ")} — not a usage error. ` +
         `The calls are listed above; add a rule for each, and no lock was written. ` +
         `(Exit ${String(UNANSWERED_STUB_VERB_EXIT)}; the file itself exited ${String(UNANSWERED_STUB_EXIT_CODE)}.)`,
     );
@@ -10260,7 +10270,7 @@ async function handleRunScripts(
   // runner's load hook (a marker import that evaluates only once the module
   // graph linked), not by reading the child's output — see `statusFor`.
   //
-  // Reported as #243: `vigiles test .` printed a resolver stack over a `⊘`, said
+  // Reported as #243: `testbud test .` printed a resolver stack over a `⊘`, said
   // `0 passed, 1 skipped`, and exited 0. Downstream a consumer's README shipped
   // that exact command as its first setup step, so a new reader's suite silently
   // never ran. `--no-skip` would have caught it and is not the default; `--min=1`
@@ -10275,7 +10285,7 @@ async function handleRunScripts(
   const notEvaluated = results.filter(loadFailed);
   if (notEvaluated.length > 0) {
     console.error(
-      `\n✗ vigiles ${kind}: ${String(notEvaluated.length)} script(s) never ran — the runtime could not load them:\n` +
+      `\n✗ testbud ${kind}: ${String(notEvaluated.length)} script(s) never ran — the runtime could not load them:\n` +
         notEvaluated
           .map((r) => `  ${r.file} (exit ${String(r.code)})`)
           .join("\n") +
@@ -10320,7 +10330,7 @@ function changedRef(
   return Result.match(parsed, {
     onSuccess: (ref) => ref,
     onFailure: (message) => {
-      console.error(`✗ vigiles test: ${message}`);
+      console.error(`✗ testbud test: ${message}`);
       return stopRun(EXIT.cannotRun);
     },
   });
@@ -10350,7 +10360,7 @@ function narrowToChanged(
   const since = Result.match(changed, {
     onSuccess: (s) => s,
     onFailure: (message) => {
-      console.error(`✗ vigiles test: ${message}`);
+      console.error(`✗ testbud test: ${message}`);
       return stopRun(EXIT.cannotRun);
     },
   });
@@ -10403,8 +10413,8 @@ function capabilitiesOfReport(
 }
 
 /**
- * The help text, ONE entry per verb, so `vigiles --help` (all of them) and
- * `vigiles <verb> --help` (one of them) cannot drift apart. `vigiles audit
+ * The help text, ONE entry per verb, so `testbud --help` (all of them) and
+ * `testbud <verb> --help` (one of them) cannot drift apart. `testbud audit
  * --help` used to RUN AN AUDIT — help lived only on the bare invocation — which
  * is the least helpful possible response to someone asking what a flag is
  * called, and part of the same defect as silently swallowing an unknown flag.
@@ -10418,7 +10428,7 @@ interface CommandHelp {
 
 /**
  * The `--preset=` line `audit` and `lint` share. The names are the ones
- * `.vigilesrc.json#extends` takes; `experimental` is the group of checks not yet
+ * `.testbudrc.json#extends` takes; `experimental` is the group of checks not yet
  * measured reliable enough to grade on — on at `warn`, never scored.
  */
 const PRESET_HELP =
@@ -10428,31 +10438,39 @@ const PRESET_HELP =
 const COMMAND_HELP: Record<Verb, CommandHelp> = {
   init: {
     usage:
-      "  vigiles init [flags]       Set up this repo — specs, plugin, and CI.",
+      "  testbud init [flags]       Set up this repo — specs, plugin, and CI.",
     detail: [
       "  Already set up? A re-run only adds what is missing (skill links, the devDependency);",
       "  --full                     run the whole setup again",
     ],
   },
-  compile: { usage: "  vigiles compile [files...] Compile .spec.ts → .md" },
+  compile: { usage: "  testbud compile [files...] Compile .spec.ts → .md" },
   eject: {
     usage:
-      "  vigiles eject [file]       Hand a compiled file back as plain markdown.",
+      "  testbud eject [file]       Hand a compiled file back as plain markdown.",
+  },
+  migrate: {
+    usage:
+      "  testbud migrate            Move a repo set up by vigiles to the testbud names.",
+    detail: [
+      "  Renames .vigilesrc.json, .vigiles/, markers, imports and hook lines, and re-stamps",
+      "  compiled files whose stamp still held. Prints one line per change; a second run changes nothing.",
+    ],
   },
   lint: {
     usage:
-      "  vigiles lint  [files...]   Gate it in CI. The same checks — but a finding fails the build.",
+      "  testbud lint  [files...]   Gate it in CI. The same checks — but a finding fails the build.",
     detail: [PRESET_HELP],
   },
   audit: {
     // "Reports everything, fails nothing" states always-exit-0 as the FEATURE it is. The line
-    // it replaces had to end with "NOT a CI step — use `vigiles lint` in CI", and a help text
+    // it replaces had to end with "NOT a CI step — use `testbud lint` in CI", and a help text
     // that must say what a command ISN'T is a description that failed. Deleting that sentence
     // was the checkable success criterion for this rewrite.
     usage:
-      "  vigiles audit [dir...]     Grade it on your machine. Reports everything, fails nothing.",
+      "  testbud audit [dir...]     Grade it on your machine. Reports everything, fails nothing.",
     detail: [
-      "  2+ dirs → a leaderboard. Writes its report to .vigiles/report/ (git-ignored); --out=<dir> to move it.",
+      "  2+ dirs → a leaderboard. Writes its report to .testbud/report/ (git-ignored); --out=<dir> to move it.",
       "  --single                   audit this dir as ONE harness, even if it holds many bundles",
       "  --format=text|json|md      what stdout carries (--json / --md are aliases)",
       "  --format=md --compare[=ref]  the PR-comment section, against the base (bare: decided like test --changed)",
@@ -10465,7 +10483,7 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
     // "Free, no API key" is the CONSEQUENCE; "deterministic" was the mechanism, and a reader
     // deciding whether to put this in CI needs the cost, not the implementation.
     usage:
-      "  vigiles test  [files...]   Against a scripted stand-in model. Free, no API key — every commit.",
+      "  testbud test  [files...]   Against a scripted stand-in model. Free, no API key — every commit.",
     detail: [
       "  --changed[=<ref>]  run only the files a change since <ref> can reach: the file itself,",
       "  a changed file in its folder, imports or effect calls, or a run-all trigger (package.json…).",
@@ -10474,7 +10492,7 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
   },
   eval: {
     usage:
-      "  vigiles eval  [files...]   Against a real model. Spends your subscription — on demand.",
+      "  testbud eval  [files...]   Against a real model. Spends your subscription — on demand.",
     detail: [
       "  --update records each named eval's result to a committed lock (run it locally).",
       "  --check verifies those committed results against current inputs with NO model —",
@@ -10483,14 +10501,14 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
   },
   generate: {
     usage:
-      "  vigiles generate <kind>    Emit a dev-toolchain artifact: types · schema · harness",
+      "  testbud generate <kind>    Emit a dev-toolchain artifact: types · schema · harness",
     detail: [
-      "  vigiles generate <kind> --check  Verify the generated file is up to date",
+      "  testbud generate <kind> --check  Verify the generated file is up to date",
     ],
   },
   "hook-runtime": {
     usage:
-      "  vigiles hook-runtime <kind>   (emitted into hooks configs — never typed by hand)",
+      "  testbud hook-runtime <kind>   (emitted into hooks configs — never typed by hand)",
   },
 };
 
@@ -10502,7 +10520,7 @@ const COMMAND_HELP: Record<Verb, CommandHelp> = {
 const HELP_GROUPS: readonly { heading: string; verbs: readonly Verb[] }[] = [
   {
     heading: "Set up and manage your specs:",
-    verbs: ["init", "compile", "eject"],
+    verbs: ["init", "compile", "eject", "migrate"],
   },
   {
     heading: "Check your harness (reads your files — nothing is executed):",
@@ -10516,7 +10534,7 @@ const HELP_GROUPS: readonly { heading: string; verbs: readonly Verb[] }[] = [
 
 /**
  * One command's line. `detail` is the per-flag prose and appears ONLY in
- * `vigiles <verb> --help`, never in the top-level list.
+ * `testbud <verb> --help`, never in the top-level list.
  *
  * That split is the second half of this rewrite. `audit`'s entry used to carry four
  * wrapped lines naming nine flags inline, and that single entry was most of the felt
@@ -10553,14 +10571,14 @@ function formatNothingToAudit(
 ): string {
   if (!existsSync(root)) {
     return [
-      `✗ vigiles audit: ${root} does not exist`,
+      `✗ testbud audit: ${root} does not exist`,
       "  Nothing was scanned — this is NOT a grade, and NOT an empty repo.",
       "  Check the path, and that a flag didn't swallow it",
       "  (flags take values with `=`: `--out=dir`, never `--out dir`).",
     ].join("\n");
   }
   const lines = [
-    `✗ vigiles audit: nothing to audit in ${root}`,
+    `✗ testbud audit: nothing to audit in ${root}`,
     `  No instruction file and no ${harness} surface (skills / subagents / hooks / commands / MCP) was found there.`,
     "  This is NOT a grade — there was nothing to measure, so no score is reported.",
   ];
@@ -10577,13 +10595,13 @@ function formatNothingToAudit(
   return lines.join("\n");
 }
 
-/** `vigiles <verb> --help` — that verb's entry plus its complete flag list. */
+/** `testbud <verb> --help` — that verb's entry plus its complete flag list. */
 function printCommandHelp(command: Verb): void {
   printHelpEntry(command, { detail: true });
   const flags = knownFlagsFor(command);
   console.log("");
   console.log(`Flags: ${[...flags].sort().join(" ")}`);
-  console.log("(`vigiles --help` lists every command.)");
+  console.log("(`testbud --help` lists every command.)");
 }
 
 /**
@@ -10599,7 +10617,7 @@ function printCommandHelp(command: Verb): void {
  */
 function printUsage(command: string | undefined): void {
   console.log(
-    "vigiles — verify your agent harness is real, and prove it works",
+    "testbud — verify your agent harness is real, and prove it works",
   );
   console.log("");
   for (const g of HELP_GROUPS) {
@@ -10609,10 +10627,10 @@ function printUsage(command: string | undefined): void {
   }
   console.log("Plumbing:");
   printHelpEntry("generate");
-  console.log("  vigiles --version          Print the version number");
+  console.log("  testbud --version          Print the version number");
   console.log("");
-  console.log("Flags live in `vigiles <command> --help`.");
-  console.log("New here? Start with `vigiles audit .`");
+  console.log("Flags live in `testbud <command> --help`.");
+  console.log("New here? Start with `testbud audit .`");
   if (command && command !== "--help") {
     console.log(`\nUnknown command: "${command}"`);
     // 2, not 1 — `docs/cli.md` fixes the contract as 1 = "I ran, and what you
@@ -10659,13 +10677,13 @@ function runtimeRoot(event: { readonly cwd?: unknown } = {}): string {
 /**
  * Run a compiled skill's deterministic gate ladder: execute each step gate in
  * order (short-circuiting on the first failure), then the result gate. This is
- * the v0 runtime — it enforces the `vigiles:gate`/`vigiles:result` markers a
+ * the v0 runtime — it enforces the `testbud:gate`/`testbud:result` markers a
  * compiled SKILL.md carries. It does not yet drive the model through the prose
  * steps (that needs a live harness).
  */
 function runSkillCommand(target: string | undefined): void {
   if (!target) {
-    console.error("Usage: vigiles hook-runtime run-skill <SKILL.md>");
+    console.error("Usage: testbud hook-runtime run-skill <SKILL.md>");
     stopRun(EXIT.cannotRun);
   }
   const root = runtimeRoot();
@@ -10676,7 +10694,7 @@ function runSkillCommand(target: string | undefined): void {
   }
   const gates = parseSkillGates(readFileSync(path, "utf-8"));
   if (gates.steps.length === 0 && !gates.result) {
-    console.log(`No vigiles:gate / vigiles:result markers in ${target}.`);
+    console.log(`No testbud:gate / testbud:result markers in ${target}.`);
     return;
   }
   console.log(`Running gate ladder for ${target}:\n`);
@@ -10728,7 +10746,7 @@ function skillHookCommand(): void {
 /** Mark a skill active so the Stop hook enforces its result gate. */
 function skillStartCommand(target: string | undefined): void {
   if (!target) {
-    console.error("Usage: vigiles hook-runtime skill-start <SKILL.md>");
+    console.error("Usage: testbud hook-runtime skill-start <SKILL.md>");
     stopRun(EXIT.cannotRun);
   }
   const root = runtimeRoot();
@@ -10751,7 +10769,7 @@ function skillStartCommand(target: string | undefined): void {
 
 /**
  * PreToolUse-hook entrypoint: enforce the active skill's declared purity floor.
- * Reads the tool event on stdin, parses the `vigiles:purity:` marker from the
+ * Reads the tool event on stdin, parses the `testbud:purity:` marker from the
  * active skill's compiled SKILL.md, and blocks (exit 2 + reason on stderr) any
  * tool call that violates the declared floor — refining `Bash` by the live
  * command via `isReadOnlyBash`. Skills have no tools-allowlist rail; this gate
@@ -10879,8 +10897,8 @@ function agentHookCommand(): void {
 }
 
 /**
- * `vigiles hook-runtime intercept-tool` — the PreToolUse interception hook for the
- * tool-call spy. Reads the intercept list from `VIGILES_INTERCEPT_TOOLS`, decides
+ * `testbud hook-runtime intercept-tool` — the PreToolUse interception hook for the
+ * tool-call spy. Reads the intercept list from `TESTBUD_INTERCEPT_TOOLS`, decides
  * whether the called tool should be intercepted, and if so denies the real
  * execution (exit 2) with a block message — the call is intercepted (prevented),
  * NOT executed. Allowing (return) lets the tool run for real. The model still
@@ -10903,9 +10921,9 @@ function interceptToolHookCommand(): void {
 }
 
 /**
- * `vigiles hook-runtime guard` — the PreToolUse gate for typed safe-by-construction guards
+ * `testbud hook-runtime guard` — the PreToolUse gate for typed safe-by-construction guards
  * (EXPERIMENTAL). Reads the live event on stdin, runs the declared guard set
- * (`.vigiles/guards.json`) against the session ledger (`.vigiles/guard-ledger.json`),
+ * (`.testbud/guards.json`) against the session ledger (`.testbud/guard-ledger.json`),
  * and blocks (exit 2 + reason) or records the allowed call. The command in the
  * generated hooks block IS this gate — not user shell — so the enforcement is
  * safe-by-construction. See src/core/guards.ts.
@@ -10919,7 +10937,7 @@ function guardHookCommand(): void {
   }
   const { decision } = runGuardHook(runtimeRoot(eventRoot(raw)), raw);
   if (!decision.allow) {
-    console.error(decision.reason ?? "Blocked by a vigiles guard.");
+    console.error(decision.reason ?? "Blocked by a testbud guard.");
     stopRun(EXIT.hookDeny);
   }
 }
@@ -10927,7 +10945,7 @@ function guardHookCommand(): void {
 /** Mark a subagent active so the PreToolUse hook enforces its tool contract. */
 function agentStartCommand(target: string | undefined): void {
   if (!target) {
-    console.error("Usage: vigiles hook-runtime agent-start <agents/<name>.md>");
+    console.error("Usage: testbud hook-runtime agent-start <agents/<name>.md>");
     stopRun(EXIT.cannotRun);
   }
   pushActiveAgent(runtimeRoot(), target);
@@ -10936,8 +10954,8 @@ function agentStartCommand(target: string | undefined): void {
 
 /** Dispatch the skill-runtime subcommands. Returns false if unrecognized. */
 /**
- * `vigiles hook-runtime <kind> [args]` — the hidden umbrella for RUNTIME
- * entrypoints: the executables the harness invokes via a block `vigiles compile`
+ * `testbud hook-runtime <kind> [args]` — the hidden umbrella for RUNTIME
+ * entrypoints: the executables the harness invokes via a block `testbud compile`
  * emits into your hooks config, NEVER typed by a human. They stay off the help
  * surface by design — verbs are typed, runtime entrypoints are emitted (the
  * cohesive-cli-surface rule). Renaming a `<kind>` breaks every already-emitted
@@ -10999,8 +11017,8 @@ export async function handleHookRuntime(
       return;
     default:
       console.error(
-        `vigiles hook-runtime: unknown runtime entrypoint "${kind ?? ""}". ` +
-          `These are emitted into your hooks config by \`vigiles compile\` — ` +
+        `testbud hook-runtime: unknown runtime entrypoint "${kind ?? ""}". ` +
+          `These are emitted into your hooks config by \`testbud compile\` — ` +
           `you don't run them by hand.`,
       );
       stopRun(EXIT.cannotRun);
@@ -11009,7 +11027,7 @@ export async function handleHookRuntime(
 
 /**
  * PostToolUse-hook entrypoint for action gates. Reads the tool event on stdin,
- * runs the matching action gates from `.vigiles/action-gates.json`, and blocks
+ * runs the matching action gates from `.testbud/action-gates.json`, and blocks
  * (exit 2 + reason on stderr) if any fails — plan-agnostic, so it works inside
  * dynamic workflows where there is no static step to attach a gate to.
  */
@@ -11047,7 +11065,7 @@ function actionHookCommand(): void {
  *     Reuses the `untested-skill` detector and hands off to the `test-harness`
  *     skill for the tier→API table — the agent knows it needs a test, not which
  *     runner. Fires at edit time, closing the gap that `untested-skill` only ran
- *     when someone typed `vigiles lint`.
+ *     when someone typed `testbud lint`.
  *  2. `evalLockNudge` — a committed lock may now be stale; re-run `eval --update`.
  *
  * Never blocks, never runs an eval — reminders, not gates (the gate is
@@ -11090,7 +11108,7 @@ export function evalLockEditNudge(
   onInvalid: "warn" | "throw",
 ): EditNudge {
   const target = relative(cwd, resolve(cwd, file)) || file;
-  // 🔴 THE SAME CONFIG `vigiles lint` READS. This used to pass `basePath` alone,
+  // 🔴 THE SAME CONFIG `testbud lint` READS. This used to pass `basePath` alone,
   // so a repo that had switched `untested-skill` off, or pointed `include` at
   // its own test names, got a nudge asserting the opposite of what its own
   // linter said (see `untestedRules`). A rule the author DISABLED must not come
@@ -11103,17 +11121,17 @@ export function evalLockEditNudge(
   // its absence (measured — the mutation passed), i.e. the dead-fragment class
   // this same change removed from the runner table.
   // `onInvalid: "warn"` — a HOOK RAIL. This is a fresh process inside somebody's
-  // editing session, and a malformed `.vigilesrc.json` must not turn a JSON typo
+  // editing session, and a malformed `.testbudrc.json` must not turn a JSON typo
   // into a failed edit: the nudge not firing is the cheaper failure. The verbs
   // throw on the same config; what is CHECKED is identical.
   const config = loadConfig(cwd, { onInvalid });
   const nudgeRules = ruleResolver(config.rules, config.overrides);
   const { options } = untestedRules(config, nudgeRules);
-  // 🔴 THE SAME LAYOUT `vigiles lint` RESOLVES, for the same reason as the config
+  // 🔴 THE SAME LAYOUT `testbud lint` RESOLVES, for the same reason as the config
   // above. This used to pass `basePath` alone, so the detector fell back to the
   // Claude Code layout: in a Codex repo whose surfaces live at
   // `.codex/skills/foo/SKILL.md`, it discovered NOTHING, found the edited skill in
-  // nothing, and stayed silent — while `vigiles lint`, one `adapter.layout` away,
+  // nothing, and stayed silent — while `testbud lint`, one `adapter.layout` away,
   // reported that very skill as untested. A hook that contradicts the linter by
   // omission is worse than no hook: nobody is looking for the message that never
   // came.
@@ -11122,8 +11140,8 @@ export function evalLockEditNudge(
   // silent until a lock is committed — so a repo that has never written a test
   // heard nothing at all, while a repo that already tests got reminded. That is
   // backwards, and `untested-skill` already stated the missing half correctly;
-  // it just lived in `vigiles lint`, which someone has to run by hand.
-  // The repo-wide exclude `vigiles lint` applies (#192) — the nudge must not
+  // it just lived in `testbud lint`, which someone has to run by hand.
+  // The repo-wide exclude `testbud lint` applies (#192) — the nudge must not
   // report a vendored skill the linter would never list.
   const excludes = excludeSet(cwd, config.exclude);
   // 🔴 THE BUNDLE THAT HOLDS THE EDIT, found the way `lint` finds it (#281, D6).
@@ -11165,7 +11183,7 @@ export function evalLockEditNudge(
  * every code reference to carry a file-qualified mark (`path.ext#symbol`) and
  * verify the marked ones against the named file. Exit 2 (reason on stderr)
  * blocks the edit and feeds the fix back to the agent — the harness makes the
- * agent mark its references, at write time, with full context. `vigiles:ignore`
+ * agent mark its references, at write time, with full context. `testbud:ignore`
  * opts a prose span out.
  */
 async function refsHookCommand(): Promise<void> {
@@ -11227,7 +11245,7 @@ export async function refsEditNudge(
       return {
         kind: "block",
         reason: [
-          `vigiles: fix the code references in ${target}:`,
+          `testbud: fix the code references in ${target}:`,
           ...issues.map((m) => `  ✗ ${m}`),
         ].join("\n"),
       };
@@ -11235,24 +11253,24 @@ export async function refsEditNudge(
       return {
         kind: "context",
         text:
-          `vigiles: ${target} has reference(s) that won't be verified unless they ` +
-          `are vigiles marks:\n` +
+          `testbud: ${target} has reference(s) that won't be verified unless they ` +
+          `are testbud marks:\n` +
           issues.map((m) => `  - ${m}`).join("\n") +
           `\nExpress references as marks (\`enforce()\` / \`file()\` / \`cmd()\` / a ` +
-          `\`vigiles:symbol\` span / an inline \`<!-- vigiles:enforce -->\` comment) so ` +
-          `\`vigiles lint\` can check them — or add \`<!-- vigiles:ignore -->\` if it ` +
+          `\`testbud:symbol\` span / an inline \`<!-- testbud:enforce -->\` comment) so ` +
+          `\`testbud lint\` can check them — or add \`<!-- testbud:ignore -->\` if it ` +
           `is prose, not a reference.`,
       };
   }
 }
 
 // ---------------------------------------------------------------------------
-// Compiled hooks (`vigiles/hook`) — author a hook as a pure typed program,
+// Compiled hooks (`testbud/hook`) — author a hook as a pure typed program,
 // compile it to a harness block, run it as the hooks-block command.
 // ---------------------------------------------------------------------------
 
 /**
- * Compile (validate) the registered providers under `.vigiles/providers/`: each
+ * Compile (validate) the registered providers under `.testbud/providers/`: each
  * must load and be read-only unless it opted into `dangerous`. Returns the set of
  * valid provider NAMES (so a hook's `provider()` ref can resolve at compile).
  * Throws HookCompileError on an unsafe provider — the same fail-the-build contract
@@ -11297,8 +11315,8 @@ interface HookInstallResult {
 }
 
 /**
- * Compile ONE typed hook program (authored against `vigiles/hook`) and MERGE it
- * into the active harness's native config — the hook half of `vigiles compile`
+ * Compile ONE typed hook program (authored against `testbud/hook`) and MERGE it
+ * into the active harness's native config — the hook half of `testbud compile`
  * (there is no `compile-hook` verb; the cohesive-cli-surface rule). An import
  * outside the sanctioned API does NOT compile (capability = API surface). The
  * emitted block routes the live event to `hook-runtime run-program`; a
@@ -11429,7 +11447,7 @@ async function installHookFile(
         `hook's react output is unverified (the gate deny→exit 2 path IS ` +
         `cross-harness). Confirm against the real binary first.`;
     } else if (matcher !== undefined) {
-      // A tool-matched gate carries TOOL NAMES in its matcher. vigiles does not
+      // A tool-matched gate carries TOOL NAMES in its matcher. testbud does not
       // yet translate tool vocabularies across dialects, so a matcher authored
       // with Claude Code names (`Edit`/`Write`/`Bash`) won't fire on a harness
       // that names the same tools differently (Codex: `apply_patch`/`shell`).
@@ -11454,11 +11472,11 @@ async function installHookFile(
 
 /**
  * Compile + install every hook (explicit paths, else discovered under
- * `.vigiles/hooks/`) into EVERY enabled harness's config. A typed hook is
+ * `.testbud/hooks/`) into EVERY enabled harness's config. A typed hook is
  * harness-neutral, so when a repo targets both harnesses the SAME hook is merged
  * into `.claude/settings.json` AND `.codex/config.toml` (each in its native
  * format, with per-harness warnings) — never just the first. The harness set is
- * resolved from the `--harness=` flag, else `.vigilesrc.json#harnesses`, else auto-detect.
+ * resolved from the `--harness=` flag, else `.testbudrc.json#harnesses`, else auto-detect.
  * Returns false if any hook failed to compile for any harness.
  */
 async function installHooks(
@@ -11496,7 +11514,7 @@ async function installHooks(
   }
   const adapters = resolved.adapters;
   // WHICH runtime the wiring starts — the installed package for a consumer, the
-  // package's own built bin when this IS vigiles (see `hookRuntimeFor`).
+  // package's own built bin when this IS testbud (see `hookRuntimeFor`).
   const runtime = readHookRuntime(process.cwd());
   // 🔴 SAY IT NOW, because nothing may later. A nudge whose runtime cannot
   // start fails open by design — on a harness whose policy rides on `|| exit 0`
@@ -11540,7 +11558,7 @@ async function installHooks(
         })();
         if (checkHookImports(src).length > 0) {
           console.error(
-            "  A compiled hook may import ONLY `vigiles/hook` — that is its " +
+            "  A compiled hook may import ONLY `testbud/hook` — that is its " +
               "entire capability surface.",
           );
         }
@@ -11561,13 +11579,13 @@ function shownPath(abs: string): string {
 }
 
 /**
- * Write the versioned JSON artifact (`vigiles-report.json`) into `outDir` — the
+ * Write the versioned JSON artifact (`testbud-report.json`) into `outDir` — the
  * upload/CI boundary a hosted dashboard ingests. Stamps `meta.generatedAt` here
  * (at write time, not in the pure builder, so the HTML-embedded form stays
  * deterministic).
  */
 function writeAuditJson(report: AuditReport, outDir: string): void {
-  const jsonPath = resolve(outDir, "vigiles-report.json");
+  const jsonPath = resolve(outDir, "testbud-report.json");
   const stamped: AuditReport = {
     ...report,
     meta: { ...report.meta, generatedAt: new Date().toISOString() },
@@ -11578,7 +11596,7 @@ function writeAuditJson(report: AuditReport, outDir: string): void {
     console.log(`✓ Wrote ${shownPath(jsonPath)} — the upload/CI artifact`);
   } catch (e) {
     console.log(
-      `\n⚠ could not write vigiles-report.json: ${e instanceof Error ? e.message : String(e)}`,
+      `\n⚠ could not write testbud-report.json: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
 }
@@ -11605,7 +11623,7 @@ function openBestEffort(file: string): void {
 }
 
 /**
- * Write the self-contained HTML audit report to `vigiles-report.html` in
+ * Write the self-contained HTML audit report to `testbud-report.html` in
  * `outDir` and, for a human at a TTY, open it best-effort. The shareable Lighthouse artifact;
  * never spawns a browser for an agent / CI run.
  */
@@ -11614,7 +11632,7 @@ function writeAuditHtml(
   outDir: string,
   open: boolean,
 ): void {
-  const htmlPath = resolve(outDir, "vigiles-report.html");
+  const htmlPath = resolve(outDir, "testbud-report.html");
   try {
     mkdirSync(outDir, { recursive: true });
     writeFileSync(htmlPath, renderAuditHtml(report));
@@ -11629,7 +11647,7 @@ function writeAuditHtml(
     // No template (unbuilt checkout) or a write error — skip the HTML; the JSON
     // artifact + terminal report don't depend on it.
     console.log(
-      `\n⚠ skipped vigiles-report.html: ${e instanceof Error ? e.message : String(e)}`,
+      `\n⚠ skipped testbud-report.html: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
 }
@@ -11651,7 +11669,7 @@ function readOriginRemote(root: string): string | null {
         stdio: ["ignore", "pipe", "ignore"],
       }).trim();
     // Only share a link when the audited dir IS the git repo ROOT. For a subdir
-    // audit (`vigiles audit packages/foo` in a monorepo, or a vendored plugin)
+    // audit (`testbud audit packages/foo` in a monorepo, or a vendored plugin)
     // git walks UP to the enclosing repo, so `origin` names the PARENT owner/repo
     // — the deep-link would rerun a DIFFERENT audit for the recipient and show a
     // different grade. Suppress it there (Codex review); the link carries only
@@ -11836,7 +11854,7 @@ interface ExecutableSurfaces {
  * The ONE read-vs-run decision for a single-plugin `audit`. A plain `audit` is a
  * deterministic READ; the executing checks are opt-in via a single consent —
  * `decideExecute` resolves it (ask / skip). At a TTY we ASK on every run (bundled,
- * with a confinement + cost DISCLOSURE) and remember only a no in `.vigilesrc.json`;
+ * with a confinement + cost DISCLOSURE) and remember only a no in `.testbudrc.json`;
  * headless we stay a read (the `note` is the loud nudge, printed by the caller
  * AFTER the report). Never hangs an agent / CI run (`great-agent-flow`).
  *
@@ -11861,7 +11879,7 @@ async function resolveExecution(
   rememberAuditDecline();
   return {
     execute: false,
-    note: "  Skipped (remembered — delete `audit.measure` from .vigilesrc.json to be asked again).",
+    note: "  Skipped (remembered — delete `audit.measure` from .testbudrc.json to be asked again).",
   };
 }
 
@@ -11904,7 +11922,7 @@ function buildExecuteDisclosure(
           "  · start one empty sandbox to check this machine can confine hook tests (free)",
         ]
       : []),
-    "Asked on every run; a no is remembered in .vigilesrc.json. [y/N] ",
+    "Asked on every run; a no is remembered in .testbudrc.json. [y/N] ",
   );
   return lines.join("\n");
 }
@@ -11932,7 +11950,7 @@ function triggerCostWording(access: ModelAccess): string {
 /**
  * `audit`'s harness, settled: a chosen one passes through; `needs-choice` asks
  * a person at a terminal about the cwd (remembering the answer in its
- * `.vigilesrc.json` — the one write a plain audit can make) or stops with the
+ * `.testbudrc.json` — the one write a plain audit can make) or stops with the
  * fix line, exit 2 (#1025).
  */
 async function settleAuditHarness(
@@ -11982,7 +12000,7 @@ type AdoptabilityStep =
 
 /**
  * Draft and verify the instruction file's references, the model in the
- * sandbox only (vigiles#1158): no sandbox, or a harness whose agent the
+ * sandbox only (testbud#1158): no sandbox, or a harness whose agent the
  * sandbox cannot start, is a refusal printed as "not measured".
  *
  * 🔴 A FAILED RUN AND AN EMPTY RESULT ARE DIFFERENT ANSWERS, and this tier
@@ -11996,7 +12014,7 @@ async function adoptabilityStep(
   at: { readonly instructionPath: string; readonly root: string },
 ): Promise<AdoptabilityStep> {
   try {
-    return await withVigilesRunner("audit-measure", async () => {
+    return await withTestbudRunner("audit-measure", async () => {
       const place = await placeDrafter(driver, { host: evalHost });
       if (place.kind === "refused")
         return { kind: "not-measured", why: place.why };
@@ -12045,8 +12063,8 @@ async function askOnce(q: string): Promise<string> {
 
 /**
  * 🔴 THE PROJECT ROOT, resolved ONCE (#371) — the only place the CLI asks where
- * it was started. Every command then runs from the root, so `vigiles lint` in
- * `src/` reads the root's `.vigilesrc.json`, its overrides and its compiled
+ * it was started. Every command then runs from the root, so `testbud lint` in
+ * `src/` reads the root's `.testbudrc.json`, its overrides and its compiled
  * files exactly as it does at the root, and passes the root on explicitly. A
  * path the user typed means "from where I typed it", so path arguments are
  * re-expressed from the root first (`PATH_ARGUMENTS` says which arguments are
@@ -12073,8 +12091,58 @@ function enterProjectRoot(typed: readonly string[]): {
 }
 
 /**
+ * `testbud migrate`: the repository the old setup lives in, moved onto the
+ * testbud names (`src/migrate.ts`). Exit 2 when it refuses, 0 otherwise; what
+ * is left for the user is printed, not failed on.
+ */
+async function runMigrate(args: readonly string[]): Promise<void> {
+  const root = legacyRootFrom(process.cwd(), nodeMigrateDisk);
+  const outcome = await migrateRepo({
+    root,
+    disk: nodeMigrateDisk,
+    adapters: ADAPTERS,
+    globIgnore: () =>
+      excludeSet(root, loadRunConfig(root, args).exclude).globIgnore,
+    packageCommands: () => migratePackageCommands(root),
+    out: printMigrateLine,
+  });
+  if (outcome.kind === "refused") {
+    console.error(`✗ testbud migrate: ${outcome.reason}`);
+    stopRun(EXIT.cannotRun);
+    return;
+  }
+  console.log(migrateSummary(outcome));
+}
+
+/** The commands that swap vigiles for testbud, as this repository's manager spells them. */
+async function migratePackageCommands(
+  root: string,
+): Promise<{ readonly remove: string; readonly add: string }> {
+  const pm = await detectManager(root);
+  const add = await stepCommand(
+    { kind: "add", spec: testbudDepSpec(), workspace: false },
+    managerFacts(pm, root, false),
+  );
+  return { remove: removeLegacyPackageCommand(pm.name), add };
+}
+
+/** One line of a migrate run: `✓` a change, `!` something left for the user. */
+function printMigrateLine(line: MigrateLine): void {
+  console.log(`${line.kind === "changed" ? "✓" : "!"} ${line.text}`);
+}
+
+/** The last line of a migrate run. */
+function migrateSummary(
+  outcome: Readonly<{ changed: number; todo: number }>,
+): string {
+  return outcome.changed === 0 && outcome.todo === 0
+    ? "Nothing to migrate: no vigiles-era files found here."
+    : `\nMigrated: ${String(outcome.changed)} change(s), ${String(outcome.todo)} left for you (the ! lines). Then run \`npx testbud lint\`.`;
+}
+
+/**
  * Persist a declined audit consent (`audit.measure: false`) into
- * `.vigilesrc.json` without clobbering existing keys. Only a no is written: a
+ * `.testbudrc.json` without clobbering existing keys. Only a no is written: a
  * yes is asked again on every run. Best-effort: a malformed user config is left
  * untouched, a write error is non-fatal (only the memory is lost).
  */
@@ -12089,7 +12157,7 @@ function rememberAuditDecline(): void {
 }
 
 /**
- * The ONE writer for what `audit` remembers in `<dir>/.vigilesrc.json`: the
+ * The ONE writer for what `audit` remembers in `<dir>/.testbudrc.json`: the
  * measure consent and the harness answer (#1025). Merges `patch` into the
  * existing keys; a malformed user config is left untouched and a write error
  * is non-fatal (only the memory is lost).
@@ -12100,7 +12168,7 @@ function rememberInConfig(
     existing: Readonly<Record<string, unknown>>,
   ) => Readonly<Record<string, unknown>>,
 ): void {
-  const configPath = resolve(dir, ".vigilesrc.json");
+  const configPath = resolve(dir, ".testbudrc.json");
   let existing: Record<string, unknown> = {};
   if (existsSync(configPath)) {
     try {
@@ -12120,7 +12188,7 @@ function rememberInConfig(
 }
 
 /**
- * The config this run uses: `.vigilesrc.json`, with any `--preset=<name>`
+ * The config this run uses: `.testbudrc.json`, with any `--preset=<name>`
  * (audit, lint) applied ON TOP of what the file extends — through the one
  * validator `extends` uses, so an unknown name is "could not do what you
  * asked": exit 2, before anything runs. Then the shared flags (--max-rules,
@@ -12130,7 +12198,7 @@ function rememberInConfig(
 function loadRunConfig(
   projectRoot: string,
   args: readonly string[],
-): Readonly<VigilesConfig> {
+): Readonly<TestbudConfig> {
   const presetFlag = parsePresetFlags(
     CONFIG.presetNames,
     args
@@ -12154,7 +12222,7 @@ function loadRunConfig(
 function auditScan(
   target: string,
   adapter: HarnessAdapter,
-  config: Readonly<VigilesConfig>,
+  config: Readonly<TestbudConfig>,
   at: Readonly<{
     root: string;
     /** The frame `lint` uses: `overrides` globs are written against its paths. */
@@ -12174,7 +12242,7 @@ function auditScan(
     folderFiles: () => folderFiles,
     sharedDirs: config.sharedDirs,
     sharedDirsRoot: at.frame.root,
-    // `.vigilesrc.json#exclude` reaches surface DISCOVERY, not just the
+    // `.testbudrc.json#exclude` reaches surface DISCOVERY, not just the
     // instruction file. Measured 2026-09-21 before this line existed: a repo
     // with `{"exclude": [".claude"]}` and one skill at `.claude/skills/demo`
     // still printed `Skills (1): ✓ demo` and docked Safety to 90 for it — the
@@ -12219,7 +12287,7 @@ export type RunEnd =
 /** Thrown by `stopRun` and caught by `run` alone. */
 class RunStopped extends Error {
   constructor(readonly code: ExitCode) {
-    super(`vigiles run stopped with exit code ${String(code)}`);
+    super(`testbud run stopped with exit code ${String(code)}`);
   }
 }
 
@@ -12263,7 +12331,7 @@ function endRunState(): void {
 }
 
 /**
- * Run the CLI on `argv` (the words after `vigiles`) inside this process and say
+ * Run the CLI on `argv` (the words after `testbud`) inside this process and say
  * how it ended. It leaves the process as it found it: `process.exitCode`, the
  * working directory (a verb may `chdir` to the project root) and the spec host.
  * Tests call it to skip a Node start per assertion; the bin calls it via `main`.
@@ -12333,7 +12401,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
   const { command, projectRoot, args } = enterProjectRoot(argv);
 
   // `--version` / `-v` / `version` prints the version number, not the help
-  // banner — so `npx vigiles --version` reports e.g. `3.0.0`.
+  // banner — so `npx testbud --version` reports e.g. `3.0.0`.
   if (command === "--version" || command === "-v" || command === "version") {
     console.log(getVersion());
     return;
@@ -12364,9 +12432,24 @@ async function runVerb(argv: readonly string[]): Promise<void> {
     }
   }
 
+  // A repo still on the old names runs on defaults here (the old config is not
+  // read), so every verb says so in one line rather than quietly.
+  // `hook-runtime` is silent: it runs on every tool call.
+  if (command !== "migrate" && command !== "hook-runtime") {
+    const nudge = legacyRepoNudge(
+      { root: projectRoot, cwd: process.cwd() },
+      nodeMigrateDisk,
+    );
+    if (nudge !== null) console.error(nudge);
+  }
+
   const restArgs = args.slice(1).filter((a) => !a.startsWith("--"));
+  if (command === "migrate") {
+    await runMigrate(args);
+    return;
+  }
   const config = loadRunConfig(projectRoot, args);
-  // `.vigilesrc.json#exclude`, parsed ONCE here and threaded to every walk that
+  // `.testbudrc.json#exclude`, parsed ONCE here and threaded to every walk that
   // polices the repo (src/exclude.ts). Built where the config is loaded so a
   // command cannot re-derive it differently — the drift #192 measured.
   const excludes = excludeSet(projectRoot, config.exclude);
@@ -12376,8 +12459,8 @@ async function runVerb(argv: readonly string[]): Promise<void> {
 
     case "init": {
       // Explicit --target bypasses the setup wizard and always creates a
-      // bare spec, so `npx vigiles init --target=<file>` is a reliable
-      // remediation for the require-instructions-spec validator. Bare `vigiles init`
+      // bare spec, so `npx testbud init --target=<file>` is a reliable
+      // remediation for the require-instructions-spec validator. Bare `testbud init`
       // still runs the full wizard (project detection + auto-targets).
       const hasTarget = args.some((a) => a.startsWith("--target="));
       // `--dry-run` (#583) is dispatched FIRST, ahead of both write paths
@@ -12421,8 +12504,8 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         found.skipped.length === 0 &&
         found.invalid.length === 0
       ) {
-        console.log("No .spec.ts or .vigiles/hooks/ hook files found.");
-        console.log("Run `vigiles init` to create one.");
+        console.log("No .spec.ts or .testbud/hooks/ hook files found.");
+        console.log("Run `testbud init` to create one.");
         stopRun(EXIT.ok);
       }
       let valid = true;
@@ -12503,10 +12586,10 @@ async function runVerb(argv: readonly string[]): Promise<void> {
       // The Lighthouse run: a plain `audit` is a deterministic READ — rings, each
       // finding's fix inline, HTML/JSON report — safe + identical on every OS,
       // nothing executes. Like Lighthouse it's a LOCAL report, NOT a CI step (CI
-      // uses `vigiles lint`). The executing checks (safety battery + live MCP +
+      // uses `testbud lint`). The executing checks (safety battery + live MCP +
       // skill firing) run only on consent: at a TTY `audit` asks on every run (a
-      // no is remembered in `.vigilesrc.json`), headless it stays a read + a one-line nudge. There
-      // is NO execution flag — automation tests the harness via the vigiles testing
+      // no is remembered in `.testbudrc.json`), headless it stays a read + a one-line nudge. There
+      // is NO execution flag — automation tests the harness via the testbud testing
       // API + skills, not the report verb. See the `audit-side-effect-free` rule.
       const dirs =
         restArgs.length > 0
@@ -12600,7 +12683,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           json
             ? JSON.stringify(
                 buildLeaderboardReport(scores, {
-                  vigilesVersion: getVersion(),
+                  testbudVersion: getVersion(),
                   dir: resolve(dirs[0]),
                 }),
                 null,
@@ -12624,7 +12707,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           harnessFlagFrom(args) ??
           (declared.length === 0 ? memberAdapter?.name : undefined);
         // Honor the SAME precedence as lint/compile (dogfood A): --harness= flag,
-        // else the `.vigilesrc.json` `harness` key, else auto-detect. Previously
+        // else the `.testbudrc.json` `harness` key, else auto-detect. Previously
         // audit auto-detected and IGNORED the declared harnesses, so a repo
         // that config-declares `"harnesses": {"codex": {}}` but carries a CLAUDE.md was still
         // scanned as Claude Code. `resolveHarnessSelection` also carries the
@@ -12720,7 +12803,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           if (selection.kind === "several") {
             console.log(`⚠ ${selection.notice}`);
           }
-          // Install diagnostics from the DRIVING harness — "is what vigiles
+          // Install diagnostics from the DRIVING harness — "is what testbud
           // assumes about this harness's install true on this machine". Advisory
           // only (machine state, not repo state), never scored, printed as-is.
           // This used to be `if (adapter.name === "claude-code") { …two Claude
@@ -12742,7 +12825,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         //
         // 🔴 IN THE FRAME `init` RUNS IN, AND WITHOUT WHAT THE REPO EXCLUDES (#281,
         // D7). The sweep reads the audited dir, so its paths are relative to it —
-        // and for `audit plugins/p` the printed `npx vigiles init
+        // and for `audit plugins/p` the printed `npx testbud init
         // --target=skills/x/SKILL.md` named a file that does not exist from where
         // you run it, and offered to adopt a skill `exclude` had removed.
         const auditedBundle = frame.bundle(root);
@@ -12818,7 +12901,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           buildAuditReport(report, {
             harness: adapter.name,
             harnessBasis: basisText(selection.basis),
-            vigilesVersion: getVersion(),
+            testbudVersion: getVersion(),
             adoptableSurfaces,
             observations: summarizeObservations(ledgerRecords),
             rulesInventory: computeRuleInventory(
@@ -12834,7 +12917,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // one. `score.empty` means the target has no instruction file AND no
         // surface: there was never anything to measure. That printed as rings of
         // `F (0)` at exit 0, which is BYTE-INDISTINGUISHABLE from a genuine audit
-        // of a harness that scores badly. The way it actually bit: `vigiles audit
+        // of a harness that scores badly. The way it actually bit: `testbud audit
         // --json /some/path` — `--json` takes no value, so the path fell through
         // to the positional scan dir, the audit ran over a directory with no
         // harness in it, and reported `skills: 0`, grade F, exit 0. A confident
@@ -12862,7 +12945,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
               JSON.stringify(
                 market && market.onDisk.length === 0 && market.total > 0
                   ? buildMarketplaceReport(market, {
-                      vigilesVersion: getVersion(),
+                      testbudVersion: getVersion(),
                       dir: root,
                     })
                   : readReport,
@@ -12910,10 +12993,10 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // linter also executes it). A plain `audit` is a deterministic READ;
         // these run only on consent — ASK at a TTY on every run; headless
         // stays a read + a nudge (no execution flag — automation uses the
-        // vigiles testing API). Resolved AFTER the report (so the read leads) but
+        // testbud testing API). Resolved AFTER the report (so the read leads) but
         // BEFORE the rule map is routed, so a first-time "yes" enriches THIS run.
         // (The safety battery is NOT here — it needs cross-platform confinement
-        // that isn't shipped, so it lives in the vigiles testing API.)
+        // that isn't shipped, so it lives in the testbud testing API.)
         // `surfaces` + `execDecision` were resolved above (the ring needed them);
         // this only turns an `ask` into a prompt and remembers a no.
         const { execute, note: execNote } = await resolveExecution(
@@ -13012,8 +13095,8 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           // Feed the flight recorder: the blast-radius change (moat #2) as a record.
           // Write to the AUDITED root's ledger (not the caller's cwd) — the same
           // `root` the audit reads back via `readObservations(root)`, so a
-          // `vigiles audit ./after --capability-diff=./before` from a parent dir
-          // records into ./after/.vigiles/, not the parent workspace.
+          // `testbud audit ./after --capability-diff=./before` from a parent dir
+          // records into ./after/.testbud/, not the parent workspace.
           appendObservation(
             {
               kind: "capability-diff",
@@ -13048,14 +13131,14 @@ async function runVerb(argv: readonly string[]): Promise<void> {
           );
         }
         // The consent opened the runner: a model may be spawned inside it and
-        // nowhere else (vigiles#586). Selection and adversarial run in it too.
+        // nowhere else (testbud#586). Selection and adversarial run in it too.
         const firingMeasured =
           firingAsked && modelAccess.kind !== "none"
-            ? await withVigilesRunner("audit-measure", () =>
+            ? await withTestbudRunner("audit-measure", () =>
                 runTriggerTier(targets[0], report, adapter, args),
               )
             : false;
-        // The adoption preview — "what would vigiles catch in YOUR repo?" The model
+        // The adoption preview — "what would testbud catch in YOUR repo?" The model
         // DRAFTS the verifiable refs in the instruction file; the cross-ref engine
         // VERIFIES each, so "M broken right now" is trustworthy though the extraction
         // is probabilistic. Same consent as the trigger tier (`surfaces.adoptableRefs`
@@ -13066,7 +13149,7 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         // (`placeDrafter`), placed in the sandbox; the verifier is deterministic
         // and harness-free. Which harness drafts is decided by whether the
         // sandbox can start its agent, not by its name: one it cannot start is
-        // refused with its reason (vigiles#1172), never run on the host.
+        // refused with its reason (testbud#1172), never run on the host.
         let adoptabilityResult: AdoptabilityResult | undefined;
         if (execute && surfaces.adoptableRefs) {
           if (modelAccess.kind !== "none" && adapter.harnessTesting) {
@@ -13107,17 +13190,17 @@ async function runVerb(argv: readonly string[]): Promise<void> {
         const finalReport: AuditReport = adoptabilityResult
           ? { ...writtenReport, adoptability: adoptabilityResult }
           : writtenReport;
-        // Where the report artifacts land: `.vigiles/report/` by default, a
-        // local path `.vigiles/.gitignore` keeps out of git, so a zero-config
+        // Where the report artifacts land: `.testbud/report/` by default, a
+        // local path `.testbud/.gitignore` keeps out of git, so a zero-config
         // `audit` leaves `git status` clean and never edits the user's own
         // `.gitignore` (#762). `--out=<dir>` writes where the user says, and
         // that directory is theirs to ignore or commit.
         const outFlag = args.find((a) => a.startsWith("--out="));
-        const vigilesDir = resolve(projectRoot, VIGILES_DIR);
+        const testbudDir = resolve(projectRoot, TESTBUD_DIR);
         const outDir = outFlag
           ? resolve(projectRoot, outFlag.slice("--out=".length))
-          : resolve(vigilesDir, AUDIT_REPORT_DIR);
-        if (!outFlag && !quiet) ensureLocalFilesIgnored(vigilesDir);
+          : resolve(testbudDir, AUDIT_REPORT_DIR);
+        if (!outFlag && !quiet) ensureLocalFilesIgnored(testbudDir);
         const openReport = !args.includes("--no-open");
         // The versioned JSON artifact — the upload/CI boundary (a hosted dashboard
         // ingests this). Written by default in the human path; --no-json to skip.

@@ -46,17 +46,17 @@ describe("staleHookStamps", () => {
   test("reports only a sidecar whose source moved, by the source it names", () => {
     const files: Record<string, string> = {
       "hooks/a.hook.ts": edited,
-      ".vigiles/hooks/a.hook.ts.json": JSON.stringify({
+      ".testbud/hooks/a.hook.ts.json": JSON.stringify({
         file: "hooks/a.hook.ts",
         stamp: stampHook(fresh),
       }),
-      ".vigiles/hooks/b.hook.mjs": fresh,
-      ".vigiles/hooks/b.hook.mjs.json": JSON.stringify({
+      ".testbud/hooks/b.hook.mjs": fresh,
+      ".testbud/hooks/b.hook.mjs.json": JSON.stringify({
         stamp: stampHook(fresh),
       }),
-      ".vigiles/hooks/c.hook.mjs.json": "{}",
+      ".testbud/hooks/c.hook.mjs.json": "{}",
       // A sidecar whose source is gone is `hook-script-exists`' finding.
-      ".vigiles/hooks/d.hook.mjs.json": JSON.stringify({
+      ".testbud/hooks/d.hook.mjs.json": JSON.stringify({
         file: "gone.hook.mjs",
         stamp: stampHook(fresh),
       }),
@@ -65,7 +65,7 @@ describe("staleHookStamps", () => {
       staleHookStamps(Object.keys(files), (ref) => files[ref], stampHook),
     ).toEqual([
       {
-        sidecar: ".vigiles/hooks/a.hook.ts.json",
+        sidecar: ".testbud/hooks/a.hook.ts.json",
         source: "hooks/a.hook.ts",
       },
     ]);
@@ -73,8 +73,8 @@ describe("staleHookStamps", () => {
 
   test("falls back to the hook beside the sidecar when it names no file", () => {
     const files: Record<string, string> = {
-      ".vigiles/hooks/b.hook.mjs": edited,
-      ".vigiles/hooks/b.hook.mjs.json": JSON.stringify({
+      ".testbud/hooks/b.hook.mjs": edited,
+      ".testbud/hooks/b.hook.mjs.json": JSON.stringify({
         stamp: stampHook(fresh),
       }),
     };
@@ -82,8 +82,8 @@ describe("staleHookStamps", () => {
       staleHookStamps(Object.keys(files), (ref) => files[ref], stampHook),
     ).toEqual([
       {
-        sidecar: ".vigiles/hooks/b.hook.mjs.json",
-        source: ".vigiles/hooks/b.hook.mjs",
+        sidecar: ".testbud/hooks/b.hook.mjs.json",
+        source: ".testbud/hooks/b.hook.mjs",
       },
     ]);
   });
@@ -91,22 +91,22 @@ describe("staleHookStamps", () => {
 
 describe("stampFix", () => {
   test("a hook in the hooks directory is repaired by recompiling it", () => {
-    expect(stampFix(".vigiles/hooks/a.hook.mjs")).toBe(
-      "run `vigiles compile .vigiles/hooks/a.hook.mjs`",
+    expect(stampFix(".testbud/hooks/a.hook.mjs")).toBe(
+      "run `testbud compile .testbud/hooks/a.hook.mjs`",
     );
   });
 
   test("a hook anywhere else is pointed at the move, never at a compile that refuses it", () => {
-    // Guards: `compile` refuses a source outside `.vigiles/hooks/`, so naming
+    // Guards: `compile` refuses a source outside `.testbud/hooks/`, so naming
     // that command would leave a blocked gate with a fix that cannot run.
     for (const ref of [
       "tools/hooks/a.hook.mjs",
-      ".vigiles/hooks/sub/a.hook.mjs",
+      ".testbud/hooks/sub/a.hook.mjs",
       "a.hook.mjs",
     ]) {
       const fix = stampFix(ref);
-      expect(fix, ref).not.toMatch(/vigiles compile/);
-      expect(fix, ref).toMatch(/move-a-hook-into-vigileshooks/);
+      expect(fix, ref).not.toMatch(/testbud compile/);
+      expect(fix, ref).toMatch(/move-a-hook-into-testbudhooks/);
     }
   });
 });
@@ -117,8 +117,8 @@ describe("staleHookStamps reads only compile's directory", () => {
 
   test("a sidecar in a subdirectory is not compile's, so it is not read", () => {
     const files: Record<string, string> = {
-      ".vigiles/hooks/sub/b.hook.mjs": edited,
-      ".vigiles/hooks/sub/b.hook.mjs.json": JSON.stringify({
+      ".testbud/hooks/sub/b.hook.mjs": edited,
+      ".testbud/hooks/sub/b.hook.mjs.json": JSON.stringify({
         stamp: stampHook(fresh),
       }),
     };

@@ -1,15 +1,15 @@
 {
-  "name": "@vigiles/report",
+  "name": "@testbud/report",
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "The vigiles audit report UI — Vite + React + shadcn, built to a single self-contained HTML file the CLI fills with an AuditReport. Kept a separate package so its frontend toolchain never enters the published CLI's runtime deps; the only shipped artifact is the built template (dist/audit-report.template.html).",
+  "description": "The testbud audit report UI — Vite + React + shadcn, built to a single self-contained HTML file the CLI fills with an AuditReport. Kept a separate package so its frontend toolchain never enters the published CLI's runtime deps; the only shipped artifact is the built template (dist/audit-report.template.html).",
   "scripts": {
     "build": "vite build",
     "dev": "vite"
   },
   "dependencies": {
-    "@vigiles/report-view": "*",
+    "@testbud/report-view": "*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.469.0",

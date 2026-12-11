@@ -253,7 +253,7 @@ export function refuseCodexEffort(effort: string | number | undefined): void {
   if (effort === undefined) return;
   throw new Error(
     `effort (${JSON.stringify(effort)}) is not supported on the Codex adapter: ` +
-      `vigiles has not measured a mapping for it, so honouring the spec here ` +
+      `testbud has not measured a mapping for it, so honouring the spec here ` +
       `would record an effort the run did not use. Drop \`effort\` for this ` +
       `harness, or run the eval on Claude Code.`,
   );
@@ -284,7 +284,7 @@ export function codexEvalAgentRunner(args: AgentRunArgs): Promise<RunOut> {
  * the model READ `skills/<name>/SKILL.md` — which is wrong in BOTH directions: a
  * cached/already-in-context skill isn't re-read (false NEGATIVE), and an
  * exploratory read while listing isn't a real fire (false POSITIVE). So the
- * number can be off either way. Deterministic `vigiles audit` is fully supported
+ * number can be off either way. Deterministic `testbud audit` is fully supported
  * on Codex; only this behavioral tier is experimental until a live run measures
  * the oracle's accuracy vs ground truth. See docs/harness-testing-codex.md.
  */
@@ -292,7 +292,7 @@ export const CODEX_TRIGGER_RATE_EXPERIMENTAL =
   "Codex trigger-rate is experimental — Codex has no skill-selection event, so " +
   "firing is inferred from a SKILL.md read (cache → false negative, exploratory " +
   "read → false positive). Treat as directional, not a measurement. Deterministic " +
-  "`vigiles audit` is fully supported on Codex.";
+  "`testbud audit` is fully supported on Codex.";
 
 /**
  * The Codex eval driver — pass to `measureTriggerRate(spec, { evalDriver:

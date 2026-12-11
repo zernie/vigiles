@@ -1,5 +1,5 @@
 /**
- * CLI integration tests — spawn the actual vigiles CLI and verify output.
+ * CLI integration tests — spawn the actual testbud CLI and verify output.
  *
  * These test the full flow: CLI → init/compile/lint → filesystem output.
  */
@@ -56,7 +56,7 @@ async function run(
   return runCliInProcess(args.split(/\s+/).filter(Boolean), { cwd, env });
 }
 
-/** The rule a hand-written file's broken `vigiles:` mark is reported under. */
+/** The rule a hand-written file's broken `testbud:` mark is reported under. */
 const MARK_RULE = RULES.find(
   (r) => r.detector === "verifyMarkdownModeRules",
 )?.id;
@@ -82,7 +82,7 @@ function snapshotTree(root: string): string[] {
 
 /** A repo that a real `init` writes into at every step it has. */
 function writableRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-dry-run-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-dry-run-"));
   mkdirSync(join(dir, ".git"));
   writeFileSync(join(dir, "CLAUDE.md"), "# CLAUDE.md\n\nHand-written.\n");
   writeFileSync(
@@ -92,9 +92,9 @@ function writableRepo(): string {
   return dir;
 }
 
-/** Give a repo the config file that marks vigiles as already set up. */
+/** Give a repo the config file that marks testbud as already set up. */
 function markAdopted(dir: string): void {
-  writeFileSync(join(dir, ".vigilesrc.json"), "{}\n");
+  writeFileSync(join(dir, ".testbudrc.json"), "{}\n");
 }
 
 /** An adopted repo whose CLAUDE.md is compiled from a spec (carries the hash). */
@@ -103,7 +103,7 @@ function markManaged(dir: string): void {
   writeFileSync(join(dir, "CLAUDE.md.spec.ts"), "export default {};\n");
   writeFileSync(
     join(dir, "CLAUDE.md"),
-    "<!-- vigiles:sha256:0123456789abcdef compiled from CLAUDE.md.spec.ts -->\n\n# CLAUDE.md\n",
+    "<!-- testbud:sha256:0123456789abcdef compiled from CLAUDE.md.spec.ts -->\n\n# CLAUDE.md\n",
   );
 }
 
@@ -113,7 +113,7 @@ async function initLeavesNoTrace(
   prepare: (dir: string) => void = () => undefined,
 ): Promise<string> {
   const dir = writableRepo();
-  const home = mkdtempSync(join(tmpdir(), "vigiles-dry-run-home-"));
+  const home = mkdtempSync(join(tmpdir(), "testbud-dry-run-home-"));
   try {
     prepare(dir);
     const before = [snapshotTree(dir), snapshotTree(home)];
@@ -132,10 +132,10 @@ async function initLeavesNoTrace(
 }
 
 // ---------------------------------------------------------------------------
-// vigiles init
+// testbud init
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles init refuses Yarn Plug'n'Play", () => {
+describe("CLI: testbud init refuses Yarn Plug'n'Play", () => {
   it("a Yarn Plug'n'Play repo: the run and its preview refuse before any write (#751)", async () => {
     const dir = writableRepo();
     try {
@@ -155,11 +155,11 @@ describe("CLI: vigiles init refuses Yarn Plug'n'Play", () => {
   });
 });
 
-describe("CLI: vigiles init", () => {
+describe("CLI: testbud init", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-init-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-init-"));
   });
 
   after(() => {
@@ -183,7 +183,7 @@ describe("CLI: vigiles init", () => {
     // uses); enforce/guidance appear solely in a COMMENTED import. A strict
     // `no-unused-vars` + `--max-warnings=0` CI would fail otherwise.
     const liveImport = content.split("\n").find((l) => l.startsWith("import "));
-    assert.equal(liveImport, 'import { instructionFile } from "vigiles/spec";');
+    assert.equal(liveImport, 'import { instructionFile } from "testbud/spec";');
     assert.ok(
       content.includes("// import { instructionFile, enforce, guidance }"),
       "shows the fuller import as a comment for when rules are added",
@@ -226,14 +226,14 @@ describe("CLI: vigiles init", () => {
 });
 
 // ---------------------------------------------------------------------------
-// vigiles compile
+// testbud compile
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles compile", () => {
+describe("CLI: testbud compile", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-compile-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-compile-"));
   });
 
   after(() => {
@@ -244,12 +244,12 @@ describe("CLI: vigiles compile", () => {
     const { stdout, exitCode } = await run("compile", tmpDir);
     assert.equal(exitCode, 0);
     assert.ok(
-      stdout.includes("No .spec.ts or .vigiles/hooks/ hook files found"),
+      stdout.includes("No .spec.ts or .testbud/hooks/ hook files found"),
     );
   });
 
   it("should compile a spec", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "vigiles-compile-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "testbud-compile-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { test: "echo ok" } }),
@@ -266,7 +266,7 @@ describe("CLI: vigiles compile", () => {
   });
 
   it("should compile agent + railway specs and resolve delegate targets", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "vigiles-compile-railway-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "testbud-compile-railway-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { test: "echo ok" } }),
@@ -291,7 +291,7 @@ describe("CLI: vigiles compile", () => {
     assert.equal(exitCode, 0, stdout);
     const agentMd = readFileSync(join(tmpDir, "worker.md"), "utf8");
     assert.ok(agentMd.includes("## Output contract"), agentMd);
-    assert.ok(agentMd.includes("```vigiles:ok"), agentMd);
+    assert.ok(agentMd.includes("```testbud:ok"), agentMd);
     const flowMd = readFileSync(join(tmpDir, "flow.md"), "utf8");
     assert.ok(flowMd.includes("# Railway: flow"), flowMd);
     assert.ok(flowMd.includes("**worker**"), flowMd);
@@ -299,7 +299,7 @@ describe("CLI: vigiles compile", () => {
   });
 
   it("should fail when a railway delegates to an unknown agent", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "vigiles-compile-railway-bad-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "testbud-compile-railway-bad-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { test: "echo ok" } }),
@@ -318,7 +318,7 @@ describe("CLI: vigiles compile", () => {
   });
 
   it("should compile subdirectory spec to same directory", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "vigiles-compile-subdir-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "testbud-compile-subdir-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { test: "echo ok" } }),
@@ -348,7 +348,7 @@ describe("CLI: vigiles compile", () => {
   });
 
   it("should not clobber root spec output when compiling all specs", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "vigiles-compile-noclobber-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "testbud-compile-noclobber-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { test: "echo ok" } }),
@@ -394,14 +394,14 @@ describe("CLI: vigiles compile", () => {
 });
 
 // ---------------------------------------------------------------------------
-// vigiles lint
+// testbud lint
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles lint", () => {
+describe("CLI: testbud lint", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-lint-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-lint-"));
   });
 
   after(() => {
@@ -425,16 +425,16 @@ describe("CLI: vigiles lint", () => {
   });
 
   it("default lint integrity-checks a compiled subagent (dogfood E2)", async () => {
-    // A compiled agents/<name>.md carries a vigiles hash, but the default glob
+    // A compiled agents/<name>.md carries a testbud hash, but the default glob
     // only matched CLAUDE/AGENTS/SKILL — so a hand-edit of a compiled subagent
     // slipped past lint. A tampered compiled agent must now be flagged.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-lint-agent-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-lint-agent-"));
     try {
       mkdirSync(join(dir, "agents"), { recursive: true });
-      // A vigiles hash header whose body no longer matches (tampered).
+      // A testbud hash header whose body no longer matches (tampered).
       writeFileSync(
         join(dir, "agents", "reviewer.md"),
-        "<!-- vigiles:sha256:deadbeef compiled from agents/reviewer.md.spec.ts -->\n---\nname: reviewer\n---\nedited body\n",
+        "<!-- testbud:sha256:deadbeef compiled from agents/reviewer.md.spec.ts -->\n---\nname: reviewer\n---\nedited body\n",
       );
       const { stdout, exitCode } = await run(`lint --json ${HARNESS}`, dir);
       const { fatal } = LintJson.parse(JSON.parse(stdout));
@@ -449,7 +449,7 @@ describe("CLI: vigiles lint", () => {
   });
 
   it("should detect duplicate rules via NCD", async () => {
-    const dupDir = mkdtempSync(join(tmpdir(), "vigiles-lint-dup-"));
+    const dupDir = mkdtempSync(join(tmpdir(), "testbud-lint-dup-"));
     try {
       writeFileSync(
         join(dupDir, "package.json"),
@@ -482,7 +482,7 @@ export default instructionFile({
   it("checks the marks in a spec-managed file, and skips the ones in code (#974)", async () => {
     // A mark that reaches the compiled markdown is what the agent reads, so
     // lint checks it there too; a mark inside a code span is an example.
-    const specDir = mkdtempSync(join(tmpdir(), "vigiles-lint-spec-marks-"));
+    const specDir = mkdtempSync(join(tmpdir(), "testbud-lint-spec-marks-"));
     try {
       writeFileSync(
         join(specDir, "package.json"),
@@ -494,8 +494,8 @@ export default instructionFile({
         `import { instructionFile, guidance } from "${specSrc}";
 export default instructionFile({
   sections: {
-    live: "Read <!-- vigiles:file src/missing-live.ts --> first.",
-    example: "Write it as \\\`<!-- vigiles:file src/missing-example.ts -->\\\`.",
+    live: "Read <!-- testbud:file src/missing-live.ts --> first.",
+    example: "Write it as \\\`<!-- testbud:file src/missing-example.ts -->\\\`.",
   },
   rules: {
     "some-rule": guidance("Something."),
@@ -528,7 +528,7 @@ export default instructionFile({
   });
 
   it("still fails lint after init adopts a file with a broken mark (#974)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-adopt-marks-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-adopt-marks-"));
     try {
       writeFileSync(
         join(dir, "package.json"),
@@ -536,7 +536,7 @@ export default instructionFile({
       );
       writeFileSync(
         join(dir, "CLAUDE.md"),
-        "# CLAUDE.md\n\nRead <!-- vigiles:file src/missing.ts --> first.\n",
+        "# CLAUDE.md\n\nRead <!-- testbud:file src/missing.ts --> first.\n",
       );
       const before = await run("lint", dir);
       assert.equal(before.exitCode, 2, before.stdout.slice(0, 600));
@@ -567,7 +567,7 @@ export default instructionFile({
         join(dir, "doc.md"),
         '# Doc\n\n```ts\nfile("does/not/exist.ts")\n```\n',
       );
-      const cfg = join(dir, ".vigilesrc.json");
+      const cfg = join(dir, ".testbudrc.json");
       writeFileSync(cfg, '{"rules":{"doc-refs":"error"}}');
       const { stdout } = await run(`lint ${HARNESS}`, dir, {
         GITHUB_ACTIONS: "true",
@@ -604,7 +604,7 @@ export default instructionFile({
 // ---------------------------------------------------------------------------
 
 describe("lint asks a hand-written instruction file for a spec only once opted in (#766)", () => {
-  it("zero-config lint prints no spec warning; vigiles:recommended still gates it", async () => {
+  it("zero-config lint prints no spec warning; testbud:recommended still gates it", async () => {
     const dir = writableRepo();
     try {
       const plain = await run("lint", dir);
@@ -614,8 +614,8 @@ describe("lint asks a hand-written instruction file for a spec only once opted i
 
       // What `init` writes: the opt-in, at error.
       writeFileSync(
-        join(dir, ".vigilesrc.json"),
-        JSON.stringify({ extends: "vigiles:recommended" }),
+        join(dir, ".testbudrc.json"),
+        JSON.stringify({ extends: "testbud:recommended" }),
       );
       const opted = await run("lint", dir);
       assert.equal(opted.exitCode, 2, opted.stdout);
@@ -637,7 +637,7 @@ describe("E2E: inline enforcement", () => {
   let inlineDir: string;
 
   before(() => {
-    inlineDir = mkdtempSync(join(tmpdir(), "vigiles-inline-e2e-"));
+    inlineDir = mkdtempSync(join(tmpdir(), "testbud-inline-e2e-"));
     writeFileSync(
       join(inlineDir, "package.json"),
       JSON.stringify({ name: "test-inline", scripts: {} }),
@@ -664,7 +664,7 @@ describe("E2E: inline enforcement", () => {
       join(inlineDir, "CLAUDE.md"),
       `# Project
 
-<!-- vigiles:enforce eslint/no-console "Use structured logger" -->
+<!-- testbud:enforce eslint/no-console "Use structured logger" -->
 
 All output goes through logger.ts.
 `,
@@ -681,8 +681,8 @@ All output goes through logger.ts.
   it("fails a rule the config read whole never sets, and only says 'could not check' without a config (#780)", async () => {
     writeFileSync(
       join(inlineDir, "CLAUDE.md"),
-      `<!-- vigiles:enforce eslint/no-console "on" -->
-<!-- vigiles:enforce eslint/no-var "set nowhere" -->
+      `<!-- testbud:enforce eslint/no-console "on" -->
+<!-- testbud:enforce eslint/no-var "set nowhere" -->
 `,
     );
     // No config found from the lint root (a monorepo keeps it in a package):
@@ -719,7 +719,7 @@ All output goes through logger.ts.
       join(inlineDir, "CLAUDE.md"),
       `# Project
 
-<!-- vigiles:enforce eslint/no-consol "Typo check" -->
+<!-- testbud:enforce eslint/no-consol "Typo check" -->
 
 Some prose.
 `,
@@ -744,12 +744,12 @@ Some prose.
 Example usage:
 
 \`\`\`md
-<!-- vigiles:enforce eslint/totally-bogus "inside fence" -->
+<!-- testbud:enforce eslint/totally-bogus "inside fence" -->
 \`\`\`
 
 Real rule:
 
-<!-- vigiles:enforce eslint/no-console "outside fence" -->
+<!-- testbud:enforce eslint/no-console "outside fence" -->
 `,
     );
     const { stdout, exitCode } = await run("lint CLAUDE.md", inlineDir);
@@ -768,7 +768,7 @@ Real rule:
   it("reports inline errors in --json output", async () => {
     writeFileSync(
       join(inlineDir, "CLAUDE.md"),
-      `<!-- vigiles:enforce eslint/fake-rule-xyz "bad" -->`,
+      `<!-- testbud:enforce eslint/fake-rule-xyz "bad" -->`,
     );
     const { stdout, exitCode } = await run("lint --json CLAUDE.md", inlineDir);
     const report = LintJson.parse(JSON.parse(stdout));
@@ -783,7 +783,7 @@ Real rule:
   it("reports inline rules in --summary output", async () => {
     writeFileSync(
       join(inlineDir, "CLAUDE.md"),
-      `<!-- vigiles:enforce eslint/fake-rule-xyz "bad" -->`,
+      `<!-- testbud:enforce eslint/fake-rule-xyz "bad" -->`,
     );
     const { stdout, exitCode } = await run(
       "lint --summary CLAUDE.md",
@@ -812,7 +812,7 @@ Real rule:
     // the nudge. The inline rules themselves are still parsed/verified.
     writeFileSync(
       join(inlineDir, "CLAUDE.md"),
-      `<!-- vigiles:enforce eslint/no-console "valid" -->
+      `<!-- testbud:enforce eslint/no-console "valid" -->
 
 # Project
 `,
@@ -827,10 +827,10 @@ Real rule:
   });
 });
 
-/** Run `fn` with `dir` on `vigiles:recommended`, which turns the spec demand on (#766). */
+/** Run `fn` with `dir` on `testbud:recommended`, which turns the spec demand on (#766). */
 async function withOptIn<T>(dir: string, fn: () => Promise<T>): Promise<T> {
-  const config = join(dir, ".vigilesrc.json");
-  writeFileSync(config, '{ "extends": "vigiles:recommended" }\n');
+  const config = join(dir, ".testbudrc.json");
+  writeFileSync(config, '{ "extends": "testbud:recommended" }\n');
   try {
     return await fn();
   } finally {
@@ -846,7 +846,7 @@ describe("E2E: frontmatter mode is DISABLED (kept in code, inert in lint)", () =
   let fmDir: string;
 
   before(() => {
-    fmDir = mkdtempSync(join(tmpdir(), "vigiles-fm-e2e-"));
+    fmDir = mkdtempSync(join(tmpdir(), "testbud-fm-e2e-"));
     writeFileSync(
       join(fmDir, "package.json"),
       JSON.stringify({ name: "test-fm", scripts: {} }),
@@ -865,14 +865,14 @@ describe("E2E: frontmatter mode is DISABLED (kept in code, inert in lint)", () =
     rmSync(fmDir, { recursive: true, force: true });
   });
 
-  it("a `vigiles:` frontmatter block is INERT — not verified, never fails lint", async () => {
-    // Frontmatter mode is DISABLED (FRONTMATTER_MODE_ENABLED=false): a `vigiles:`
+  it("a `testbud:` frontmatter block is INERT — not verified, never fails lint", async () => {
+    // Frontmatter mode is DISABLED (FRONTMATTER_MODE_ENABLED=false): a `testbud:`
     // block is ignored, so even a fake rule that WOULD have failed lint under the
     // old mode is now inert — no frontmatter rules read, no frontmatter errors.
     writeFileSync(
       join(fmDir, "CLAUDE.md"),
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/fake-rule-xyz
       why: would have failed lint under the old mode
@@ -894,13 +894,13 @@ vigiles:
   });
 
   it("does NOT satisfy require-instructions-spec via frontmatter rules (narrow rule)", async () => {
-    // A `vigiles:` block never counted as a `.spec.ts`, so the narrow
+    // A `testbud:` block never counted as a `.spec.ts`, so the narrow
     // `require-instructions-spec` nudge fires once a repo opts in — and now even
     // more so, since frontmatter mode is disabled and the block is inert prose.
     writeFileSync(
       join(fmDir, "CLAUDE.md"),
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
       why: valid
@@ -922,7 +922,7 @@ vigiles:
     writeFileSync(
       join(fmDir, "CLAUDE.md"),
       `---
-vigiles:
+testbud:
   enforce:
     - rule: eslint/no-console
       why: from frontmatter (ignored — mode disabled)
@@ -930,7 +930,7 @@ vigiles:
 
 # Project
 
-<!-- vigiles:enforce eslint/no-console "from inline" -->
+<!-- testbud:enforce eslint/no-console "from inline" -->
 `,
     );
     const { stdout, exitCode } = await run("lint CLAUDE.md", fmDir);
@@ -946,14 +946,14 @@ vigiles:
 });
 
 // ---------------------------------------------------------------------------
-// vigiles generate schema
+// testbud generate schema
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles generate schema", () => {
+describe("CLI: testbud generate schema", () => {
   let schemaDir: string;
 
   before(() => {
-    schemaDir = mkdtempSync(join(tmpdir(), "vigiles-schema-"));
+    schemaDir = mkdtempSync(join(tmpdir(), "testbud-schema-"));
     writeFileSync(
       join(schemaDir, "package.json"),
       JSON.stringify({ name: "test-schema", scripts: {} }),
@@ -977,11 +977,11 @@ describe("CLI: vigiles generate schema", () => {
   it("emits a valid JSON Schema with a populated rule enum", async () => {
     const { exitCode } = await run("generate schema", schemaDir);
     assert.equal(exitCode, 0);
-    const schemaPath = join(schemaDir, ".vigiles", "schema.json");
-    assert.ok(existsSync(schemaPath), "expected .vigiles/schema.json");
+    const schemaPath = join(schemaDir, ".testbud", "schema.json");
+    assert.ok(existsSync(schemaPath), "expected .testbud/schema.json");
     const schema = JSON.parse(readFileSync(schemaPath, "utf-8")) as {
       properties: {
-        vigiles: {
+        testbud: {
           properties: {
             enforce: {
               items: {
@@ -993,7 +993,7 @@ describe("CLI: vigiles generate schema", () => {
       };
     };
     const ruleSchema =
-      schema.properties.vigiles.properties.enforce.items.properties.rule;
+      schema.properties.testbud.properties.enforce.items.properties.rule;
     assert.ok(
       Array.isArray(ruleSchema.enum) && ruleSchema.enum.length > 0,
       "expected a populated rule enum from eslint config",
@@ -1015,10 +1015,10 @@ describe("CLI: vigiles generate schema", () => {
   });
 
   it("includes configured custom-linter rules from rulesDir in the enum", async () => {
-    // A custom linter declared in .vigilesrc.json resolves its rules from a
-    // rulesDir. `vigiles lint` accepts `my-tool/no-foo`, so the schema enum
+    // A custom linter declared in .testbudrc.json resolves its rules from a
+    // rulesDir. `testbud lint` accepts `my-tool/no-foo`, so the schema enum
     // must include it too (otherwise the YAML LSP false-flags a valid rule).
-    const customDir = mkdtempSync(join(tmpdir(), "vigiles-schema-custom-"));
+    const customDir = mkdtempSync(join(tmpdir(), "testbud-schema-custom-"));
     symlinkSync(
       resolve(process.cwd(), "node_modules"),
       join(customDir, "node_modules"),
@@ -1028,7 +1028,7 @@ describe("CLI: vigiles generate schema", () => {
       JSON.stringify({ name: "test-custom", scripts: {} }),
     );
     writeFileSync(
-      join(customDir, ".vigilesrc.json"),
+      join(customDir, ".testbudrc.json"),
       JSON.stringify({ linters: { "my-tool": { rulesDir: "rules" } } }),
     );
     mkdirSync(join(customDir, "rules"));
@@ -1040,10 +1040,10 @@ describe("CLI: vigiles generate schema", () => {
     const { exitCode } = await run("generate schema", customDir);
     assert.equal(exitCode, 0);
     const schema = JSON.parse(
-      readFileSync(join(customDir, ".vigiles", "schema.json"), "utf-8"),
+      readFileSync(join(customDir, ".testbud", "schema.json"), "utf-8"),
     ) as {
       properties: {
-        vigiles: {
+        testbud: {
           properties: {
             enforce: { items: { properties: { rule: { enum?: string[] } } } };
           };
@@ -1051,7 +1051,7 @@ describe("CLI: vigiles generate schema", () => {
       };
     };
     const ruleEnum =
-      schema.properties.vigiles.properties.enforce.items.properties.rule.enum ??
+      schema.properties.testbud.properties.enforce.items.properties.rule.enum ??
       [];
     assert.ok(
       ruleEnum.includes("my-tool/no-foo"),
@@ -1062,12 +1062,12 @@ describe("CLI: vigiles generate schema", () => {
 });
 
 // ---------------------------------------------------------------------------
-// vigiles generate types
+// testbud generate types
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles generate types", () => {
+describe("CLI: testbud generate types", () => {
   it("should generate types", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "vigiles-gen-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "testbud-gen-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { build: "echo ok" } }),
@@ -1080,7 +1080,7 @@ describe("CLI: vigiles generate types", () => {
 
   it("should verify freshness with --check", async () => {
     // Use a temp dir so we don't modify the project's generated types
-    const tmpDir = mkdtempSync(join(tmpdir(), "vigiles-types-check-"));
+    const tmpDir = mkdtempSync(join(tmpdir(), "testbud-types-check-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { test: "echo ok" } }),
@@ -1102,7 +1102,7 @@ describe("CLI: multi-target compile", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-multi-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-multi-"));
     // Create a spec with multiple targets
     writeFileSync(
       join(tmpDir, "CLAUDE.md.spec.ts"),
@@ -1167,7 +1167,7 @@ describe("CLI: each target of a multi-target spec links from its own directory",
   const SPEC_IMPORT = resolve(process.cwd(), "src/core/spec.js");
 
   function project(specFile: string, targets: readonly string[]): string {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-cli-links-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-cli-links-"));
     mkdirSync(join(dir, "docs", "rules"), { recursive: true });
     mkdirSync(join(dir, "skills", "fmt"), { recursive: true });
     writeFileSync(join(dir, "docs", "rules", "logging.md"), "# logging\n");
@@ -1224,7 +1224,7 @@ describe("CLI: multi-harness compile", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-harness-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-harness-"));
     writeFileSync(
       join(tmpDir, "CLAUDE.md.spec.ts"),
       `import { instructionFile, guidance } from "${resolve(process.cwd(), "src/core/spec.js")}";
@@ -1242,7 +1242,7 @@ export default instructionFile({
 
   it("mirrors CLAUDE.md → AGENTS.md byte-identically when ≥2 harnesses are declared", async () => {
     writeFileSync(
-      join(tmpDir, ".vigilesrc.json"),
+      join(tmpDir, ".testbudrc.json"),
       JSON.stringify({ harnesses: { "claude-code": {}, codex: {} } }, null, 2) +
         "\n",
     );
@@ -1260,7 +1260,7 @@ export default instructionFile({
   it("does NOT mirror for a single declared harness", async () => {
     rmSync(join(tmpDir, "AGENTS.md"), { force: true });
     writeFileSync(
-      join(tmpDir, ".vigilesrc.json"),
+      join(tmpDir, ".testbudrc.json"),
       JSON.stringify({ harnesses: { "claude-code": {} } }, null, 2) + "\n",
     );
     const { exitCode } = await run("compile CLAUDE.md.spec.ts", tmpDir);
@@ -1272,7 +1272,7 @@ export default instructionFile({
   });
 
   it("--harness=codex selects the minimal SKILL.md profile (CC-only keys dropped)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-harness-skill-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-harness-skill-"));
     try {
       writeFileSync(
         join(dir, "SKILL.md.spec.ts"),
@@ -1309,7 +1309,7 @@ export default experimental_skill({
   });
 
   it("mirror never clobbers a target that owns its own spec", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-harness-twospecs-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-harness-twospecs-"));
     try {
       const specImport = `import { instructionFile, guidance } from "${resolve(process.cwd(), "src/core/spec.js")}";`;
       writeFileSync(
@@ -1321,7 +1321,7 @@ export default experimental_skill({
         `${specImport}\nexport default instructionFile({ target: "AGENTS.md", rules: { "r": guidance("a") } });\n`,
       );
       writeFileSync(
-        join(dir, ".vigilesrc.json"),
+        join(dir, ".testbudrc.json"),
         JSON.stringify(
           { harnesses: { "claude-code": {}, codex: {} } },
           null,
@@ -1345,7 +1345,7 @@ export default experimental_skill({
   });
 
   it("mirror defers to a sync tool (.ruler present → no copy written)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-harness-ruler-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-harness-ruler-"));
     try {
       writeFileSync(
         join(dir, "CLAUDE.md.spec.ts"),
@@ -1354,7 +1354,7 @@ export default instructionFile({ target: "CLAUDE.md", rules: { "r": guidance("c"
 `,
       );
       writeFileSync(
-        join(dir, ".vigilesrc.json"),
+        join(dir, ".testbudrc.json"),
         JSON.stringify(
           { harnesses: { "claude-code": {}, codex: {} } },
           null,
@@ -1365,7 +1365,7 @@ export default instructionFile({ target: "CLAUDE.md", rules: { "r": guidance("c"
       const { stdout } = await run("compile CLAUDE.md.spec.ts", dir);
       assert.ok(
         !existsSync(join(dir, "AGENTS.md")),
-        "a sync tool owns fan-out — vigiles must not also write the mirror",
+        "a sync tool owns fan-out — testbud must not also write the mirror",
       );
       assert.ok(!stdout.includes("mirrored"));
     } finally {
@@ -1374,7 +1374,7 @@ export default instructionFile({ target: "CLAUDE.md", rules: { "r": guidance("c"
   });
 
   it("warns when a declared minimal-profile harness drops a skill's CC-only keys", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-harness-skillwarn-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-harness-skillwarn-"));
     try {
       writeFileSync(
         join(dir, "SKILL.md.spec.ts"),
@@ -1389,7 +1389,7 @@ export default experimental_skill({
 `,
       );
       writeFileSync(
-        join(dir, ".vigilesrc.json"),
+        join(dir, ".testbudrc.json"),
         JSON.stringify(
           { harnesses: { "claude-code": {}, codex: {} } },
           null,
@@ -1406,7 +1406,7 @@ export default experimental_skill({
   });
 
   it("spec-target disambiguation: a target-less AGENTS.md.spec.ts compiles as codex", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-harness-spectarget-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-harness-spectarget-"));
     try {
       // No `target` field and no config/flag → the spec's filename (AGENTS.md)
       // selects the codex dialect, whose instructionTargets[0] becomes the
@@ -1427,7 +1427,7 @@ export default instructionFile({ rules: { r: guidance("a") } });
   });
 
   it("mirror is idempotent — an already-identical target isn't rewritten", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-harness-idem-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-harness-idem-"));
     try {
       writeFileSync(
         join(dir, "CLAUDE.md.spec.ts"),
@@ -1436,7 +1436,7 @@ export default instructionFile({ target: "CLAUDE.md", rules: { r: guidance("c") 
 `,
       );
       writeFileSync(
-        join(dir, ".vigilesrc.json"),
+        join(dir, ".testbudrc.json"),
         JSON.stringify(
           { harnesses: { "claude-code": {}, codex: {} } },
           null,
@@ -1456,7 +1456,7 @@ export default instructionFile({ target: "CLAUDE.md", rules: { r: guidance("c") 
   });
 
   it("compile --harness=bogus fails with an actionable error", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-harness-bogus-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-harness-bogus-"));
     try {
       writeFileSync(
         join(dir, "CLAUDE.md.spec.ts"),
@@ -1477,18 +1477,18 @@ export default instructionFile({ target: "CLAUDE.md", rules: { r: guidance("c") 
 });
 
 // ---------------------------------------------------------------------------
-// vigiles strengthen
+// testbud strengthen
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// vigiles init (was: vigiles setup)
+// testbud init (was: testbud setup)
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles init (full setup)", () => {
+describe("CLI: testbud init (full setup)", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-setup-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-setup-"));
     // Need a package.json for generate types
     writeFileSync(
       join(tmpDir, "package.json"),
@@ -1511,11 +1511,11 @@ describe("CLI: vigiles init (full setup)", () => {
     // Discovery: a non-interactive (agent/CI) run never saw the wizard's
     // "gate vs full" fork, so the summary names `--ci-only` so the flag is findable.
     assert.ok(
-      stdout.includes("npx vigiles init --ci-only"),
+      stdout.includes("npx testbud init --ci-only"),
       "non-interactive setup surfaces the --ci-only alternative",
     );
     assert.ok(existsSync(join(tmpDir, "CLAUDE.md.spec.ts")));
-    assert.ok(existsSync(join(tmpDir, ".vigiles/generated.d.ts")));
+    assert.ok(existsSync(join(tmpDir, ".testbud/generated.d.ts")));
   });
 
   it("should support --target flag", async () => {
@@ -1526,11 +1526,11 @@ describe("CLI: vigiles init (full setup)", () => {
   });
 });
 
-describe("CLI: vigiles init auto-detection", () => {
+describe("CLI: testbud init auto-detection", () => {
   let tmpDir: string;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-detect-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-detect-"));
     writeFileSync(
       join(tmpDir, "package.json"),
       JSON.stringify({ name: "test", scripts: { test: "echo ok" } }),
@@ -1548,7 +1548,7 @@ describe("CLI: vigiles init auto-detection", () => {
   });
 
   it("should detect .cursorrules and suggest sync tool", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-detect-cursor-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-detect-cursor-"));
     writeFileSync(
       join(dir, "package.json"),
       JSON.stringify({ name: "test", scripts: {} }),
@@ -1560,7 +1560,7 @@ describe("CLI: vigiles init auto-detection", () => {
   });
 
   it("should detect .claude directory as Claude Code project", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-detect-claude-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-detect-claude-"));
     writeFileSync(
       join(dir, "package.json"),
       JSON.stringify({ name: "test", scripts: {} }),
@@ -1576,17 +1576,17 @@ describe("CLI: vigiles init auto-detection", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("honors an existing .vigilesrc.json `harness` over auto-detection (dogfood I3)", async () => {
+  it("honors an existing .testbudrc.json `harness` over auto-detection (dogfood I3)", async () => {
     // The repo would auto-detect as Claude Code (a CLAUDE.md), but config
     // already declares codex — re-running init must target codex, not re-detect.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-detect-cfg-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-detect-cfg-"));
     writeFileSync(
       join(dir, "package.json"),
       JSON.stringify({ name: "test", scripts: {} }),
     );
     writeFileSync(join(dir, "CLAUDE.md"), "# Hand-written\n");
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({ harnesses: { codex: {} } }),
     );
     const { stdout } = await run("init --no-plugin", dir);
@@ -1595,9 +1595,9 @@ describe("CLI: vigiles init auto-detection", () => {
   });
 });
 
-describe("CLI: vigiles init — both pillars + workflow", () => {
+describe("CLI: testbud init — both pillars + workflow", () => {
   function freshProject(): string {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-init-pillars-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-init-pillars-"));
     writeFileSync(
       join(dir, "package.json"),
       JSON.stringify({ name: "demo", scripts: {} }),
@@ -1612,17 +1612,17 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       assert.match(stdout, /pillars: lint \+ test/);
       assert.ok(existsSync(join(dir, "CLAUDE.md.spec.ts")), "spec");
       assert.ok(existsSync(join(dir, STARTER)), "harness");
-      const wf = join(dir, ".github/workflows/vigiles.yml");
+      const wf = join(dir, ".github/workflows/testbud.yml");
       assert.ok(existsSync(wf), "workflow");
       const yaml = readFileSync(wf, "utf-8");
-      assert.match(yaml, /uses: zernie\/vigiles@v1/);
-      assert.match(yaml, /npx vigiles test/); // the harness job
+      assert.match(yaml, /uses: zernie\/testbud@v1/);
+      assert.match(yaml, /npx testbud test/); // the harness job
       // The harness test job installs the CC binary (the detected default).
       assert.match(yaml, /npm i -g @anthropic-ai\/claude-code/);
       assert.doesNotMatch(yaml, /@openai\/codex/);
       // A greenfield repo told its harness records exactly that one.
       const cfg = JSON.parse(
-        readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
+        readFileSync(join(dir, ".testbudrc.json"), "utf-8"),
       ) as { harnesses?: Record<string, unknown> };
       assert.deepEqual(Object.keys(cfg.harnesses ?? {}), ["claude-code"]);
     } finally {
@@ -1635,7 +1635,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     try {
       await run("init --harness=codex --no-plugin", dir);
       const yaml = readFileSync(
-        join(dir, ".github/workflows/vigiles.yml"),
+        join(dir, ".github/workflows/testbud.yml"),
         "utf-8",
       );
       assert.match(yaml, /npm i -g @openai\/codex/);
@@ -1687,7 +1687,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     try {
       await run("init --harness=claude,codex --no-plugin", dir);
       const yaml = readFileSync(
-        join(dir, ".github/workflows/vigiles.yml"),
+        join(dir, ".github/workflows/testbud.yml"),
         "utf-8",
       );
       assert.match(yaml, /@anthropic-ai\/claude-code/);
@@ -1701,10 +1701,10 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     const dir = freshProject();
     try {
       await run(`init --test --no-plugin ${HARNESS}`, dir);
-      const wf = join(dir, ".github/workflows/vigiles.yml");
+      const wf = join(dir, ".github/workflows/testbud.yml");
       assert.ok(existsSync(wf), "workflow written");
       const yaml = readFileSync(wf, "utf-8");
-      assert.match(yaml, /npx vigiles test/, "harness job present");
+      assert.match(yaml, /npx testbud test/, "harness job present");
       assert.doesNotMatch(
         yaml,
         /^ {2}lint:/m,
@@ -1715,16 +1715,16 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     }
   });
 
-  it("no package.json: NO harness job (the JS test tier can't resolve vigiles) — lint only (dogfood I1 / Codex review)", async () => {
-    // A non-JS repo has no package.json, so `npx vigiles test` on the starter
-    // harness can't resolve its `vigiles` import — the whole harness job
+  it("no package.json: NO harness job (the JS test tier can't resolve testbud) — lint only (dogfood I1 / Codex review)", async () => {
+    // A non-JS repo has no package.json, so `npx testbud test` on the starter
+    // harness can't resolve its `testbud` import — the whole harness job
     // would fail, not just an install step. So the workflow emits the lint job
     // (needs no toolchain) and NO harness job.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-init-nopkg-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-init-nopkg-"));
     try {
       writeFileSync(join(dir, "CLAUDE.md"), "# proj\n");
       await run("init --no-plugin", dir);
-      const wf = join(dir, ".github/workflows/vigiles.yml");
+      const wf = join(dir, ".github/workflows/testbud.yml");
       assert.ok(existsSync(wf), "workflow written (lint job)");
       const yaml = readFileSync(wf, "utf-8");
       assert.match(
@@ -1734,8 +1734,8 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       );
       assert.doesNotMatch(
         yaml,
-        /npx vigiles test/,
-        "no harness job without a package.json (can't resolve vigiles)",
+        /npx testbud test/,
+        "no harness job without a package.json (can't resolve testbud)",
       );
       assert.doesNotMatch(yaml, /run: npm install/, "no npm install step");
     } finally {
@@ -1747,12 +1747,12 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     // The only pillar is the JS test tier, which can't run without a package.json,
     // so there is no job to emit — writing a bare `jobs:` would be an invalid
     // workflow GitHub rejects. Emit nothing instead.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-init-nopkg-testonly-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-init-nopkg-testonly-"));
     try {
       writeFileSync(join(dir, "CLAUDE.md"), "# proj\n");
       await run("init --test --no-plugin", dir);
       assert.ok(
-        !existsSync(join(dir, ".github/workflows/vigiles.yml")),
+        !existsSync(join(dir, ".github/workflows/testbud.yml")),
         "no workflow when there is no runnable job",
       );
     } finally {
@@ -1771,7 +1771,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       assert.ok(existsSync(join(dir, STARTER)), "harness");
       assert.ok(!existsSync(join(dir, "CLAUDE.md.spec.ts")), "no spec");
       assert.ok(
-        !existsSync(join(dir, ".github/workflows/vigiles.yml")),
+        !existsSync(join(dir, ".github/workflows/testbud.yml")),
         "no workflow",
       );
     } finally {
@@ -1784,7 +1784,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     try {
       await run(`init --test --no-plugin --no-gha ${HARNESS}`, dir);
       const cfg = JSON.parse(
-        readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
+        readFileSync(join(dir, ".testbudrc.json"), "utf-8"),
       ) as { harnesses?: Record<string, unknown>; rules?: unknown };
       assert.deepEqual(
         Object.keys(cfg.harnesses ?? {}),
@@ -1812,19 +1812,19 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     }
   });
 
-  it("--strict: writes the workflow-tier rules to .vigilesrc.json", async () => {
+  it("--strict: writes the workflow-tier rules to .testbudrc.json", async () => {
     const dir = freshProject();
     try {
       await run(`init --lint --strict --no-plugin --no-gha ${HARNESS}`, dir);
       const cfg = JSON.parse(
-        readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
+        readFileSync(join(dir, ".testbudrc.json"), "utf-8"),
       ) as { extends?: string; rules?: Record<string, string> };
       assert.equal(
         cfg.rules?.["untested-skill"],
         "error",
         "workflow rule gated under --strict",
       );
-      assert.equal(cfg.extends, "vigiles:recommended", "structural, by preset");
+      assert.equal(cfg.extends, "testbud:recommended", "structural, by preset");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1835,7 +1835,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     try {
       await run(`init --lint --warn-only --no-plugin --no-gha ${HARNESS}`, dir);
       const cfg = JSON.parse(
-        readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
+        readFileSync(join(dir, ".testbudrc.json"), "utf-8"),
       ) as { rules?: Record<string, string> };
       assert.equal(cfg.rules?.["subagent-tool-contract"], "warn");
     } finally {
@@ -1848,8 +1848,8 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       const stdout = await initLeavesNoTrace("--dry-run");
       // Guards: the preview names the files the real run would write.
       for (const path of [
-        ".vigilesrc.json",
-        ".github/workflows/vigiles.yml",
+        ".testbudrc.json",
+        ".github/workflows/testbud.yml",
         "package.json",
       ])
         assert.ok(stdout.includes(path), `${path}\n${stdout}`);
@@ -1863,34 +1863,34 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       await initLeavesNoTrace("--dry-run", markAdopted);
     });
 
-    it("--full on a file vigiles manages: its recompile is printed, not made", async () => {
+    it("--full on a file testbud manages: its recompile is printed, not made", async () => {
       const stdout = await initLeavesNoTrace("--dry-run --full", markManaged);
       // Guards: a file the real run would overwrite is named, not left out.
       assert.match(stdout, /recompile CLAUDE\.md from its spec/);
     });
 
-    it("a fresh JS repo: the skill links the full run makes after declaring vigiles are printed", async () => {
+    it("a fresh JS repo: the skill links the full run makes after declaring testbud are printed", async () => {
       const stdout = await initLeavesNoTrace("--dry-run");
       // Guards: the full run adds the devDependency first, so it links skills.
-      assert.match(stdout, /link vigiles's shipped skills into/);
+      assert.match(stdout, /link testbud's shipped skills into/);
     });
 
     it("--force on a stale workflow: its rewrite is printed, not made (#797)", async () => {
       const stale = (body: string) => (dir: string) => {
         mkdirSync(join(dir, ".github", "workflows"), { recursive: true });
-        writeFileSync(join(dir, ".github", "workflows", "vigiles.yml"), body);
+        writeFileSync(join(dir, ".github", "workflows", "testbud.yml"), body);
       };
       const renamed =
-        "jobs:\n  v:\n    steps:\n      - run: npx vigiles scan\n"; // vigiles:ignore-cmd (intentional stale fixture)
-      const bare = "jobs:\n  v:\n    steps:\n      - run: npx vigiles\n";
+        "jobs:\n  v:\n    steps:\n      - run: npx testbud scan\n"; // testbud:ignore-cmd (intentional stale fixture)
+      const bare = "jobs:\n  v:\n    steps:\n      - run: npx testbud\n";
       // Guards: the one file --force overwrites is named, with the change.
       assert.match(
         await initLeavesNoTrace("--dry-run --force", stale(renamed)),
-        /rewrite \.github\/workflows\/vigiles\.yml in place: vigiles scan → vigiles audit/,
+        /rewrite \.github\/workflows\/testbud\.yml in place: testbud scan → testbud audit/,
       );
       assert.match(
         await initLeavesNoTrace("--dry-run --force", stale(bare)),
-        /regenerate \.github\/workflows\/vigiles\.yml/,
+        /regenerate \.github\/workflows\/testbud\.yml/,
       );
       // Guards: without --force the run keeps the file, so no rewrite is listed.
       assert.doesNotMatch(
@@ -1911,7 +1911,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       const { exitCode, stderr } = await run("init --report-only", dir);
       assert.notEqual(exitCode, 0);
       assert.match(stderr, /--report-only/);
-      assert.ok(!existsSync(join(dir, ".vigilesrc.json")));
+      assert.ok(!existsSync(join(dir, ".testbudrc.json")));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -1919,11 +1919,11 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
 
   it("gives honest guidance on a non-JS repo (no package.json)", async () => {
     // A Python/Rust repo with a CLAUDE.md but no package.json gets the SAME
-    // next step as a JS repo — `npx vigiles compile` — because the spec host
-    // resolves `vigiles/spec` from the CLI's own install (src/self-resolve.mts).
+    // next step as a JS repo — `npx testbud compile` — because the spec host
+    // resolves `testbud/spec` from the CLI's own install (src/self-resolve.mts).
     // It must NOT be told to create a package.json or run an install: init
     // creates neither, and neither is needed.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-nonjs-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-nonjs-"));
     try {
       writeFileSync(
         join(dir, "CLAUDE.md"),
@@ -1934,7 +1934,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         !existsSync(join(dir, "package.json")),
         "no package.json created",
       );
-      assert.match(stdout, /npx vigiles compile/);
+      assert.match(stdout, /npx testbud compile/);
       // Must NOT tell a non-JS user to bootstrap npm or install anything —
       // both were advice for a limitation that no longer exists.
       assert.ok(
@@ -1959,7 +1959,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     // Deliberately a PYTHON repo (pyproject.toml, a .py file) and deliberately
     // WITHOUT a package.json — adding one to make the fixture work would erase
     // the very condition under test.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-nopkg-e2e-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-nopkg-e2e-"));
     try {
       writeFileSync(
         join(dir, "pyproject.toml"),
@@ -2001,8 +2001,8 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         "init leaves the skill hand-written",
       );
 
-      // THE STEP THAT USED TO FAIL. With no node_modules/vigiles and no
-      // package.json, the spec's `import … from "vigiles/spec"` is served by
+      // THE STEP THAT USED TO FAIL. With no node_modules/testbud and no
+      // package.json, the spec's `import … from "testbud/spec"` is served by
       // the CLI's own install; without that rescue this exits 1.
       const compiled = await run("compile", dir);
       assert.equal(
@@ -2017,7 +2017,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       );
       assert.match(
         readFileSync(join(dir, "AGENTS.md"), "utf-8"),
-        /vigiles:sha256:/,
+        /testbud:sha256:/,
         "compile stamped the integrity header",
       );
 
@@ -2057,11 +2057,11 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       assert.ok(existsSync(join(dir, "CLAUDE.md.spec.ts")), "spec adopted");
       const md = readFileSync(join(dir, "CLAUDE.md"), "utf-8");
       assert.equal(md, "# CLAUDE.md\n\n## Notes\n\nMine.\n", "file untouched");
-      assert.ok(!md.includes("vigiles:sha256"), "not compiled over");
+      assert.ok(!md.includes("testbud:sha256"), "not compiled over");
       // The next step points at the compile the user runs themselves — there is
       // no "install first" caveat any more (the CLI resolves the spec import
       // from its own install), so the only thing gating the compile is consent.
-      assert.match(stdout, /npx vigiles compile/);
+      assert.match(stdout, /npx testbud compile/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -2085,25 +2085,25 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     }
   });
 
-  it("adds vigiles to devDependencies when nothing declares it", async () => {
+  it("adds testbud to devDependencies when nothing declares it", async () => {
     const dir = freshProject();
     try {
       await run(`init --test --no-plugin --no-gha ${HARNESS}`, dir);
       const pkg = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf-8"),
       ) as { devDependencies?: Record<string, string> };
-      assert.ok(pkg.devDependencies?.vigiles, "vigiles in devDependencies");
+      assert.ok(pkg.devDependencies?.testbud, "testbud in devDependencies");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("a full init never edits an existing vigiles declaration (#750)", async () => {
+  it("a full init never edits an existing testbud declaration (#750)", async () => {
     // A version edited beside the lockfile fails `--frozen-lockfile` installs,
     // so every declaration below must survive byte for byte.
     const cases = [
-      { devDependencies: { vigiles: "^60.0.1" } },
-      { dependencies: { vigiles: "github:zernie/vigiles#abc123" } },
+      { devDependencies: { testbud: "^60.0.1" } },
+      { dependencies: { testbud: "github:zernie/testbud#abc123" } },
     ];
     for (const deps of cases) {
       const dir = freshProject();
@@ -2122,7 +2122,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
           JSON.stringify(deps),
         );
         // Guards: a kept spec that is not this CLI's range is named, not silent.
-        assert.match(stdout, /Kept vigiles@\S+ as declared/);
+        assert.match(stdout, /Kept testbud@\S+ as declared/);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -2145,7 +2145,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       assert.ok(spec.includes("Keep me."), "content captured in the spec");
       // The original content is never lost — compile reproduces it (the byte
       // round-trip is proven in src/core/adopt.test.ts; here freshProject has no
-      // resolvable vigiles install so the in-process compile is a no-op).
+      // resolvable testbud install so the in-process compile is a no-op).
       assert.ok(
         readFileSync(join(dir, "CLAUDE.md"), "utf-8").includes("Keep me."),
         "content preserved",
@@ -2220,12 +2220,12 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       const wfDir = join(dir, ".github", "workflows");
       mkdirSync(wfDir, { recursive: true });
       const stale =
-        "name: vigiles\njobs:\n  v:\n    steps:\n      - run: npx vigiles\n";
-      writeFileSync(join(wfDir, "vigiles.yml"), stale);
+        "name: testbud\njobs:\n  v:\n    steps:\n      - run: npx testbud\n";
+      writeFileSync(join(wfDir, "testbud.yml"), stale);
       const { stdout } = await run(`init --no-plugin ${HARNESS}`, dir);
       assert.match(stdout, /STALE/);
       // Not clobbered.
-      assert.equal(readFileSync(join(wfDir, "vigiles.yml"), "utf-8"), stale);
+      assert.equal(readFileSync(join(wfDir, "testbud.yml"), "utf-8"), stale);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -2237,22 +2237,22 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       const wfDir = join(dir, ".github", "workflows");
       mkdirSync(wfDir, { recursive: true });
       // The rename trap: an Action reference (so the bare-API heuristic passes)
-      // PLUS a leftover `npx vigiles scan` step renamed to `audit`. (vigiles:ignore-cmd)
+      // PLUS a leftover `npx testbud scan` step renamed to `audit`. (testbud:ignore-cmd)
       const stale =
-        "name: vigiles\njobs:\n  v:\n    steps:\n" +
-        "      - uses: zernie/vigiles@v1\n" +
-        "      - run: npx vigiles scan\n"; // vigiles:ignore-cmd (intentional stale fixture)
-      writeFileSync(join(wfDir, "vigiles.yml"), stale);
+        "name: testbud\njobs:\n  v:\n    steps:\n" +
+        "      - uses: zernie/testbud@v1\n" +
+        "      - run: npx testbud scan\n"; // testbud:ignore-cmd (intentional stale fixture)
+      writeFileSync(join(wfDir, "testbud.yml"), stale);
       const { stdout } = await run(`init --no-plugin ${HARNESS}`, dir);
       assert.match(stdout, /STALE/);
-      assert.match(stdout, /vigiles scan/);
-      assert.match(stdout, /vigiles audit/);
+      assert.match(stdout, /testbud scan/);
+      assert.match(stdout, /testbud audit/);
       assert.ok(
         !/already exists \(up to date\)/.test(stdout),
         "must not claim the stale workflow is up to date",
       );
       // Not clobbered — we warn, we don't rewrite.
-      assert.equal(readFileSync(join(wfDir, "vigiles.yml"), "utf-8"), stale);
+      assert.equal(readFileSync(join(wfDir, "testbud.yml"), "utf-8"), stale);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -2264,15 +2264,15 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
       const wfDir = join(dir, ".github", "workflows");
       mkdirSync(wfDir, { recursive: true });
       const stale =
-        "name: vigiles\njobs:\n  v:\n    steps:\n" +
+        "name: testbud\njobs:\n  v:\n    steps:\n" +
         "      - uses: actions/checkout@v4\n" +
-        "      - run: npx vigiles scan\n"; // vigiles:ignore-cmd (intentional stale fixture)
-      writeFileSync(join(wfDir, "vigiles.yml"), stale);
+        "      - run: npx testbud scan\n"; // testbud:ignore-cmd (intentional stale fixture)
+      writeFileSync(join(wfDir, "testbud.yml"), stale);
       const { stdout } = await run(`init --no-plugin --force ${HARNESS}`, dir);
       assert.match(stdout, /Rewrote/);
-      const after = readFileSync(join(wfDir, "vigiles.yml"), "utf-8");
-      assert.ok(after.includes("npx vigiles audit"), "scan → audit");
-      assert.ok(!after.includes("vigiles scan"), "no stale scan left");
+      const after = readFileSync(join(wfDir, "testbud.yml"), "utf-8");
+      assert.ok(after.includes("npx testbud audit"), "scan → audit");
+      assert.ok(!after.includes("testbud scan"), "no stale scan left");
       // Surgical: the rest of the user's workflow is preserved.
       assert.ok(after.includes("actions/checkout@v4"));
     } finally {
@@ -2281,7 +2281,7 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
   });
 });
 
-describe("CLI: vigiles --version", () => {
+describe("CLI: testbud --version", () => {
   it("prints a version number, not the help banner", async () => {
     const { stdout, exitCode } = await run("--version", process.cwd());
     assert.equal(exitCode, 0);
@@ -2315,16 +2315,16 @@ describe("CLI: installation smoke test (deterministic)", () => {
   }
 
   it("Claude Code todo app: spec + types + devDep, vendors NOTHING", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-smoke-cc-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-smoke-cc-"));
     try {
-      // A realistic Claude Code project: deps (stale vigiles pin), an existing
+      // A realistic Claude Code project: deps (stale testbud pin), an existing
       // hand-written CLAUDE.md, and a .claude/ dir + a hook + a skill surface.
       writeFileSync(
         join(dir, "package.json"),
         JSON.stringify({
           name: "todo-app",
           scripts: { test: "echo ok", build: "tsc" },
-          dependencies: { vigiles: "github:zernie/vigiles#stale" },
+          dependencies: { testbud: "github:zernie/testbud#stale" },
         }),
       );
       writeFileSync(
@@ -2352,13 +2352,13 @@ describe("CLI: installation smoke test (deterministic)", () => {
         ),
         "CLAUDE.md content preserved",
       );
-      assert.ok(existsSync(join(dir, ".vigiles/generated.d.ts")), "types");
+      assert.ok(existsSync(join(dir, ".testbud/generated.d.ts")), "types");
 
       // Dep: the existing pin is kept where it is (#750), never rewritten.
       const pkg = JSON.parse(
         readFileSync(join(dir, "package.json"), "utf-8"),
       ) as { dependencies?: Record<string, string> };
-      assert.equal(pkg.dependencies?.vigiles, "github:zernie/vigiles#stale");
+      assert.equal(pkg.dependencies?.testbud, "github:zernie/testbud#stale");
 
       // The negative: nothing vendored into the working tree.
       assertNoVendoring(dir);
@@ -2368,7 +2368,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
   });
 
   it("Codex todo app: scaffolds an AGENTS.md spec, no CLAUDE.md, no vendoring", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-smoke-codex-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-smoke-codex-"));
     try {
       writeFileSync(
         join(dir, "package.json"),
@@ -2392,7 +2392,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
       // The harness is recorded in project config so compile/lint select it
       // deterministically instead of sniffing the cwd.
       const cfg = JSON.parse(
-        readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
+        readFileSync(join(dir, ".testbudrc.json"), "utf-8"),
       ) as { harnesses?: Record<string, unknown> };
       assert.deepEqual(Object.keys(cfg.harnesses ?? {}), ["codex"]);
       assertNoVendoring(dir);
@@ -2402,7 +2402,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
   });
 
   it("Claude + Codex todo app: a spec for each, still no vendoring", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-smoke-both-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-smoke-both-"));
     try {
       writeFileSync(
         join(dir, "package.json"),
@@ -2417,7 +2417,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
       assert.ok(existsSync(join(dir, "AGENTS.md.spec.ts")), "AGENTS spec");
       // Both declared harnesses recorded as the supported set (canonical names).
       const cfg = JSON.parse(
-        readFileSync(join(dir, ".vigilesrc.json"), "utf-8"),
+        readFileSync(join(dir, ".testbudrc.json"), "utf-8"),
       ) as { harnesses?: Record<string, unknown> };
       assert.deepEqual(Object.keys(cfg.harnesses ?? {}), [
         "claude-code",
@@ -2430,7 +2430,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
   });
 
   it("AGENTS.md symlinked to CLAUDE.md: ONE spec, not two (no hash collision)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-smoke-symlink-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-smoke-symlink-"));
     try {
       writeFileSync(
         join(dir, "package.json"),
@@ -2458,7 +2458,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
   });
 
   it("Ruler project: redirects the spec into .ruler/ (no root CLAUDE.md collision)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-smoke-ruler-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-smoke-ruler-"));
     try {
       writeFileSync(
         join(dir, "package.json"),
@@ -2488,7 +2488,7 @@ describe("CLI: installation smoke test (deterministic)", () => {
   });
 
   it("CLAUDE.md/AGENTS.md byte-identical (synced): ONE spec for CLAUDE.md", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-smoke-synced-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-smoke-synced-"));
     try {
       writeFileSync(
         join(dir, "package.json"),
@@ -2517,9 +2517,9 @@ const RunDoc = z.object({
   files: z.array(z.object({ file: z.string(), outcome: z.string() })),
 });
 
-describe("CLI: vigiles test — skips are loud and gateable", () => {
+describe("CLI: testbud test — skips are loud and gateable", () => {
   it("reports SKIPPED + passes by default; --no-skip fails on a skip", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-test-skip-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-test-skip-"));
     try {
       writeFileSync(join(dir, "s.harness.mjs"), "process.exit(77);\n"); // skip
       writeFileSync(join(dir, "p.harness.mjs"), "process.exit(0);\n"); // pass
@@ -2541,14 +2541,14 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("--json: stdout is one JSON document even on a red run; human lines go to stderr", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-test-json-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-test-json-"));
     try {
       writeFileSync(join(dir, "p.harness.mjs"), "console.log('noise');\n");
       writeFileSync(join(dir, "s.harness.mjs"), "process.exit(77);\n");
       writeFileSync(join(dir, "f.harness.mjs"), "process.exit(3);\n");
       writeFileSync(
         join(dir, "n.harness.mjs"),
-        'import "vigiles-no-such-package-xyz";\n',
+        'import "testbud-no-such-package-xyz";\n',
       );
       const r = await run(
         "test --json p.harness.mjs s.harness.mjs f.harness.mjs n.harness.mjs",
@@ -2576,10 +2576,10 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("--json: a named file an exclude matches gets its note on stderr, not stdout", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-test-json-excl-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-test-json-excl-"));
     try {
       mkdirSync(join(dir, "vendored"));
-      writeFileSync(join(dir, ".vigilesrc.json"), '{"exclude":["vendored"]}');
+      writeFileSync(join(dir, ".testbudrc.json"), '{"exclude":["vendored"]}');
       writeFileSync(
         join(dir, "vendored", "t.harness.mjs"),
         "process.exit(0);\n",
@@ -2595,7 +2595,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("--json: a red run's document bigger than a pipe buffer arrives whole", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-test-json-big-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-test-json-big-"));
     try {
       // ~120 KB of document: long paths, every script failing, so the run
       // exits 1 right after writing it. The path stays under macOS's 1024-byte
@@ -2627,7 +2627,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   }, 120_000);
 
   it("--json-out writes the document to a file and leaves stdout human; no flag prints no JSON", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-test-json-out-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-test-json-out-"));
     try {
       writeFileSync(join(dir, "p.harness.mjs"), "process.exit(0);\n");
       const r = await run("test --json-out=out/r.json p.harness.mjs", dir);
@@ -2649,10 +2649,10 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("eval: a DESCRIPTION is run through the entry, and an unmigrated file is told what to do", async () => {
-    // Re-probing the product, not the unit: `vigiles eval` has to interpose
+    // Re-probing the product, not the unit: `testbud eval` has to interpose
     // `dist/eval-program.js`. Without it the eval file becomes the program again
     // and every migrated file refuses itself — the defect in a new place.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-desc-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-desc-"));
     const distTest = JSON.stringify(
       resolve(import.meta.dirname, "..", "dist", "entries/index.js"),
     );
@@ -2681,7 +2681,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("--min fails loudly when fewer evals ran than required (never a silent 0)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-min-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-min-"));
     try {
       // A real (minimal) eval file: it DESCRIBES a measurement and skips, so no
       // model is touched. `process.exit(0)` in the module body used to stand in
@@ -2710,7 +2710,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("--min counts scripts that RAN: not files matched (#243), not declared skips (#256)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-min-ran-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-min-ran-"));
     try {
       writeFileSync(join(dir, "a.harness.mjs"), "process.exit(0);\n");
       writeFileSync(join(dir, "b.harness.mjs"), "process.exit(77);\n");
@@ -2737,12 +2737,12 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
 
   // #197: an empty match is a failure, as in Jest/Vitest (`--passWithNoTests`) and
   // pytest (exit 5). There is no flag to pass an empty run: a person who wants
-  // one does not call `vigiles test`. `--min=0` stays what it already was — the
+  // one does not call `testbud test`. `--min=0` stays what it already was — the
   // floor spelled out as zero.
   for (const kind of ["test", "eval"] as const) {
     const ext = kind === "test" ? "harness" : "eval";
     it(`${kind}: a run that matches no file fails and names what it looked for (#197)`, async () => {
-      const dir = mkdtempSync(join(tmpdir(), `vigiles-empty-${kind}-`));
+      const dir = mkdtempSync(join(tmpdir(), `testbud-empty-${kind}-`));
       try {
         // Nothing named: bare discovery found nothing. This used to print
         // "No ... files found." and exit 0 — a green check that ran nothing.
@@ -2767,7 +2767,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   }
 
   it("test: bare discovery that finds a harness still runs it (the empty-match failure is only for nothing)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-nonempty-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-nonempty-"));
     try {
       writeFileSync(join(dir, "a.harness.mjs"), "process.exit(0);\n");
       const r = await run("test", dir);
@@ -2779,17 +2779,17 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("init writes the eval gate as `eval --check --min=0`, green on a repo with no eval yet (#197)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-init-noeval-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-init-noeval-"));
     try {
       writeFileSync(join(dir, "package.json"), '{"name":"x"}');
       writeFileSync(join(dir, "CLAUDE.md"), "# proj\n");
       await run("init --no-plugin", dir);
       const yaml = readFileSync(
-        join(dir, ".github/workflows/vigiles.yml"),
+        join(dir, ".github/workflows/testbud.yml"),
         "utf-8",
       );
       assert.match(yaml, /^ {2}eval-check:/m, "the eval job is scaffolded");
-      assert.match(yaml, /- run: npx vigiles eval --check --min=0\n/);
+      assert.match(yaml, /- run: npx testbud eval --check --min=0\n/);
       assert.match(yaml, /--min=0` is deliberate/, "the file says why");
       // Without --min=0 the same step is red on this repo, and with it, green.
       assert.equal((await run("eval --check", dir)).exitCode, 1);
@@ -2800,7 +2800,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("eval lock flags: mutual-exclusion, and --check with no committed lock fails (#197)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-lock-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-lock-"));
     try {
       // --check + --update is a usage error (exit 2).
       const both = await run("eval --check --update", dir);
@@ -2830,14 +2830,14 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
       const unlocked = await run("eval --check", dir);
       assert.equal(unlocked.exitCode, 1, unlocked.stdout + unlocked.stderr);
       assert.match(unlocked.stderr, /2 eval file\(s\) have no recorded result/);
-      assert.match(unlocked.stderr, /vigiles eval --update.*commit/s);
+      assert.match(unlocked.stderr, /testbud eval --update.*commit/s);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
   it("eval lock e2e: --update writes a lock, --check replays green, an input change goes red", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-locke2e-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-locke2e-"));
     try {
       // A real eval file run by the built CLI, but MODEL-FREE: it DESCRIBES a
       // trigger-rate eval and hands it a fake `evalDriver`, so the whole
@@ -2872,7 +2872,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
       );
       const lockFile = join(
         dir,
-        ".vigiles",
+        ".testbud",
         "eval-locks",
         "e2e-eval.lock.json",
       );
@@ -2902,7 +2902,7 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
   });
 
   it("eval-lock-nudge hook: self-gated, non-blocking PostToolUse reminder", () => {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-nudge-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-nudge-"));
     try {
       const event = JSON.stringify({
         tool_name: "Edit",
@@ -2929,9 +2929,9 @@ describe("CLI: vigiles test — skips are loud and gateable", () => {
       assert.equal(cold.stdout.trim(), "");
 
       // Commit a lock → a SKILL.md edit now injects a non-blocking nudge.
-      mkdirSync(join(dir, ".vigiles", "eval-locks"), { recursive: true });
+      mkdirSync(join(dir, ".testbud", "eval-locks"), { recursive: true });
       writeFileSync(
-        join(dir, ".vigiles", "eval-locks", "x.lock.json"),
+        join(dir, ".testbud", "eval-locks", "x.lock.json"),
         '{"version":1,"name":"x"}',
       );
       const warm = runHook(event);
@@ -2966,7 +2966,7 @@ describe("E2E: fixture project adoption", () => {
 
   before(() => {
     // Copy fixture to a temp dir so tests don't pollute it
-    workDir = mkdtempSync(join(tmpdir(), "vigiles-e2e-"));
+    workDir = mkdtempSync(join(tmpdir(), "testbud-e2e-"));
     execSync(`cp -r ${FIXTURE}/* ${workDir}/`, { stdio: "pipe" });
   });
 
@@ -2984,11 +2984,11 @@ describe("E2E: fixture project adoption", () => {
     );
   });
 
-  it("lint detects CLAUDE.md has no vigiles hash", async () => {
+  it("lint detects CLAUDE.md has no testbud hash", async () => {
     const { stdout } = await run("lint", workDir);
     // Hand-written CLAUDE.md has no hash — should report it
     assert.ok(
-      stdout.includes("no vigiles hash") ||
+      stdout.includes("no testbud hash") ||
         stdout.includes("require-instructions-spec") ||
         stdout.includes("Verifying"),
     );
@@ -2997,7 +2997,7 @@ describe("E2E: fixture project adoption", () => {
   it("generate types works in fixture project", async () => {
     const { exitCode } = await run("generate types", workDir);
     assert.equal(exitCode, 0);
-    assert.ok(existsSync(join(workDir, ".vigiles/generated.d.ts")));
+    assert.ok(existsSync(join(workDir, ".testbud/generated.d.ts")));
   });
 
   it("full flow: write spec → compile → lint passes", async () => {
@@ -3007,7 +3007,7 @@ describe("E2E: fixture project adoption", () => {
     if (existsSync(mdPath)) rmSync(mdPath);
     if (existsSync(specPath)) rmSync(specPath);
 
-    // Write a spec that imports from vigiles dist (not node_modules)
+    // Write a spec that imports from testbud dist (not node_modules)
     const specSrc = resolve(process.cwd(), "dist", "core", "spec.js");
     writeFileSync(
       specPath,
@@ -3024,9 +3024,9 @@ export default instructionFile({
     assert.equal(compileResult.exitCode, 0, compileResult.stdout);
     assert.ok(existsSync(mdPath));
 
-    // Compiled file should have vigiles hash
+    // Compiled file should have testbud hash
     const content = readFileSync(mdPath, "utf-8");
-    assert.ok(content.includes("<!-- vigiles:sha256:"));
+    assert.ok(content.includes("<!-- testbud:sha256:"));
 
     // Audit should pass (hash valid, spec exists)
     const lintResult = await run("lint", workDir);
@@ -3043,7 +3043,7 @@ export default instructionFile({
 
 describe("CLI: markdown-mode file/cmd verification", () => {
   function scaffold(claudeMd: string): string {
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-mdref-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-mdref-"));
     writeFileSync(
       join(dir, "package.json"),
       JSON.stringify({ name: "t", scripts: { build: "tsc" } }),
@@ -3056,7 +3056,7 @@ describe("CLI: markdown-mode file/cmd verification", () => {
 
   it("passes when inline file/cmd references resolve", async () => {
     const dir = scaffold(
-      `# P\n\nSee <!-- vigiles:file src/real.ts --> and run <!-- vigiles:cmd "npm run build" -->.\n`,
+      `# P\n\nSee <!-- testbud:file src/real.ts --> and run <!-- testbud:cmd "npm run build" -->.\n`,
     );
     try {
       const { exitCode } = await run("lint CLAUDE.md", dir);
@@ -3067,7 +3067,7 @@ describe("CLI: markdown-mode file/cmd verification", () => {
   });
 
   it("fails (exit 2) on a stale inline file reference", async () => {
-    const dir = scaffold(`# P\n\n<!-- vigiles:file src/GONE.ts -->\n`);
+    const dir = scaffold(`# P\n\n<!-- testbud:file src/GONE.ts -->\n`);
     try {
       const { stdout, exitCode } = await run("lint CLAUDE.md", dir);
       assert.equal(exitCode, 2);
@@ -3078,7 +3078,7 @@ describe("CLI: markdown-mode file/cmd verification", () => {
   });
 
   it("fails (exit 2) on a stale inline command reference", async () => {
-    const dir = scaffold(`# P\n\n<!-- vigiles:cmd "npm run ghost" -->\n`);
+    const dir = scaffold(`# P\n\n<!-- testbud:cmd "npm run ghost" -->\n`);
     try {
       const { stdout, exitCode } = await run("lint CLAUDE.md", dir);
       assert.equal(exitCode, 2);
@@ -3089,12 +3089,12 @@ describe("CLI: markdown-mode file/cmd verification", () => {
   });
 
   it("ignores file/cmd lists declared in frontmatter (mode disabled, inert)", async () => {
-    // Frontmatter mode is disabled, so `vigiles: files/commands` lists are inert:
-    // a missing file + bad script in a `vigiles:` block must NOT fail lint. (The
-    // inline `<!-- vigiles:cmd -->` form above stays active — that's the kept
+    // Frontmatter mode is disabled, so `testbud: files/commands` lists are inert:
+    // a missing file + bad script in a `testbud:` block must NOT fail lint. (The
+    // inline `<!-- testbud:cmd -->` form above stays active — that's the kept
     // zero-TS on-ramp.)
     const dir = scaffold(
-      `---\nvigiles:\n  files:\n    - src/real.ts\n    - src/MISSING.ts\n  commands:\n    - npm run build\n    - npm run ghost\n---\n\n# P\n`,
+      `---\ntestbud:\n  files:\n    - src/real.ts\n    - src/MISSING.ts\n  commands:\n    - npm run build\n    - npm run ghost\n---\n\n# P\n`,
     );
     try {
       const { stdout, exitCode } = await run("lint CLAUDE.md", dir);
@@ -3112,17 +3112,17 @@ describe("CLI: markdown-mode file/cmd verification", () => {
 });
 
 // ---------------------------------------------------------------------------
-// vigiles eject — un-manage a compiled file back to plain markdown
+// testbud eject — un-manage a compiled file back to plain markdown
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles eject", () => {
+describe("CLI: testbud eject", () => {
   let tmpDir: string;
   const HEADER =
-    "<!-- vigiles:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->";
+    "<!-- testbud:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->";
   const compiled = `${HEADER}\n\n# CLAUDE.md\n\nSome guidance.\n`;
 
   before(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), "vigiles-cli-eject-"));
+    tmpDir = mkdtempSync(join(tmpdir(), "testbud-cli-eject-"));
   });
   after(() => {
     rmSync(tmpDir, { recursive: true, force: true });
@@ -3135,9 +3135,9 @@ describe("CLI: vigiles eject", () => {
     assert.equal(exitCode, 0);
     assert.ok(stdout.includes("Ejected CLAUDE.md"));
     const out = readFileSync(join(tmpDir, "CLAUDE.md"), "utf-8");
-    assert.ok(!out.includes("vigiles:sha256"), "header stripped");
+    assert.ok(!out.includes("testbud:sha256"), "header stripped");
     assert.ok(
-      out.includes("<!-- vigiles-disable require-instructions-spec -->"),
+      out.includes("<!-- testbud-disable require-instructions-spec -->"),
       "marker added",
     );
     assert.ok(out.includes("# CLAUDE.md"), "body preserved");
@@ -3174,12 +3174,12 @@ describe("CLI: vigiles eject", () => {
   // from CLAUDE.md.spec.ts; their headers both name it. Ejecting EITHER one while
   // the OTHER is still managed must keep the shared spec (or the other orphans).
   function multiTargetDir(): string {
-    const d = mkdtempSync(join(tmpdir(), "vigiles-eject-shared-"));
+    const d = mkdtempSync(join(tmpdir(), "testbud-eject-shared-"));
     writeFileSync(join(d, "CLAUDE.md.spec.ts"), "export default {}\n");
     for (const f of ["CLAUDE.md", "AGENTS.md"]) {
       writeFileSync(
         join(d, f),
-        `<!-- vigiles:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->\n\n# ${f}\n\nShared.\n`,
+        `<!-- testbud:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->\n\n# ${f}\n\nShared.\n`,
       );
     }
     return d;
@@ -3217,12 +3217,12 @@ describe("CLI: vigiles eject", () => {
   it("refuses to delete a forged out-of-spec target named in the header", async () => {
     // A hand-edited/forged header points `compiled from` at a non-spec file.
     // eject must NOT delete it (path-safety) — only a .spec.ts inside the project.
-    const d = mkdtempSync(join(tmpdir(), "vigiles-eject-forged-"));
+    const d = mkdtempSync(join(tmpdir(), "testbud-eject-forged-"));
     try {
       writeFileSync(join(d, "package.json"), '{"name":"victim"}\n');
       writeFileSync(
         join(d, "CLAUDE.md"),
-        "<!-- vigiles:sha256:deadbeef compiled from package.json -->\n\n# CLAUDE.md\n\nx.\n",
+        "<!-- testbud:sha256:deadbeef compiled from package.json -->\n\n# CLAUDE.md\n\nx.\n",
       );
       const { stdout, exitCode } = await run("eject CLAUDE.md", d);
       assert.equal(exitCode, 0);
@@ -3254,17 +3254,17 @@ describe("CLI: vigiles eject", () => {
     // `target: ["CLAUDE.md", "docs/AGENTS.md"]` — the secondary lives in a subdir.
     // Ejecting the root file must scan the whole tree (not just its own dir) so it
     // doesn't orphan docs/AGENTS.md by deleting the shared spec.
-    const dir = mkdtempSync(join(tmpdir(), "vigiles-eject-subdir-"));
+    const dir = mkdtempSync(join(tmpdir(), "testbud-eject-subdir-"));
     try {
       writeFileSync(join(dir, "CLAUDE.md.spec.ts"), "export default {}\n");
       writeFileSync(
         join(dir, "CLAUDE.md"),
-        "<!-- vigiles:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->\n\n# CLAUDE.md\n",
+        "<!-- testbud:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->\n\n# CLAUDE.md\n",
       );
       mkdirSync(join(dir, "docs"), { recursive: true });
       writeFileSync(
         join(dir, "docs", "AGENTS.md"),
-        "<!-- vigiles:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->\n\n# AGENTS.md\n",
+        "<!-- testbud:sha256:deadbeef compiled from CLAUDE.md.spec.ts -->\n\n# AGENTS.md\n",
       );
       const { exitCode } = await run("eject CLAUDE.md", dir);
       assert.equal(exitCode, 0);
@@ -3284,13 +3284,13 @@ describe("CLI: vigiles eject", () => {
 });
 
 // ---------------------------------------------------------------------------
-// vigiles lint — directory args + --strict gating of structural rules
+// testbud lint — directory args + --strict gating of structural rules
 // ---------------------------------------------------------------------------
 
-describe("CLI: vigiles lint directory arg + strict gating", () => {
+describe("CLI: testbud lint directory arg + strict gating", () => {
   let dir: string;
   before(() => {
-    dir = mkdtempSync(join(tmpdir(), "vigiles-lint-strict-"));
+    dir = mkdtempSync(join(tmpdir(), "testbud-lint-strict-"));
     mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
     writeFileSync(
       join(dir, ".claude-plugin", "plugin.json"),
@@ -3299,7 +3299,7 @@ describe("CLI: vigiles lint directory arg + strict gating", () => {
     mkdirSync(join(dir, "agents"), { recursive: true });
     // The strict config init --strict now writes: structural rules gate.
     writeFileSync(
-      join(dir, ".vigilesrc.json"),
+      join(dir, ".testbudrc.json"),
       JSON.stringify({
         rules: {
           "subagent-tool-contract": "error",

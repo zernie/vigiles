@@ -5,9 +5,9 @@ model: sonnet
 tools: Read, Edit, Bash, Grep
 ---
 
-<!-- vigiles:sha256:74ba542fae1b081c compiled from examples/railway/fixer.md.spec.ts -->
+<!-- testbud:sha256:07c83a721d640d13 compiled from examples/railway/fixer.md.spec.ts -->
 
-<!-- vigiles:purity:unrestricted -->
+<!-- testbud:purity:unrestricted -->
 
 You receive a failing step's error payload (findings or logs)
 and fix the underlying issue. Re-run `npm test` before reporting success.
@@ -19,12 +19,12 @@ Finish your turn with exactly one fenced block — success or error — matching
 
 On success:
 
-```vigiles:ok
+```testbud:ok
 { "files": string[], "summary": string }
 ```
 
 On error:
 
-```vigiles:err
+```testbud:err
 { "reason": string, "retryable": boolean }
 ```

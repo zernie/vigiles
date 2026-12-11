@@ -159,10 +159,10 @@ describe("the changes job is wired to the action, not to a hand-rolled rule", ()
 // The actual diff of PR #167, the change that exposed the missing filter.
 const PR167 = [
   ".github/workflows/ci.yml",
-  ".vigiles/generated.d.ts",
+  ".testbud/generated.d.ts",
   "CLAUDE.md",
   "CLAUDE.md.spec.ts",
-  "docs/what-vigiles-catches.md",
+  "docs/what-testbud-catches.md",
   "docs/rules/doc-refs.md",
   "docs/verifying-instruction-files.md",
   "src/cli.test.ts",
@@ -493,7 +493,7 @@ describe("no root test depends on a file under site/ (#219)", () => {
       false,
     ],
   ])("%s", (_name, source, expected) => {
-    const f = join(tmpdir(), `vigiles-guard-${String(Math.random())}.ts`);
+    const f = join(tmpdir(), `testbud-guard-${String(Math.random())}.ts`);
     writeFileSync(f, source);
     try {
       expect(dependsOnSite(f)).toBe(expected);

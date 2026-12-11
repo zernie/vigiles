@@ -1,6 +1,6 @@
 # Verifying your instruction files
 
-**`vigiles lint` checks every reference in your CLAUDE.md against reality.** A dead file path, a missing script, a renamed symbol, or a linter rule that doesn't exist (or exists but is disabled) is caught before the agent trusts a stale claim and acts on it.
+**`testbud lint` checks every reference in your CLAUDE.md against reality.** A dead file path, a missing script, a renamed symbol, or a linter rule that doesn't exist (or exists but is disabled) is caught before the agent trusts a stale claim and acts on it.
 
 > The [README](../README.md) has the 30-second pitch. This is the full guide. For the testing layer, see [Testing your harness](harness-testing.md).
 
@@ -13,16 +13,16 @@
 Add a comment to your existing CLAUDE.md and lint it:
 
 ```md
-<!-- vigiles:enforce eslint/no-console "Route output through logger.ts" -->
+<!-- testbud:enforce eslint/no-console "Route output through logger.ts" -->
 ```
 
 ```bash
-npx vigiles lint CLAUDE.md
+npx testbud lint CLAUDE.md
 ```
 
-Each rule is checked against your real linter config. Typos get closest-match suggestions. Disabled rules are flagged. `vigiles lint` enforces them in CI. Zero install commitment, zero new files.
+Each rule is checked against your real linter config. Typos get closest-match suggestions. Disabled rules are flagged. `testbud lint` enforces them in CI. Zero install commitment, zero new files.
 
-> **Want editor autocomplete?** Move the rules into a `vigiles:` YAML frontmatter block. `init` already generated the schema, so your editor's YAML language server autocompletes rule names and squiggles typos at edit time, no TypeScript required. [Frontmatter mode](#frontmatter-mode-parked) is parked: `lint` currently ignores such a block.
+> **Want editor autocomplete?** Move the rules into a `testbud:` YAML frontmatter block. `init` already generated the schema, so your editor's YAML language server autocompletes rule names and squiggles typos at edit time, no TypeScript required. [Frontmatter mode](#frontmatter-mode-parked) is parked: `lint` currently ignores such a block.
 
 Under GitHub Actions `lint` emits `::error` annotations, and it exits code 2 on any failed rule, so CI fails fast.
 
@@ -30,14 +30,14 @@ Markdown mode is one of **two on-ramps**, and each adds value without requiring 
 
 | On-ramp            | Where rules live                            | Build step        | When                                             |
 | ------------------ | ------------------------------------------- | ----------------- | ------------------------------------------------ |
-| **Plain markdown** | `<!-- vigiles:enforce ... -->` in the prose | none              | Try a rule on any `CLAUDE.md`, zero ceremony     |
-| **Typed spec**     | `CLAUDE.md.spec.ts` → compiled markdown     | `vigiles compile` | You want compiler-grade guarantees + enforcement |
+| **Plain markdown** | `<!-- testbud:enforce ... -->` in the prose | none              | Try a rule on any `CLAUDE.md`, zero ceremony     |
+| **Typed spec**     | `CLAUDE.md.spec.ts` → compiled markdown     | `testbud compile` | You want compiler-grade guarantees + enforcement |
 
-The markdown you edit stays the source of truth. The [typed spec](spec-format.md) is an optional authoring layer for full type checking, programmatic rule composition and `generate types`. Your agent writes the spec, and `vigiles eject` hands it back to plain markdown anytime, so graduating to a spec is never a one-way door.
+The markdown you edit stays the source of truth. The [typed spec](spec-format.md) is an optional authoring layer for full type checking, programmatic rule composition and `generate types`. Your agent writes the spec, and `testbud eject` hands it back to plain markdown anytime, so graduating to a spec is never a one-way door.
 
 #### What it does _not_ do (vs a typed spec)
 
-- **No edit-time type safety.** A `.spec.ts` gets editor squiggles because rules are a type union. Inline strings surface typos only at `vigiles lint` time (still before CI).
+- **No edit-time type safety.** A `.spec.ts` gets editor squiggles because rules are a type union. Inline strings surface typos only at `testbud lint` time (still before CI).
 - **No programmatic composition**: each comment stands alone.
 - **No NCD duplicate detection**: that runs on spec-mode files.
 
@@ -52,20 +52,20 @@ Inline marks are checked in **every** instruction file, hand-written or spec-man
 When a dozen inline rules start crowding the prose:
 
 ```bash
-npx vigiles init --target=CLAUDE.md
+npx testbud init --target=CLAUDE.md
 ```
 
-That scaffolds a `CLAUDE.md.spec.ts` beside your `CLAUDE.md`. Copy the enforce rules into the `rules:` block, delete the inline comments, and run `vigiles compile`, the markdown is rebuilt with a `sha256` header, and future edits flow through the spec. `vigiles eject` reverses it anytime.
+That scaffolds a `CLAUDE.md.spec.ts` beside your `CLAUDE.md`. Copy the enforce rules into the `rules:` block, delete the inline comments, and run `testbud compile`, the markdown is rebuilt with a `sha256` header, and future edits flow through the spec. `testbud eject` reverses it anytime.
 
 #### `require-instructions-spec`
 
-The built-in [`require-instructions-spec`](rules/require-instructions-spec.md) rule asks for a `.spec.ts` sibling for every `CLAUDE.md` / `AGENTS.md`. It is **narrow**: only a `.spec.ts` satisfies it. Inline `<!-- vigiles:enforce -->` comments and `vigiles:` frontmatter are still valid plain-markdown on-ramps, but they do **not** satisfy `require-instructions-spec`. The rule is off by default, so a markdown-mode repo with no config never sees it. `vigiles:recommended` turns it on at `error`. A markdown-mode repo that extends the preset turns the rule off for the files it keeps in markdown, per folder with an [`overrides`](configuration.md#overrides) entry, or for the whole repository with `"rules": { "require-instructions-spec": "off" }`, or puts `<!-- vigiles-disable require-instructions-spec -->` at the top of one file.
+The built-in [`require-instructions-spec`](rules/require-instructions-spec.md) rule asks for a `.spec.ts` sibling for every `CLAUDE.md` / `AGENTS.md`. It is **narrow**: only a `.spec.ts` satisfies it. Inline `<!-- testbud:enforce -->` comments and `testbud:` frontmatter are still valid plain-markdown on-ramps, but they do **not** satisfy `require-instructions-spec`. The rule is off by default, so a markdown-mode repo with no config never sees it. `testbud:recommended` turns it on at `error`. A markdown-mode repo that extends the preset turns the rule off for the files it keeps in markdown, per folder with an [`overrides`](configuration.md#overrides) entry, or for the whole repository with `"rules": { "require-instructions-spec": "off" }`, or puts `<!-- testbud-disable require-instructions-spec -->` at the top of one file.
 
 ### Typed spec: the default
 
 **You rarely hand-write one.** The `edit-spec` and `strengthen` skills write and update the spec from a plain-English ask. A hook recompiles it on save. The spec is what `init` sets up, and the agent manages it, not a chore. The deeper **compiler-grade guarantees** are gradual and opt-in, like TypeScript's `strict`, [why opt-in?](faq.md#why-are-the-strongest-guarantees-opt-in-not-the-default)
 
-**Markdown mode is not a lesser tier for verification.** It squiggles rule typos at edit time (via the YAML schema `init` generates). Its [inline marks](#inline-marks), `vigiles:file`, `vigiles:cmd`, `vigiles:symbol`, `vigiles:enforce`, `vigiles:mcp`, verify file paths, scripts, symbols, and linter rules woven into the prose, exactly like the spec. If you have one instruction file and don't need to generate or share rules, stay in markdown. You give up nothing on reference verification.
+**Markdown mode is not a lesser tier for verification.** It squiggles rule typos at edit time (via the YAML schema `init` generates). Its [inline marks](#inline-marks), `testbud:file`, `testbud:cmd`, `testbud:symbol`, `testbud:enforce`, `testbud:mcp`, verify file paths, scripts, symbols, and linter rules woven into the prose, exactly like the spec. If you have one instruction file and don't need to generate or share rules, stay in markdown. You give up nothing on reference verification.
 
 **A typed spec adds one thing markdown can't: rules and instructions become composable, type-checked code.**
 
@@ -77,7 +77,7 @@ The spec is the default, and the clear choice once you're standardizing rules ac
 
 ```typescript
 // CLAUDE.md.spec.ts
-import { instructionFile, enforce, guidance, file, prose } from "vigiles/spec";
+import { instructionFile, enforce, guidance, file, prose } from "testbud/spec";
 
 export default instructionFile({
   commands: {
@@ -103,13 +103,13 @@ export default instructionFile({
 });
 ```
 
-`npx vigiles compile` turns that into CLAUDE.md. From there the loop runs itself: the agent edits the spec, hooks auto-compile, types catch typos in the editor, and CI catches drift.
+`npx testbud compile` turns that into CLAUDE.md. From there the loop runs itself: the agent edits the spec, hooks auto-compile, types catch typos in the editor, and CI catches drift.
 
 ## Three rule types
 
-**`enforce()`**, delegated to a linter. vigiles verifies the rule exists in that linter AND is enabled in your project config. A disabled rule is a compile error, and so is an ESLint rule that no block of a config read whole sets, since ESLint runs it nowhere.
+**`enforce()`**, delegated to a linter. testbud verifies the rule exists in that linter AND is enabled in your project config. A disabled rule is a compile error, and so is an ESLint rule that no block of a config read whole sets, since ESLint runs it nowhere.
 
-<!-- vigiles:ignore -->
+<!-- testbud:ignore -->
 
 ```typescript
 "no-any":    enforce("@typescript-eslint/no-explicit-any", "Use unknown and narrow."),
@@ -121,14 +121,14 @@ Supports ESLint, Stylelint, Ruff, Clippy, Pylint, RuboCop, Cedar, detekt, ktlint
 
 **`guidance()`**, prose advice with no mechanical enforcement. Not untracked, though: guidance rules join the monotonicity proof system, so a rule can be strengthened (`guidance` → `enforce`) but never silently weakened or removed without an explicit allowlist.
 
-**`guard()`**, reactive: runs a command when watched files change (e.g. `*.spec.ts` → `npx vigiles compile`). One declaration emits the hook for every supported system, Claude Code PostToolUse, husky pre-commit, CI, with no copy-pasting the trigger across each. [Full spec format →](spec-format.md)
+**`guard()`**, reactive: runs a command when watched files change (e.g. `*.spec.ts` → `npx testbud compile`). One declaration emits the hook for every supported system, Claude Code PostToolUse, husky pre-commit, CI, with no copy-pasting the trigger across each. [Full spec format →](spec-format.md)
 
 ## Verified references
 
 `file()`, `cmd()`, `symbol()`, and `ref()` catch stale references at compile time:
 
 ```typescript
-import { instructionFile, file, cmd, symbol, ref, prose } from "vigiles/spec";
+import { instructionFile, file, cmd, symbol, ref, prose } from "testbud/spec";
 
 export default instructionFile({
   sections: {
@@ -146,28 +146,28 @@ export default instructionFile({
 
 ### Inline marks
 
-Without a spec, you verify a reference by writing a **mark** next to it in the markdown. `vigiles lint` finds the marks and checks each one. A `<!-- vigiles:… -->` comment it cannot parse is an error, so a typo in a comment mark fails `lint`. Three limits: `lint` reads one comment mark per line and only comments on one line, and a span mark that does not match its syntax is read as plain text, not reported. Five marks verify a reference, three opt a block or a file out of a check.
+Without a spec, you verify a reference by writing a **mark** next to it in the markdown. `testbud lint` finds the marks and checks each one. A `<!-- testbud:… -->` comment it cannot parse is an error, so a typo in a comment mark fails `lint`. Three limits: `lint` reads one comment mark per line and only comments on one line, and a span mark that does not match its syntax is read as plain text, not reported. Five marks verify a reference, three opt a block or a file out of a check.
 
 | Mark                                         | Written as   | Verifies                                                    |
 | -------------------------------------------- | ------------ | ----------------------------------------------------------- |
-| [`vigiles:enforce`](#vigilesenforce)         | HTML comment | the linter rule exists and is enabled                       |
-| [`vigiles:file`](#vigilesfile)               | HTML comment | the file exists                                             |
-| [`vigiles:cmd`](#vigilescmd)                 | HTML comment | the npm script exists                                       |
-| [`vigiles:symbol`](#vigilessymbol)           | code span    | the file defines the symbol                                 |
-| [`vigiles:mcp`](#vigilesmcp)                 | code span    | the MCP server has the tool                                 |
-| [`vigiles:ignore`](#vigilesignore)           | HTML comment | opt-out: the next block or this line                        |
-| [`vigiles:ignore-file`](#vigilesignore-file) | HTML comment | opt-out: the whole file                                     |
-| [`vigiles:ignore-test`](#vigilesignore-test) | HTML comment | opt-out: this skill, subagent or output style needs no test |
+| [`testbud:enforce`](#testbudenforce)         | HTML comment | the linter rule exists and is enabled                       |
+| [`testbud:file`](#testbudfile)               | HTML comment | the file exists                                             |
+| [`testbud:cmd`](#testbudcmd)                 | HTML comment | the npm script exists                                       |
+| [`testbud:symbol`](#testbudsymbol)           | code span    | the file defines the symbol                                 |
+| [`testbud:mcp`](#testbudmcp)                 | code span    | the MCP server has the tool                                 |
+| [`testbud:ignore`](#testbudignore)           | HTML comment | opt-out: the next block or this line                        |
+| [`testbud:ignore-file`](#testbudignore-file) | HTML comment | opt-out: the whole file                                     |
+| [`testbud:ignore-test`](#testbudignore-test) | HTML comment | opt-out: this skill, subagent or output style needs no test |
 
 A comment mark sits on its own line, under the rule it backs. A span mark is the text of an inline code span, so it reads as code in the rendered page. Marks inside code are examples, not marks, and are skipped: a fenced or indented code block (also inside a list item or a quote) and any other code span, even one that wraps onto the next line.
 
-#### `vigiles:enforce`
+#### `testbud:enforce`
 
 ```text
-<!-- vigiles:enforce <linter>/<rule> "<why>" -->
+<!-- testbud:enforce <linter>/<rule> "<why>" -->
 ```
 
-All three pieces are required. There is no inline `guidance` mark: the prose around the comment _is_ the guidance, so one would be a tautology. `<linter>/<rule>` is the same reference format as `enforce()` in spec mode: all eleven linters, scoped plugin names (`eslint/@typescript-eslint/...`) and the vigiles-internal namespace (`vigiles/orphan-docs`) work here. `"<why>"` is a double-quoted string shown to the agent as context, with no newlines or embedded quotes. If you need either, move to a spec.
+All three pieces are required. There is no inline `guidance` mark: the prose around the comment _is_ the guidance, so one would be a tautology. `<linter>/<rule>` is the same reference format as `enforce()` in spec mode: all eleven linters, scoped plugin names (`eslint/@typescript-eslint/...`) and the testbud-internal namespace (`testbud/orphan-docs`) work here. `"<why>"` is a double-quoted string shown to the agent as context, with no newlines or embedded quotes. If you need either, move to a spec.
 
 Binds a prose rule to the linter rule that enforces it. `lint` resolves the name against that linter's own rule catalog and reads your config to check the rule is turned on, so a typo or a disabled rule fails.
 
@@ -185,7 +185,7 @@ A rule `lint` could not check never prints a ✓, and never fails your CI.
 
 ```markdown
 - Always await promises.
-<!-- vigiles:enforce eslint/no-floating-promises "An unawaited promise loses its error" -->
+<!-- testbud:enforce eslint/no-floating-promises "An unawaited promise loses its error" -->
 ```
 
 With a typo in the rule name, `lint` prints:
@@ -194,17 +194,17 @@ With a typo in the rule name, `lint` prints:
 ✗ line 9: Rule "no-floating-promisez" not found in eslint.
 ```
 
-#### `vigiles:file`
+#### `testbud:file`
 
 ```text
-<!-- vigiles:file <path> -->
+<!-- testbud:file <path> -->
 ```
 
 Binds a rule to a file it names, most often the script or hook that enforces it. The path is relative to the repository root. Rename or delete the file and `lint` fails, so a rule never points at a script that is gone.
 
 ```markdown
 - Never add a Co-Authored-By trailer; a hook blocks it.
-<!-- vigiles:file hooks/git/pr-comment-block.sh -->
+<!-- testbud:file hooks/git/pr-comment-block.sh -->
 ```
 
 When the file is missing, `lint` prints:
@@ -213,19 +213,19 @@ When the file is missing, `lint` prints:
 ✗ line 4: File not found: "hooks/git/pr-comment-block.sh"
 ```
 
-A hook line in `.claude/settings.json` that vigiles did not write is reported by [`hand-written-hook`](rules/hand-written-hook.md). This mark is how the rule that relies on that hook keeps its script path checked.
+A hook line in `.claude/settings.json` that testbud did not write is reported by [`hand-written-hook`](rules/hand-written-hook.md). This mark is how the rule that relies on that hook keeps its script path checked.
 
-#### `vigiles:cmd`
+#### `testbud:cmd`
 
 ```text
-<!-- vigiles:cmd "<command>" -->
+<!-- testbud:cmd "<command>" -->
 ```
 
 Binds a rule to a command. For `npm run <script>`, `npm test` and the other npm forms, `lint` checks the script exists in `package.json`. The quotes are required, because a command has spaces.
 
 ```markdown
 - Run the suite before pushing.
-<!-- vigiles:cmd "npm test" -->
+<!-- testbud:cmd "npm test" -->
 ```
 
 With `npm run tset` instead, `lint` prints:
@@ -234,16 +234,16 @@ With `npm run tset` instead, `lint` prints:
 ✗ line 6: Script "tset" not found in package.json
 ```
 
-#### `vigiles:symbol`
+#### `testbud:symbol`
 
 ```text
-`vigiles:symbol <file>#<name>`
+`testbud:symbol <file>#<name>`
 ```
 
 Binds a mention of a function, class, method or constant to its definition. `lint` parses the file with [ast-grep](https://ast-grep.github.io) (JS/TS, Python, Ruby, Rust, CSS) and fails when the file no longer defines the name. `<file>::<name>` works too. In markdown mode the `refs-hook` asks for the mark when an edit leaves a code reference bare.
 
 ```markdown
-- Compile specs with `vigiles:symbol src/core/compile.ts#compileInstructionFile`.
+- Compile specs with `testbud:symbol src/core/compile.ts#compileInstructionFile`.
 ```
 
 When the symbol is gone, `lint` prints:
@@ -252,10 +252,10 @@ When the symbol is gone, `lint` prints:
 ✗ CLAUDE.md:7 "realFun" is not defined in util.ts
 ```
 
-#### `vigiles:mcp`
+#### `testbud:mcp`
 
 ```text
-`vigiles:mcp <server>#<tool>`
+`testbud:mcp <server>#<tool>`
 ```
 
 Binds a mention of an MCP tool to the server that serves it. `lint` reads `.mcp.json`, starts the server, lists its tools and fails on a renamed or removed one with a suggestion. This catches, for example, the GitHub MCP server renaming `create_issue` to `issue_write`, which otherwise fails silently.
@@ -263,11 +263,11 @@ Binds a mention of an MCP tool to the server that serves it. `lint` reads `.mcp.
 If `.mcp.json` does not parse, `lint` cannot know which servers to start, so it fails instead of passing over the marks:
 
 ```text
-✗ The vigiles:mcp marks in CLAUDE.md were not checked: .mcp.json does not parse.
+✗ The testbud:mcp marks in CLAUDE.md were not checked: .mcp.json does not parse.
 ```
 
 ```markdown
-- File bugs with `vigiles:mcp github#create_issue`.
+- File bugs with `testbud:mcp github#create_issue`.
 ```
 
 With a typo in the tool name, `lint` prints:
@@ -276,36 +276,36 @@ With a typo in the tool name, `lint` prints:
 ✗ CLAUDE.md:10 MCP tool "github#create_isue" not found — did you mean "create_issue"?
 ```
 
-#### `vigiles:ignore`
+#### `testbud:ignore`
 
-Written as `<!-- vigiles:ignore -->`. Opts one place out of a check. On its own line right before a fenced code block, it skips the references in that block (an illustrative typo, a placeholder). Anywhere on a line of an instruction file, it silences [`unmarked-refs`](rules/unmarked-refs.md) for that line.
+Written as `<!-- testbud:ignore -->`. Opts one place out of a check. On its own line right before a fenced code block, it skips the references in that block (an illustrative typo, a placeholder). Anywhere on a line of an instruction file, it silences [`unmarked-refs`](rules/unmarked-refs.md) for that line.
 
-#### `vigiles:ignore-file`
+#### `testbud:ignore-file`
 
-Written as `<!-- vigiles:ignore-file -->`. Opts the whole file out of the reference checks, for a page that is entirely illustrative. The doc-reference check honours it only on a line of its own, and there even inside a code block. [`unmarked-refs`](rules/unmarked-refs.md) honours it anywhere in the file, a code span included.
+Written as `<!-- testbud:ignore-file -->`. Opts the whole file out of the reference checks, for a page that is entirely illustrative. The doc-reference check honours it only on a line of its own, and there even inside a code block. [`unmarked-refs`](rules/unmarked-refs.md) honours it anywhere in the file, a code span included.
 
-#### `vigiles:ignore-test`
+#### `testbud:ignore-test`
 
-Written as `<!-- vigiles:ignore-test -->`. Marks a skill, subagent or output style as deliberately untested. The coverage rules ([`untested-skill`](rules/untested-skill.md) and its siblings) report it as `exempt`, so the skip stays visible instead of silent.
+Written as `<!-- testbud:ignore-test -->`. Marks a skill, subagent or output style as deliberately untested. The coverage rules ([`untested-skill`](rules/untested-skill.md) and its siblings) report it as `exempt`, so the skip stays visible instead of silent.
 
-Four more marks are written by `vigiles compile`, never by hand: `vigiles:gate` and `vigiles:result` in a skill's `SKILL.md` (see [skills](skills.md)), `vigiles:effect` around an `effect()` block, and `vigiles:purity:<level>` on a compiled agent or skill.
+Four more marks are written by `testbud compile`, never by hand: `testbud:gate` and `testbud:result` in a skill's `SKILL.md` (see [skills](skills.md)), `testbud:effect` around an `effect()` block, and `testbud:purity:<level>` on a compiled agent or skill.
 
-**Nothing to install for any language.** JS/TS and CSS use the grammars built into `@ast-grep/napi`; Python, Ruby and Rust use WebAssembly builds of their tree-sitter grammars that ship with vigiles (`@vscode/tree-sitter-wasm`). No install scripts run, so a default `npm install`, `pnpm add` or `yarn add` needs no approval, and those three languages need no platform-specific binary.
+**Nothing to install for any language.** JS/TS and CSS use the grammars built into `@ast-grep/napi`; Python, Ruby and Rust use WebAssembly builds of their tree-sitter grammars that ship with testbud (`@vscode/tree-sitter-wasm`). No install scripts run, so a default `npm install`, `pnpm add` or `yarn add` needs no approval, and those three languages need no platform-specific binary.
 
-**Typo-safe at authoring time, too.** `vigiles generate types` emits a `.vigiles/generated.d.ts` so `enforce("eslint/no-consolee")` red-squiggles in your editor. `generate-schema` gives the YAML-frontmatter mode the same via your YAML language server. Both have `--check` CI freshness modes. [How it works →](linter-support.md#generate-types)
+**Typo-safe at authoring time, too.** `testbud generate types` emits a `.testbud/generated.d.ts` so `enforce("eslint/no-consolee")` red-squiggles in your editor. `generate-schema` gives the YAML-frontmatter mode the same via your YAML language server. Both have `--check` CI freshness modes. [How it works →](linter-support.md#generate-types)
 
 ## From prose to enforced: the rule map (experimental)
 
-> **Off by default.** The rule map is one of the experimental, not-graded sections (see [Experimental rules](configuration.md#experimental-rules)), so a plain `audit` does not print it and `audit --json` has no `ruleRouting` field. Turn it on the same way as the other experimental rules: `--preset=experimental` for one run, `"extends": "vigiles:experimental"` for the repository, or one experimental rule in `rules`. It never counts toward the score. Its "⚙ custom" lane means "no off-the-shelf lint rule matched", **not** "this rule is unenforced", a hand-written hook can enforce it.
+> **Off by default.** The rule map is one of the experimental, not-graded sections (see [Experimental rules](configuration.md#experimental-rules)), so a plain `audit` does not print it and `audit --json` has no `ruleRouting` field. Turn it on the same way as the other experimental rules: `--preset=experimental` for one run, `"extends": "testbud:experimental"` for the repository, or one experimental rule in `rules`. It never counts toward the score. Its "⚙ custom" lane means "no off-the-shelf lint rule matched", **not** "this rule is unenforced", a hand-written hook can enforce it.
 >
 > **Experimental / preview.** The rule map is a **heuristic, precision-first** read, genuinely useful, but it **won't catch every rule**, so treat it as a preview, not a settled report. That's why it sits low in the terminal + HTML report and is badged _experimental_. The reference checks above (files / scripts / symbols) and the [validation rules](#the-validation-rules-the-full-matrix) below are the settled, deterministic gates.
 
-`vigiles audit` reads the prose rules in your instruction file and **maps** each one to how it could be enforced. This is a **read-only, deterministic** step, no model runs, nothing executes, and it's identical on every machine. It sorts your rules into these lanes (a fifth, ☰ **agent-note**, marks an agent instruction like "read X first" that isn't a code rule at all):
+`testbud audit` reads the prose rules in your instruction file and **maps** each one to how it could be enforced. This is a **read-only, deterministic** step, no model runs, nothing executes, and it's identical on every machine. It sorts your rules into these lanes (a fifth, ☰ **agent-note**, marks an agent instruction like "read X first" that isn't a code rule at all):
 
 | Lane                  | Meaning                                                                                                                                             | The honest next step (opt-in)                                                                                                                                                                                           |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ✓ **Enforceable now** | matches an off-the-shelf linter rule (ESLint or Pylint), and the map shows whether it's already on, one line away, or **documented but turned off** | enable it in your lint config (one line), or ask your agent to run the **`strengthen`** skill                                                                                                                           |
-| ⛓ **Hook**            | an action a linter can't see (`git push`, "run tests before commit")                                                                                | author a [compiled hook](compiled-hooks.md), then `vigiles compile` wires it into your settings                                                                                                                         |
+| ⛓ **Hook**            | an action a linter can't see (`git push`, "run tests before commit")                                                                                | author a [compiled hook](compiled-hooks.md), then `testbud compile` wires it into your settings                                                                                                                         |
 | ⚙ **Custom rule**     | no off-the-shelf rule fits, but a **custom one CAN** enforce it ("wrap API calls in a retry", "validate the input schema"), doable, not a dead end  | an **experimental** rule-**synthesis** step (not yet generally available) writes + gates a custom rule from codebase context, abstaining rather than shipping a checker it can't prove sound. Opt-in and never auto-run |
 | ✎ **Judgment call**   | genuinely undecidable, no checker can decide it ("keep it readable", "write idiomatic code")                                                        | stays prose                                                                                                                                                                                                             |
 
@@ -319,21 +319,21 @@ The terminal shows the counts + a precision-first caveat. `audit --json` carries
 
 **Which linters, and what about a project with several?** The Enforceable-now lane matches against **two linters today: ESLint (JS/TS) and Pylint (Python)**. For both it reads your **live** rule set, installed **plugins** included, and tells a rule that's on from one you documented but left **off**.
 
-A project can use **several linters at once** (a monorepo with JS _and_ Python). vigiles enumerates each linter it finds and **merges them into one map**, tagging every matched rule with its linter, so you see `eslint:no-floating-promises` ✓ on right next to `pylint:invalid-name` ⛔ off, never an ambiguous match, and nothing is dropped for being "the other language".
+A project can use **several linters at once** (a monorepo with JS _and_ Python). testbud enumerates each linter it finds and **merges them into one map**, tagging every matched rule with its linter, so you see `eslint:no-floating-promises` ✓ on right next to `pylint:invalid-name` ⛔ off, never an ambiguous match, and nothing is dropped for being "the other language".
 
 If no off-the-shelf rule fits, the **custom-rule** lane can synthesize a checker for **both** JS/TS (an ESLint rule) and Python (an ast-grep rule), gated so it abstains rather than ship a checker it can't prove sound. Ruff and more linters are on the roadmap. Everything the map still can't match gets a lane, hook or judgment call, so nothing is silently dropped.
 
 > **Two different "which linters?" answers, don't conflate them.** The **rule map** (this feature) _suggests_ how prose could be enforced, and routes to **2** linters (ESLint, Pylint). Separately, [`enforce("eslint/no-console")`](#verified-references), the reference-verification engine, _verifies_ a rule **you already named** exists and is enabled, across **11** linters (ESLint, Stylelint, Ruff, Clippy, Pylint, RuboCop, Cedar, detekt, ktlint, Checkstyle, golangci-lint). The map is discovery. `enforce()` is verification.
 
-**What runs a model is always a skill _you_ invoke**, on your own subscription, behind consent. `audit` maps and reports. It never rewrites your config, compiles a rule, or calls a model on its own. Installing vigiles does **not** start compiling anything.
+**What runs a model is always a skill _you_ invoke**, on your own subscription, behind consent. `audit` maps and reports. It never rewrites your config, compiles a rule, or calls a model on its own. Installing testbud does **not** start compiling anything.
 
-> **"Compile" means one thing here.** `vigiles compile` builds your `CLAUDE.md` and hooks from typed sources, it is unrelated to the rule map above. The map's **custom-rule** lane hands off to a _synthesis_ skill, never to `vigiles compile`.
+> **"Compile" means one thing here.** `testbud compile` builds your `CLAUDE.md` and hooks from typed sources, it is unrelated to the rule map above. The map's **custom-rule** lane hands off to a _synthesis_ skill, never to `testbud compile`.
 
 ## The validation rules: the full matrix
 
-Beyond the references above, `vigiles lint` runs a set of **deterministic validation rules** over your instruction files, skills, subagents, and hooks. Each has a default severity (`"warn"` / `"error"` / `false`) and is configured in `.vigilesrc.json`. Every rule is **deterministic**, no model, no API key, and links to its own reference doc.
+Beyond the references above, `testbud lint` runs a set of **deterministic validation rules** over your instruction files, skills, subagents, and hooks. Each has a default severity (`"warn"` / `"error"` / `false`) and is configured in `.testbudrc.json`. Every rule is **deterministic**, no model, no API key, and links to its own reference doc.
 
-**Not every rule applies to every harness.** A rule is scoped to the _surface_ it checks and runs only where the active harness has that surface. Where the surface doesn't exist, `vigiles lint` reports the rule as **n/a**, loud, never a silent pass or failure. That's what lets one config target Claude Code _and_ Codex without duplicating rules per harness.
+**Not every rule applies to every harness.** A rule is scoped to the _surface_ it checks and runs only where the active harness has that surface. Where the surface doesn't exist, `testbud lint` reports the rule as **n/a**, loud, never a silent pass or failure. That's what lets one config target Claude Code _and_ Codex without duplicating rules per harness.
 
 | Surface (the gate)          | Rules                                                                                                                                                                                                                                                             | Applies to                                                |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -349,7 +349,7 @@ Beyond the references above, `vigiles lint` runs a set of **deterministic valida
 
 The per-family tables below give each rule's default severity and what it checks.
 
-**Experimental rules** are marked as such: checks vigiles ships but has not measured as reliable enough to grade you on. They are off by default, report at `warn` when you turn them on (`--preset=experimental`, or `"extends": "vigiles:experimental"`), and never count toward the `audit` score, see [experimental rules](configuration.md#experimental-rules).
+**Experimental rules** are marked as such: checks testbud ships but has not measured as reliable enough to grade you on. They are off by default, report at `warn` when you turn them on (`--preset=experimental`, or `"extends": "testbud:experimental"`), and never count toward the `audit` score, see [experimental rules](configuration.md#experimental-rules).
 
 ### Spec &amp; references
 
@@ -357,17 +357,17 @@ A compiled file edited by hand is not in this table: [integrity](spec-format.md#
 
 | Rule                                                                  | Default                                         | What it checks                                                                                                                  |
 | --------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [`require-instructions-spec`](rules/require-instructions-spec.md)     | `false`; `"error"` under `vigiles:recommended`  | Every CLAUDE.md / AGENTS.md, nested ones included, has a `.spec.ts` behind it (narrow, inline/frontmatter don't count)          |
-| [`mark-refs`](rules/mark-refs.md)                                     | `"error"`                                       | A `vigiles:enforce` / `vigiles:file` / `vigiles:cmd` mark in an instruction file names something that exists                    |
-| [`symbol-refs`](rules/symbol-refs.md)                                 | `"error"`                                       | A `vigiles:symbol path.ext#symbol` mark names a file that defines that symbol                                                   |
-| [`mcp-refs`](rules/mcp-refs.md)                                       | `"error"`                                       | A `vigiles:mcp server#tool` mark names a tool its declared MCP server lists                                                     |
+| [`require-instructions-spec`](rules/require-instructions-spec.md)     | `false`; `"error"` under `testbud:recommended`  | Every CLAUDE.md / AGENTS.md, nested ones included, has a `.spec.ts` behind it (narrow, inline/frontmatter don't count)          |
+| [`mark-refs`](rules/mark-refs.md)                                     | `"error"`                                       | A `testbud:enforce` / `testbud:file` / `testbud:cmd` mark in an instruction file names something that exists                    |
+| [`symbol-refs`](rules/symbol-refs.md)                                 | `"error"`                                       | A `testbud:symbol path.ext#symbol` mark names a file that defines that symbol                                                   |
+| [`mcp-refs`](rules/mcp-refs.md)                                       | `"error"`                                       | A `testbud:mcp server#tool` mark names a tool its declared MCP server lists                                                     |
 | [`coverage`](rules/coverage.md)                                       | `false`                                         | The spec covers enough of the project surface                                                                                   |
 | [`spec-refs`](rules/spec-refs.md)                                     | `"error"`                                       | A compiled instruction file whose spec references a file, script or symbol that no longer exists                                |
 | [`duplicate-rules`](rules/duplicate-rules.md)                         | `"warn"`                                        | Two rules **within one spec** saying the same thing (deterministic NCD similarity, no model)                                    |
 | [`require-skill-spec`](rules/require-skill-spec.md)                   | `false`                                         | Every SKILL.md has a `.spec.ts` (the consistent parallel. Off by default)                                                       |
-| [`compile-budget`](rules/compile-budget.md)                           | `"warn"`                                        | A compiled instruction file stays within its size budgets; `error` under `vigiles:recommended`                                  |
+| [`compile-budget`](rules/compile-budget.md)                           | `"warn"`                                        | A compiled instruction file stays within its size budgets; `error` under `testbud:recommended`                                  |
 | [`deprecated-key-files`](rules/deprecated-key-files.md)               | `"warn"`                                        | A spec still uses the deprecated `keyFiles` map (loaded every request), with the migration                                      |
-| [`instruction-import-resolves`](rules/instruction-import-resolves.md) | `"warn"`; `"error"` under `vigiles:recommended` | An `@path` import in a loaded instruction file names a file that exists, in the same letter case, reported at its file and line |
+| [`instruction-import-resolves`](rules/instruction-import-resolves.md) | `"warn"`; `"error"` under `testbud:recommended` | An `@path` import in a loaded instruction file names a file that exists, in the same letter case, reported at its file and line |
 
 ### Test coverage
 
@@ -400,7 +400,7 @@ A compiled file edited by hand is not in this table: [integrity](spec-format.md#
 | [`hook-matcher`](rules/hook-matcher.md)                         | `"warn"` | A hook `matcher` fires as written (typo · uncompilable · an MCP pattern reaching nothing or missing real server names · undeclared server) |
 | [`hook-block-ineffective`](rules/hook-block-ineffective.md)     | `"warn"` | A hook that looks like it blocks actually can (right event + right deny field)                                                             |
 | [`hook-script-exists`](rules/hook-script-exists.md)             | `"warn"` | A file a compiled hook line needs (runtime, program, stamp) exists                                                                         |
-| [`hand-written-hook`](rules/hand-written-hook.md)               | `false`  | Every hook line vigiles did not write is named, so it can be compiled                                                                      |
+| [`hand-written-hook`](rules/hand-written-hook.md)               | `false`  | Every hook line testbud did not write is named, so it can be compiled                                                                      |
 | [`mcp-config`](rules/mcp-config.md)                             | `"warn"` | A declared MCP server can start (has a `command` or `url`)                                                                                 |
 | [`mcp-tool-resolves`](rules/mcp-tool-resolves.md)               | `"warn"` | A subagent's `mcp__server__tool` names a declared (or built-in) server                                                                     |
 | [`mcp-hook-target-resolves`](rules/mcp-hook-target-resolves.md) | `"warn"` | A `type: mcp_tool` hook names a declared server + a tool                                                                                   |
@@ -435,7 +435,7 @@ A compiled file edited by hand is not in this table: [integrity](spec-format.md#
 
 | Rule                                                | Default   | What it checks                                                                                                                                                                                                                                            |
 | --------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`context-creep`](rules/context-creep.md)           | `"error"` | Everything the harness loads at session start (instructions with the selected output style, the skill listing) is within the harness's own limits. Over a limit, it is no larger than the size `.vigiles/baseline.json` accepted (no entry → a note only) |
+| [`context-creep`](rules/context-creep.md)           | `"error"` | Everything the harness loads at session start (instructions with the selected output style, the skill listing) is within the harness's own limits. Over a limit, it is no larger than the size `.testbud/baseline.json` accepted (no entry → a note only) |
 | [`context-truncation`](rules/context-truncation.md) | `"error"` | Each file the harness loads after launch (a folder's own `CLAUDE.md`, a path-scoped or folder rule) is within the harness's per-file cut, so no rule after the cut is lost. No baseline accepts one over it (n/a where the cut is not modelled)           |
 
 ### Docs hygiene
@@ -447,7 +447,7 @@ A compiled file edited by hand is not in this table: [integrity](spec-format.md#
 
 ### Configure
 
-Set severities in `.vigilesrc.json`:
+Set severities in `.testbudrc.json`:
 
 ```json
 {
@@ -459,11 +459,11 @@ Set severities in `.vigilesrc.json`:
 }
 ```
 
-Disable a rule for one file with `<!-- vigiles-disable require-instructions-spec -->` at the top of the markdown, or for a folder with an [`overrides`](configuration.md#overrides) entry.
+Disable a rule for one file with `<!-- testbud-disable require-instructions-spec -->` at the top of the markdown, or for a folder with an [`overrides`](configuration.md#overrides) entry.
 
-`vigiles init` groups rules by confidence:
+`testbud init` groups rules by confidence:
 
-- **`structural`**: FP-safe correctness rules (broken tools / dead hooks / broken MCP / collisions), plus `require-instructions-spec`. `init` gates them at `error` by writing `"extends": "vigiles:recommended"` ([the preset](configuration.md#extends)). Each rule's own default stays `warn`, except `require-instructions-spec`, which is off until a repo opts in.
+- **`structural`**: FP-safe correctness rules (broken tools / dead hooks / broken MCP / collisions), plus `require-instructions-spec`. `init` gates them at `error` by writing `"extends": "testbud:recommended"` ([the preset](configuration.md#extends)). Each rule's own default stays `warn`, except `require-instructions-spec`, which is off until a repo opts in.
 - **`workflow`**: opinionated rules a clean repo can still fail because the work isn't done yet (`untested-*`). On by default at `warn`, so they report and never fail CI. `--strict` writes them at `error`.
 - **`nudge`**: recommendations / acknowledged-noisy (`frontmatter-valid`, `skill-frontmatter`, `unmarked-refs`). Stays `warn` and never gates.
 
@@ -471,44 +471,44 @@ Disable a rule for one file with `<!-- vigiles-disable require-instructions-spec
 
 ## The marking nudge: what happens on every file save
 
-**Verification only works on references that are marked.** `enforce()`, `file()`, `cmd()`, a `vigiles:symbol` span, or an inline `<!-- vigiles:enforce -->` are all marks. An agent could write a reference as plain prose, which nothing can verify. To close that gap, the plugin ships a **PostToolUse hook that nudges the agent to mark references, in the loop**, the moment it edits an instruction file.
+**Verification only works on references that are marked.** `enforce()`, `file()`, `cmd()`, a `testbud:symbol` span, or an inline `<!-- testbud:enforce -->` are all marks. An agent could write a reference as plain prose, which nothing can verify. To close that gap, the plugin ships a **PostToolUse hook that nudges the agent to mark references, in the loop**, the moment it edits an instruction file.
 
 The flow, from save:
 
 1. **The agent edits** `CLAUDE.md` / `AGENTS.md` / `SKILL.md`.
-2. **The refs-hook fires** (the post-edit hook, from the plugin or the hook rows `init` writes) and scans the saved file for **unmarked linter-rule references**: a slash-scoped name with no file extension, like `` `eslint/no-console` ``, and for `vigiles:symbol` marks whose target is missing. (Deliberately narrow: bare identifiers like `` `runHook` `` and file paths are **not** flagged, too noisy.)
-3. **It reacts by the `unmarked-refs` severity** (`.vigilesrc.json`):
+2. **The refs-hook fires** (the post-edit hook, from the plugin or the hook rows `init` writes) and scans the saved file for **unmarked linter-rule references**: a slash-scoped name with no file extension, like `` `eslint/no-console` ``, and for `testbud:symbol` marks whose target is missing. (Deliberately narrow: bare identifiers like `` `runHook` `` and file paths are **not** flagged, too noisy.)
+3. **It reacts by the `unmarked-refs` severity** (`.testbudrc.json`):
    - **`"warn"` (default) → a non-blocking nudge.** The hook injects a message into the agent's context. The agent, still editing that file, can fix the references on the spot. Nothing is blocked.
    - **`"error"` → block.** The hook returns a block decision to the agent until the references are marked or ignored.
    - **`false` → off.**
-4. **The deterministic backstop:** on commit (a git pre-commit hook) and in CI, `vigiles lint` / `vigiles refs` re-run the same check: the floor that catches anything the in-loop nudge didn't.
+4. **The deterministic backstop:** on commit (a git pre-commit hook) and in CI, `testbud lint` / `testbud refs` re-run the same check: the floor that catches anything the in-loop nudge didn't.
 
 ⚠️ **What it deliberately does not do:** it can't force a _plaintext_ reference (no backticks, pure prose) to become a mark. Distinguishing a load-bearing reference from ordinary prose is undecidable. The hook catches the high-signal, low-noise case (a backticked linter-rule name). Bare identifiers, paths, and prose are left to the shipped instructions, not the hook.
 
-ℹ️ **Harness note:** the in-loop nudge is a hook. It works on **Claude Code**. On Codex it is wired but **silent** today, because Codex edits through `apply_patch`, which carries no `file_path` for the hook to read ([#936](https://github.com/zernie/vigiles/issues/936), [every Codex gap](harnesses.md#every-known-gap-on-codex)). A harness without hooks doesn't get the per-save nudge, it falls back to the always-loaded instructions plus the `vigiles lint` CI floor. See the [`unmarked-refs` rule](rules/unmarked-refs.md).
+ℹ️ **Harness note:** the in-loop nudge is a hook. It works on **Claude Code**. On Codex it is wired but **silent** today, because Codex edits through `apply_patch`, which carries no `file_path` for the hook to read ([#936](https://github.com/zernie/testbud/issues/936), [every Codex gap](harnesses.md#every-known-gap-on-codex)). A harness without hooks doesn't get the per-save nudge, it falls back to the always-loaded instructions plus the `testbud lint` CI floor. See the [`unmarked-refs` rule](rules/unmarked-refs.md).
 
-## What changes with vigiles
+## What changes with testbud
 
-The before/after table for Claude Code and Codex, and the split between what is deterministic and what an agent skill does, are in [What vigiles catches](what-vigiles-catches.md#what-changes-with-vigiles).
+The before/after table for Claude Code and Codex, and the split between what is deterministic and what an agent skill does, are in [What testbud catches](what-testbud-catches.md#what-changes-with-testbud).
 
 ## Frontmatter mode (parked)
 
-`vigiles:` YAML frontmatter mode is disabled in `lint` (`FRONTMATTER_MODE_ENABLED = false` in `src/cli-main.ts`): a `vigiles:` block is inert, never read, never verified, never a failure. The parser and `vigiles generate schema` are kept. The original frontmatter guide, with its schema and YAML language-server setup, is preserved in the comment at the end of this file.
+`testbud:` YAML frontmatter mode is disabled in `lint` (`FRONTMATTER_MODE_ENABLED = false` in `src/cli-main.ts`): a `testbud:` block is inert, never read, never verified, never a failure. The parser and `testbud generate schema` are kept. The original frontmatter guide, with its schema and YAML language-server setup, is preserved in the comment at the end of this file.
 
 ## See also
 
 - [Spec format reference](spec-format.md): every section and rule kind.
 - [Linter support](linter-support.md): the 11 linters + `generate-types` / `generate-schema`.
-- [CLI & CI reference](cli.md) · [Installing vigiles](install.md).
+- [CLI & CI reference](cli.md) · [Installing testbud](install.md).
 - [Compiled hooks](compiled-hooks.md): the deterministic **gate** instrument: author a hook that can't be wrong.
 - [Skills monorepo adoption](install.md#adopting-in-a-skills-monorepo-no-pluginjson): a CI-tested skill library or a plain `.claude/` repo (no `plugin.json`).
 - [Testing your harness](harness-testing.md): Layer 2.
 
 <!-- PARKED FOR LAUNCH (moved here from the former Markdown mode page), the old "Level 0/1/2" ladder framing + the full YAML
-`vigiles:` FRONTMATTER ("Level 1") mode docs. Frontmatter mode is now DISABLED in
+`testbud:` FRONTMATTER ("Level 1") mode docs. Frontmatter mode is now DISABLED in
 lint (2026-06-28): the parser/code is KEPT (src/core/frontmatter.ts,
-examples/frontmatter-CLAUDE.md, `vigiles generate schema`) but lint GATES it off
-via `FRONTMATTER_MODE_ENABLED = false` in src/cli-main.ts, a `vigiles:` block is INERT
+examples/frontmatter-CLAUDE.md, `testbud generate schema`) but lint GATES it off
+via `FRONTMATTER_MODE_ENABLED = false` in src/cli-main.ts, a `testbud:` block is INERT
 (not read, not verified, never fails a build). This is the two-on-ramp collapse taken
 all the way (un-marketed → disabled), because a working-but-undocumented mode muddied
 the spec-first story. NOT deleted: flip the flag to re-enable. To un-park the
@@ -524,9 +524,9 @@ next, like TypeScript's `any` → typed migration path.
 
 | Level                   | Where rules live                             | Editor feedback                       | Build step        |
 | ----------------------- | -------------------------------------------- | ------------------------------------- | ----------------- |
-| **0, inline comments** | `<!~~ vigiles:enforce ... ~~>` in the prose  | none                                  | none              |
-| **1, frontmatter**     | `vigiles:` YAML block at the top of the file | autocomplete + squiggles via YAML LSP | none              |
-| **2, typed spec**      | `CLAUDE.md.spec.ts` compiled to markdown     | full TypeScript type checking         | `vigiles compile` |
+| **0, inline comments** | `<!~~ testbud:enforce ... ~~>` in the prose  | none                                  | none              |
+| **1, frontmatter**     | `testbud:` YAML block at the top of the file | autocomplete + squiggles via YAML LSP | none              |
+| **2, typed spec**      | `CLAUDE.md.spec.ts` compiled to markdown     | full TypeScript type checking         | `testbud compile` |
 
 Levels 0 and 1 are _markdown mode_, the subject of this doc. Level 2 is
 spec mode. See the main README.
@@ -535,13 +535,13 @@ spec mode. See the main README.
 
 When a handful of inline comments start to clutter the prose, or you want
 **editor autocomplete and typo squiggles** without a TypeScript build,
-promote your rules into a `vigiles:` block in the file's YAML frontmatter.
+promote your rules into a `testbud:` block in the file's YAML frontmatter.
 
-Format, rules are a list of `{ rule, why }` entries under `vigiles.enforce`:
+Format, rules are a list of `{ rule, why }` entries under `testbud.enforce`:
 
 ```yaml
 ---
-vigiles:
+testbud:
   enforce:
     - rule: "@typescript-eslint/no-explicit-any"
       why: "Use unknown and narrow"
@@ -555,7 +555,7 @@ vigiles:
 - `rule`: a `<linter>/<rule>` reference. All eleven linters (ESLint,
   Stylelint, Ruff, Clippy, Pylint, RuboCop, Cedar, detekt, ktlint, Checkstyle,
   golangci-lint), scoped plugin names,
-  and the vigiles-internal namespace (`vigiles/orphan-docs`) work here, same
+  and the testbud-internal namespace (`testbud/orphan-docs`) work here, same
   as spec mode. Scoped ESLint plugin rules may be written bare
   (`@typescript-eslint/no-explicit-any`) or prefixed
   (`eslint/@typescript-eslint/no-explicit-any`).
@@ -570,18 +570,18 @@ Editor autocomplete and typo squiggles, generate a JSON Schema from your
 project's _actual_ enabled rules:
 
 ```bash
-npx vigiles generate schema
+npx testbud generate schema
 ```
 
-This writes `.vigiles/schema.json` with the `rule` field populated as an
+This writes `.testbud/schema.json` with the `rule` field populated as an
 enum of every enabled rule across your detected linters. Point your editor's
 built-in YAML language server at it with a modeline as the first line of the
 frontmatter:
 
 ```yaml
 ---
-# yaml-language-server: $schema=./.vigiles/schema.json
-vigiles:
+# yaml-language-server: $schema=./.testbud/schema.json
+testbud:
   enforce:
     - rule: eslint/no-consolee # red squiggle: not in the enum
       why: "..."
@@ -593,7 +593,7 @@ autocomplete on rule names and a red squiggle on typos, at edit time, with
 no TypeScript in the project. Re-run `generate schema` when your linter
 config changes (or wire it into CI with `--check`).
 
-What `vigiles lint` catches on a file with a `vigiles:` frontmatter block:
+What `testbud lint` catches on a file with a `testbud:` frontmatter block:
 
 - Verify each `rule` reference against your real linter config.
 - Emit closest-match suggestions on typos:
@@ -623,6 +623,6 @@ first source), so lint never double-reports it.
   TypeScript build, the sweet spot for non-TS projects.
 - Typed spec when you want the strongest guarantees: full type checking at
   authoring time, programmatic rule composition, NCD duplicate detection,
-  and `generate types` type generation. Scaffold with `npx vigiles init`,
+  and `generate types` type generation. Scaffold with `npx testbud init`,
   then copy your rules in.
 -->

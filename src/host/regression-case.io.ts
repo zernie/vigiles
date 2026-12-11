@@ -1,5 +1,5 @@
 /**
- * The machine side of scoring a regression case (vigiles#416): the carry of
+ * The machine side of scoring a regression case (testbud#416): the carry of
  * a trial's kept edits into a scoring tree, the outside-link scan of that
  * tree, and the scoring process. The host adapter of core's
  * `RegressionCaseHost` port; the pure rules are `src/core/case-scoring.ts`.

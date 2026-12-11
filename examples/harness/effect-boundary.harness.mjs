@@ -14,7 +14,7 @@
  * scripted mock turn through `runHarnessTest` — needs the `claude` BINARY but NO
  * key, so it RUNS here and in CI.
  *
- *   npx vigiles test examples/harness/effect-boundary.harness.mjs
+ *   npx testbud test examples/harness/effect-boundary.harness.mjs
  */
 import { scriptModel, claudeAvailable } from "../../dist/harness-test.js";
 import { claudeCodeAdapter } from "../../dist/entries/harness/claude-code.js";

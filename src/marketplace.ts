@@ -79,7 +79,7 @@ function memberDir(view: FileView): (entry: unknown) => string | undefined {
  * Read a `marketplace.json` beside the layout's plugin manifest and classify its
  * members into on-disk vs external. Returns `null` when `view` is not a
  * marketplace. The source of truth behind {@link expandMarketplace} and the
- * curated-marketplace report in `vigiles audit`.
+ * curated-marketplace report in `testbud audit`.
  */
 export function inspectMarketplace(
   view: FileView,
@@ -107,7 +107,7 @@ export function inspectMarketplace(
  * plugin manifest, e.g. `.claude-plugin/marketplace.json`), expand it into the
  * absolute dirs of its member plugins. Returns `null` when there's no
  * marketplace, `[]` when it's a marketplace whose members are all external (not
- * on disk). Used by `vigiles audit` to rank a whole marketplace — wshobson/agents
+ * on disk). Used by `testbud audit` to rank a whole marketplace — wshobson/agents
  * alone ships 80+ plugins under one `marketplace.json`. See {@link inspectMarketplace}.
  */
 export function expandMarketplace(

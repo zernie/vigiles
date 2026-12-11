@@ -1,7 +1,7 @@
 /**
  * What loading `./workspace-host.io.ts` (the eval host every run uses) pulls
  * in: never `testcontainers`, the optional peer dependency only a container
- * run loads (vigiles#599).
+ * run loads (testbud#599).
  */
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";

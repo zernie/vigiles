@@ -5,7 +5,7 @@
  * load-bearing property — a hallucinated rule from the model is VERIFIED as broken,
  * never trusted as a pass — is asserted via a fake drafter (the LLM-proposes seam).
  * The real drafter runs only in the sandbox: a fake confiner records what the
- * sandbox was asked (vigiles#1158).
+ * sandbox was asked (testbud#1158).
  */
 import {
   describe,
@@ -61,7 +61,7 @@ import { cleanupTmpDir, makeEslintProject } from "./core/test-utils.js";
 let dir: string;
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "vigiles-adopt-"));
+  dir = mkdtempSync(join(tmpdir(), "testbud-adopt-"));
   writeFileSync(
     join(dir, "package.json"),
     JSON.stringify({ scripts: { build: "tsc", test: "vitest" } }),
@@ -250,7 +250,7 @@ describe("formatAdoptability", () => {
     );
     expect(out).toMatch(/1 broken right now/);
     expect(out).toMatch(/File not found/);
-    expect(out).toMatch(/vigiles init/);
+    expect(out).toMatch(/testbud init/);
   });
 });
 
@@ -324,7 +324,7 @@ function fakeBox(
 }
 
 /**
- * A driver read by `reader`, its runner a stand-in for the one vigiles
+ * A driver read by `reader`, its runner a stand-in for the one testbud
  * starts: it has a version and a sandbox, so a confined run starts the agent
  * binary in the sandbox and never calls it. `calls` counts calls that would
  * have run the agent on the host.
@@ -367,7 +367,7 @@ function stubMachineEnv(): void {
     "CLAUDE_CODE_USE_FOUNDRY",
   ])
     vi.stubEnv(name, "");
-  vi.stubEnv("VIGILES_TEST_HOST_SECRET", "host-secret-value");
+  vi.stubEnv("TESTBUD_TEST_HOST_SECRET", "host-secret-value");
 }
 
 beforeEach(stubMachineEnv);
@@ -494,7 +494,7 @@ async function runErrorThrows(adapter: HarnessAdapter): Promise<void> {
 /** A sandbox that refuses to start the run reads as a failed run, not a crash. */
 async function refusedStartThrows(adapter: HarnessAdapter): Promise<void> {
   const draft = await drafterOf(adapter, () =>
-    Promise.reject(new Error("vigiles: refusing to run this eval")),
+    Promise.reject(new Error("testbud: refusing to run this eval")),
   );
   // Guards: the refusal becomes the DraftRunFailed the audit catches.
   await expect(draft("# rules\n")).rejects.toBeInstanceOf(DraftRunFailed);
@@ -512,13 +512,13 @@ async function cleanRunDrafts(adapter: HarnessAdapter): Promise<void> {
   ]);
 }
 
-suite("the draft runs only in the sandbox (vigiles#1158)", {
+suite("the draft runs only in the sandbox (testbud#1158)", {
   "claude-code": (adapter) => {
     it("starts the model in a throwaway folder and HOME, with no host secret", () =>
       draftsInTheSandbox(adapter));
     it("is refused, and starts nothing, on a machine without a sandbox", () =>
       refusedWithoutSandbox(adapter));
-    // Outside a vigiles runner and with no sandbox wired, the real runner
+    // Outside a testbud runner and with no sandbox wired, the real runner
     // would run on the host: refused instead.
     it("its own runner with no sandbox wired is refused", () =>
       ownRunnerRefused(adapter, /sandbox/));
@@ -531,11 +531,11 @@ suite("the draft runs only in the sandbox (vigiles#1158)", {
     it("control: a clean run drafts", () => cleanRunDrafts(adapter));
   },
   codex: (adapter) => {
-    // A confined run starts the binary vigiles drives itself, and this
+    // A confined run starts the binary testbud drives itself, and this
     // harness's runner starts its own agent with its sandbox bypassed, so the
     // draft is refused whatever opt-out its own evals honour, and no run of
     // it can fail.
-    it("is refused naming vigiles#1172: the sandbox cannot start its agent", () =>
-      ownRunnerRefused(adapter, /vigiles#1172/));
+    it("is refused naming testbud#1172: the sandbox cannot start its agent", () =>
+      ownRunnerRefused(adapter, /testbud#1172/));
   },
 });

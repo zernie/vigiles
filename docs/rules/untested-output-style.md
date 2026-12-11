@@ -20,7 +20,7 @@ without a test nothing notices when it stops loading or stops being followed.
 
 | Value              | Behavior                                                       |
 | ------------------ | -------------------------------------------------------------- |
-| `"error"`          | `vigiles lint` exits non-zero when an output style is untested |
+| `"error"`          | `testbud lint` exits non-zero when an output style is untested |
 | `"warn"` (default) | Prints a warning, exits 0 — a nudge, not a gate                |
 | `false`            | Skip output-style coverage entirely                            |
 
@@ -38,7 +38,7 @@ Which files are styles is the harness's own rule, given by its adapter.
 | Codex       | no            | nothing; the scan prints `Output styles: n/a (this harness has none)`                                                                                                         |
 | OpenCode    | not built     | nothing yet; the adapter does not describe its styles                                                                                                                         |
 
-Every style counts, whatever it says. vigiles does not try to decide from the
+Every style counts, whatever it says. testbud does not try to decide from the
 prose whether a style "has rules"; a skill is counted the same way.
 
 ## What counts as "tested"
@@ -58,7 +58,7 @@ there is no trigger rate to measure — compare runs with and without the style.
 
 ## Exemptions
 
-The only opt-out is an explicit `<!-- vigiles:ignore-test -->` marker in the
+The only opt-out is an explicit `<!-- testbud:ignore-test -->` marker in the
 style file, reported as `exempt`.
 
 ## Why

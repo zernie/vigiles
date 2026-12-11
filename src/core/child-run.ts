@@ -1,7 +1,7 @@
 /**
  * How a child process ended, as a {@link Termination}: never a bare exit code
  * with a default, because `code ?? 0` once turned a run the timeout killed into
- * a clean exit (vigiles#416, vigiles#743). The spawn itself is the host's
+ * a clean exit (testbud#416, testbud#743). The spawn itself is the host's
  * (`src/host/child-run.io.ts`); this module holds the port's types and the pure
  * mappings from the facts a spawn reports.
  */
@@ -13,7 +13,7 @@ export interface ChildRequest {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
-  /** vigiles's own deadline: past it the child is killed and the run reads `timed-out`. */
+  /** testbud's own deadline: past it the child is killed and the run reads `timed-out`. */
   readonly timeoutMs: number;
 }
 
@@ -38,7 +38,7 @@ export type ChildRun =
 export interface ChildClose {
   readonly code: number | null;
   readonly signal: string | null;
-  /** The signal vigiles's own timer sent; absent when the timer never fired. */
+  /** The signal testbud's own timer sent; absent when the timer never fired. */
   readonly timerSignal?: string;
 }
 

@@ -1,6 +1,6 @@
 /**
  * The machine's one child-process primitive: spawn a program, read both
- * streams, kill it at vigiles's deadline, and say how it ended as a
+ * streams, kill it at testbud's deadline, and say how it ended as a
  * `Termination` (the mapping is pure, in `src/core/child-run.ts`). A program
  * that never starts is a `not-started` result, never an unhandled `error`
  * event and never an exit code.
@@ -22,7 +22,7 @@ import {
 } from "../core/child-run.js";
 import { runEffect } from "../core/effect-run.js";
 
-/** The signal vigiles's timer sends: the one a child cannot catch. */
+/** The signal testbud's timer sends: the one a child cannot catch. */
 const KILL_SIGNAL = "SIGKILL";
 
 type Child = ChildProcessByStdio<null, Readable, Readable>;

@@ -46,7 +46,7 @@ export interface WorldHost {
   readonly copyExtension: (ext: PlannedExtension) => CopyResult;
   /** The sandbox this machine offers; probed only when a run asks to be confined. */
   readonly confiner: () => Confiner;
-  /** The machine's route facts (the OS for the cure, `VIGILES_EXPECT_SANDBOX`); absent, read off `confiner`. */
+  /** The machine's route facts (the OS for the cure, `TESTBUD_EXPECT_SANDBOX`); absent, read off `confiner`. */
   readonly routeFacts?: () => RouteFacts;
   /** The env's own facts, read without the probe: what `sandbox: { external }` routes on. */
   readonly envFacts: () => EnvRouteFacts;

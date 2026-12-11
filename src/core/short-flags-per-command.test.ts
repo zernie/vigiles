@@ -1,5 +1,5 @@
 /**
- * vigiles#501 — a short flag means what ITS command's manual says.
+ * testbud#501 — a short flag means what ITS command's manual says.
  *
  * The normalizer used to expand short flags through one table for every
  * program, so `-n` was `--no-verify` everywhere. For `git commit` it is; for

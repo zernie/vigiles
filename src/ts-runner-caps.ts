@@ -11,7 +11,7 @@
  *
  * On Node 20 — which this repo's own CI still runs — a project holding a
  * `tsconfig.json` but no local `tsx` got told to write `foo.harness.ts`, and
- * `vigiles test` then declined to run the very file it had asked for. A finding
+ * `testbud test` then declined to run the very file it had asked for. A finding
  * whose remedy the tool rejects is worse than no finding: the author does the work
  * and is told no.
  *
@@ -42,7 +42,7 @@ export function detectNodeCaps(cwd: string): NodeCaps {
 }
 
 /**
- * Is there ANY path by which `vigiles test` could execute a TypeScript script
+ * Is there ANY path by which `testbud test` could execute a TypeScript script
  * here? The exact disjunction `interpreterArgs` branches on — one predicate, so
  * the suggester and the runner cannot drift back apart.
  */

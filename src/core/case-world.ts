@@ -1,5 +1,5 @@
 /**
- * The world of a regression case (vigiles#416), its pure half: which commits
+ * The world of a regression case (testbud#416), its pure half: which commits
  * are refused, what the symptom file and the installs must be, what is
  * removed from `head`, and the edits that turn the world into the fix again
  * (gold) or into a test edit (gold + test edit). The machine is behind the
@@ -7,7 +7,7 @@
  * calls both is `src/eval-case-qualify.ts`.
  *
  * Every read of the user's repository is read-only: the world is assembled
- * in vigiles' own copies, never in the checkout.
+ * in testbud' own copies, never in the checkout.
  */
 import { matchesAny, type FixPath } from "./regression-case.js";
 import type {

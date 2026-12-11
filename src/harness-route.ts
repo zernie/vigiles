@@ -10,12 +10,12 @@
  * Where no sandbox works, an inline run goes unconfined with one line and a
  * plugin run refuses. A runtime that declares no confined run is never
  * launched in the sandbox: an inline run goes unconfined with one line, and a
- * plugin run, `sandbox: "strict"` or `VIGILES_EXPECT_SANDBOX=1` refuses.
+ * plugin run, `sandbox: "strict"` or `TESTBUD_EXPECT_SANDBOX=1` refuses.
  *
  * Opting out of the sandbox takes the caller's own statement, for an inline
  * world and an extension alike: `sandbox: { dangerouslyUnsandboxed: "<why>" }`
  * runs direct and prints the reason, and `sandbox: { external: "<what
- * isolates it>" }` runs direct where `VIGILES_EXPECT_SANDBOX=1` does not ask
+ * isolates it>" }` runs direct where `TESTBUD_EXPECT_SANDBOX=1` does not ask
  * for a marker the machine lacks.
  */
 import type { Confiner } from "./core/confine.js";
@@ -97,7 +97,7 @@ export function harnessExecution(
 /**
  * An opt-out's execution, decided on the env's facts alone (no probe):
  * `dangerouslyUnsandboxed` runs direct; `external` runs direct unless
- * `VIGILES_EXPECT_SANDBOX=1` finds nothing to confirm it. Either prints the
+ * `TESTBUD_EXPECT_SANDBOX=1` finds nothing to confirm it. Either prints the
  * caller's statement.
  */
 function optedOut(
@@ -130,7 +130,7 @@ const MOCK_ONLY = { kind: "allow", hosts: ["the mock model"] } as const;
 /**
  * The confined execution, if the runtime declares it can run there. Without
  * that capability only an inline run with nothing promised goes direct: a
- * plugin, `sandbox: "strict"` and `VIGILES_EXPECT_SANDBOX=1` refuse, as they
+ * plugin, `sandbox: "strict"` and `TESTBUD_EXPECT_SANDBOX=1` refuse, as they
  * do where the machine has no sandbox.
  */
 function confinedOn(
@@ -178,9 +178,9 @@ function unconfinedLines(
   }
 }
 
-/** `vigiles: sandbox: …` for an unconfined run. */
+/** `testbud: sandbox: …` for an unconfined run. */
 function sandboxLine(why: UnconfinedWhy): string {
-  return `vigiles: ${evalSandboxLine({ kind: "unconfined", why })}`;
+  return `testbud: ${evalSandboxLine({ kind: "unconfined", why })}`;
 }
 
 /**
@@ -200,7 +200,7 @@ function noFacts(host: HarnessRouteHost): RouteFacts {
 /**
  * The route facts, with the confiner deciding availability: a test's fake or
  * a third party's backend is what runs, so its word wins. The machine's own
- * facts add the OS (for the cure), `VIGILES_EXPECT_SANDBOX`, and the precise
+ * facts add the OS (for the cure), `TESTBUD_EXPECT_SANDBOX`, and the precise
  * missing pieces when both agree there is no sandbox.
  */
 function factsOf(c: Confiner, base: RouteFacts): RouteFacts {

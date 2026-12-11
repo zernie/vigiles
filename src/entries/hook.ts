@@ -1,16 +1,16 @@
-// 🔴 PUBLIC ENTRY POINT `vigiles/hook` — every export here is a promise to users. The default for a
+// 🔴 PUBLIC ENTRY POINT `testbud/hook` — every export here is a promise to users. The default for a
 // symbol is INTERNAL. It is exported only if (a) a NAMED external consumer uses it, or (b) it is
 // a deliberate extension point listed in STABILITY.md (the adapter kit is the example). "Might
-// be useful" is neither. Review point: the diff of `api-surface/vigiles-hook.api.md`, which
+// be useful" is neither. Review point: the diff of `api-surface/testbud-hook.api.md`, which
 // `npm run api:check` fails on.
 /**
- * `vigiles/hook` — the **closed vocabulary** for authoring a compiled hook.
+ * `testbud/hook` — the **closed vocabulary** for authoring a compiled hook.
  *
  * A hook today is opaque shell (`bash guard.sh`): un-analyzable, and the author
  * hand-writes the fragile parts (exit code, JSON field, a `grep` matcher) that
  * cause the #1 verified hook pain — FALSE CONFIDENCE (a guardrail that looks
  * like it blocks but silently doesn't). Invert it: author a **pure typed
- * function** `(event) => Decision` against THIS surface, and `vigiles
+ * function** `(event) => Decision` against THIS surface, and `testbud
  * compile` emits the harness protocol for you. The whole false-confidence
  * class becomes UNREPRESENTABLE — you never write the exit code or the field.
  *
@@ -70,7 +70,7 @@ export {
   // and cannot tell it is provisional. A prefix that is stripped on import is a
   // subpath with extra steps; if the guarantee is only boundary-deep, the honest
   // shape is a quarantined subpath, not a name nobody sees. We chose the name,
-  // and then deleted the subpath (`vigiles/experimental`, gone 2026-08-21) so
+  // and then deleted the subpath (`testbud/experimental`, gone 2026-08-21) so
   // there is only the one mechanism left to keep honest.
   // so the name has to be there. The declarations carry it too — there is one
   // spelling of each symbol now, and `local/experimental-name` no longer needs
@@ -96,7 +96,7 @@ export {
 
 // ── testing a compiled hook is NOT here ──────────────────────────────────────
 // `experimental_loadHook`, `runHookProgram` and its check `experimental_decision`
-// live on `vigiles/hook/testing`. This entry is the ONLY import a compiled
+// live on `testbud/hook/testing`. This entry is the ONLY import a compiled
 // hook may have, so whatever it exports, every hook can call: with the loader
 // here, a hook could load a second local module that no capability check reads
 // and no stamp covers (Codex P1 on #510). src/hook-entry-effects.test.ts holds

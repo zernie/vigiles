@@ -3,10 +3,10 @@
  * the landing demo (the one-tap examples) and by the /report page (a featured
  * slug opens its baked report, so the page shows what the demo showed).
  */
-import type { AuditReport } from "@vigiles/report-view";
-// Real audit reports, printed by the actual `vigiles audit --json` at the trees
+import type { AuditReport } from "@testbud/report-view";
+// Real audit reports, printed by the actual `testbud audit --json` at the trees
 // `DEMO_SOURCES` pins and baked by `site/scripts/bake-demos.ts` — the INSTANT
-// one-tap examples. They render through the SAME @vigiles/report-view component a
+// one-tap examples. They render through the SAME @testbud/report-view component a
 // live typed run does, so a featured report and a repo you type are
 // indistinguishable in authority. A report is never edited by hand: the check
 // before the site's tests refuses one that differs from what was baked.
@@ -36,7 +36,7 @@ export type StarCount = {
 const STAR_COUNTS: Partial<Record<string, StarCount>> = STARS;
 
 // A low-to-high scale on repos people recognize, in `DEMO_SOURCES` order — so the
-// default shows vigiles CATCHING something (not a wall of A's that reads as
+// default shows testbud CATCHING something (not a wall of A's that reads as
 // "everything's fine"), and the last proves a high grade is earnable.
 export const FEATURED: Featured[] = DEMO_SOURCES.map((s) => {
   const report = BAKED[`/src/demo/reports/${s.file}`];

@@ -1,5 +1,5 @@
 /**
- * vigiles — Claude Code harness *evals*.
+ * testbud — Claude Code harness *evals*.
  *
  * Measure whether a harness change actually changes agent behaviour. Define a
  * set of **arms** (e.g. a hook on vs off, with/without a CLAUDE.md rule), each a
@@ -16,7 +16,7 @@
  *       gated:  { project: files, extensions: [{ kind: "plugin", dir: "./my-plugin" }] },
  *     },
  *     task: "document chargeCard in SKILL.md, referencing it by name",
- *     measure: (ctx) => ({ marked: ctx.file("SKILL.md")?.includes("vigiles:symbol") === true }),
+ *     measure: (ctx) => ({ marked: ctx.file("SKILL.md")?.includes("testbud:symbol") === true }),
  *     trials: 6,
  *   });
  *
@@ -44,7 +44,7 @@ import {
   envRouteFacts,
 } from "./core/env-route-facts.js";
 import {
-  inVigilesRunner,
+  inTestbudRunner,
   refuseOutsideRunner,
 } from "./core/eval-load-phase.js";
 import { spawn, execSync, type ChildProcess } from "node:child_process";
@@ -128,7 +128,7 @@ import type {
 } from "./core/eval-driver.js";
 // The executing tiers' shared shapes moved to core so a core PORT
 // (`HarnessLiveDriver`) can reference them — the core may not import this
-// module. Re-exported here unchanged, so `vigiles/eval` and every existing
+// module. Re-exported here unchanged, so `testbud/eval` and every existing
 // `from "./eval.js"` import resolve exactly as before.
 export type {
   AgentRunArgs,
@@ -178,7 +178,7 @@ import {
   hashDir,
   type CacheMode,
 } from "./eval-cache.js";
-import { EVAL_CACHE_DIR, VIGILES_DIR } from "./local-files.js";
+import { EVAL_CACHE_DIR, TESTBUD_DIR } from "./local-files.js";
 import {
   evalInputsHash,
   buildLock,
@@ -442,7 +442,7 @@ export interface RunContext extends Trace {
    * script, a Makefile, a `conftest.py`). Read files with
    * {@link RunContext.file} instead, or pass `unconfinedSh: { reason }` on
    * the eval to run it on the host with your environment and network. A
-   * container trial's `sh` throws under `VIGILES_EXPECT_SANDBOX=1` either way.
+   * container trial's `sh` throws under `TESTBUD_EXPECT_SANDBOX=1` either way.
    */
   sh(command: string): string;
   /**
@@ -479,7 +479,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    * "node-modules" }` each trial gets its own byte copy of the checkout's
    * installs. Each arm's `project` must then be `{ files }`, written over
    * it. Refused beside an arm's `{ dir }` project, with the cache on, and when
-   * the repo's `.vigilesrc.json` declares harnesses this runner does not drive.
+   * the repo's `.testbudrc.json` declares harnesses this runner does not drive.
    * The agent is NOT confined: it runs with your rights, as `paid_runEval`
    * always does.
    */
@@ -524,7 +524,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    * The cache key excludes `measure`, so changing your metric still hits.
    */
   readonly cache?: CacheMode;
-  /** Where cache records live. Default `.vigiles/eval-cache` under cwd. */
+  /** Where cache records live. Default `.testbud/eval-cache` under cwd. */
   readonly cacheDir?: string;
   /**
    * How many trials to run at once (across all arms × trials). Default 1 (fully
@@ -550,7 +550,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    *   `reason` is printed with the report.
    * - `{ kind: "local", inherit: "none" }` — a throwaway HOME (under the trial's temp dir) and
    *   a scrubbed environment: the OS essentials, the harness's own auth
-   *   (`runEnv.keep`, plus its auth file copied in), the eval's own `VIGILES_*`
+   *   (`runEnv.keep`, plus its auth file copied in), the eval's own `TESTBUD_*`
    *   variables, and nothing else. `home: { kind: "files", files }` seeds that
    *   HOME first (HOME-relative paths; the harness's auth file cannot be
    *   overwritten). Running a model-driven skill is itself a side effect, so a
@@ -587,17 +587,17 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    *
    * - `"auto"` (the default) — the sandbox when this machine has one; without
    *   one, when the adapter cannot name the model hosts (a cloud backend such
-   *   as Bedrock), or when the agent runner was passed in (vigiles does not
+   *   as Bedrock), or when the agent runner was passed in (testbud does not
    *   start that agent, so it cannot confine it), the eval is refused before
    *   trial 1 and the refusal names this opt-out.
    * - `"strict"` — refuse to run without the sandbox, as `"auto"` does; it
-   *   says so in the spec (as does `VIGILES_EXPECT_SANDBOX=1`).
+   *   says so in the spec (as does `TESTBUD_EXPECT_SANDBOX=1`).
    * - `{ dangerouslyUnsandboxed: "<why>" }` — run without the sandbox; the
    *   reason is printed.
    * - `{ external: "<what isolates it>" }` — run without it because a
    *   container or VM isolates the run; one more line says so when no
    *   container or hosted-runner marker is found, and under
-   *   `VIGILES_EXPECT_SANDBOX=1` that case is refused.
+   *   `TESTBUD_EXPECT_SANDBOX=1` that case is refused.
    *
    * Before trial 1 one check inside the sandbox reaches every model host and
    * names the hop that failed (the sandbox, the host's HTTPS proxy, the host,
@@ -618,14 +618,14 @@ export type EvalSpec<M extends Metrics = Metrics> = {
   /**
    * **Tool stubs on PATH (rung R2)** — fake binaries that answer PER INVOCATION.
    * Build each with {@link experimental_stub}: a list of rules over the argv
-   * tokens, first match wins. vigiles writes a shim per stub into a temp dir
+   * tokens, first match wins. testbud writes a shim per stub into a temp dir
    * BESIDE the trial's working dir and puts it first on the run's PATH, so a
    * skill/hook/agent — or a script it runs — that calls `gh`/`psql`/`git` gets
    * the recorded answer instead of the real service.
    *
    * An invocation no rule answers is UNANSWERED: the model sees one neutral
    * stderr line and a non-zero exit, no new trials start, the report lists the
-   * call (`ArmReport.unansweredStubCalls`), `vigiles eval` exits 2 and
+   * call (`ArmReport.unansweredStubCalls`), `testbud eval` exits 2 and
    * `--update` writes no lock. Every call is recorded in `RunContext.stubCalls`,
    * so `experimental_stub.called(...)` can assert one happened.
    *
@@ -635,8 +635,8 @@ export type EvalSpec<M extends Metrics = Metrics> = {
   readonly stubs?: readonly ToolStub[];
   /**
    * **The eval LOCK** — a committed staleness gate for CI (see `src/eval-lock.ts`).
-   * With a `name` set, `vigiles eval --update` (local, on your subscription)
-   * records the report to `.vigiles/eval-locks/<name>.lock.json`; `--check` (CI)
+   * With a `name` set, `testbud eval --update` (local, on your subscription)
+   * records the report to `.testbud/eval-locks/<name>.lock.json`; `--check` (CI)
    * verifies the committed result against the current inputs WITHOUT a model call,
    * failing "stale" when they diverge. Mode normally comes from the CLI; set
    * `lock` to drive it programmatically or point a test at a throwaway dir. The
@@ -644,7 +644,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
    */
   readonly lock?: EvalLockOptions;
   /**
-   * The per-trial context check (vigiles#416), on by default: every trial
+   * The per-trial context check (testbud#416), on by default: every trial
    * checks that the instruction files the harness should load from the trial's
    * world (`CLAUDE.md`, `AGENTS.md`, their `@`-imports) reached the model's
    * first request. A trial where one did not is NOT scored and the eval fails.
@@ -658,7 +658,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
       /** The configurations to compare, by name. */
       readonly arms: Record<string, EvalArm>;
       /**
-       * The arm the others are judged against. Named, `vigiles eval` prints one
+       * The arm the others are judged against. Named, `testbud eval` prints one
        * verdict line per other arm and metric under the report (`BETTER`,
        * `WORSE`, `NO SIGNAL` with the statistic behind it); left out, it prints
        * none, because which arm is the reference is the author's call. Must be a
@@ -709,7 +709,7 @@ export type EvalSpec<M extends Metrics = Metrics> = {
     | {
         /**
          * @experimental Score every trial against fix commits of your own
-         * repository (vigiles#416): each case's world is its fix reverted at
+         * repository (testbud#416): each case's world is its fix reverted at
          * `head`, its task is the symptom file, and a trial is solved when the
          * fix's own tests pass on the agent's tree. Each case is qualified
          * (red fails, gold passes) before any trial. Refused beside `task`,
@@ -891,7 +891,7 @@ export function buildAgentArgs(a: AgentRunArgs): string[] {
  * every bound it cannot break. A run that reached the model and then broke is a
  * scored outcome, not this. Rate-limited runs are left to the retry loop.
  *
- * A `result` event does not prove the model was asked (vigiles#645): logged
+ * A `result` event does not prove the model was asked (testbud#645): logged
  * out, Claude Code exits 0 with a result that is an error, 0 ms of API time
  * and 0 tokens. A prompt a `UserPromptSubmit` hook blocked also has 0 ms and
  * 0 tokens, but no error, and stays a scored outcome (measured on 2.1.332).
@@ -906,7 +906,7 @@ export function startFailure(out: Readonly<RunOut>): string | null {
 function exitedBeforeModel(out: Readonly<RunOut>): string | null {
   if (out.code === 0) return null;
   // The timeout killed it, possibly while its first request was in flight. That
-  // is a scored, charged outcome (vigiles#416), not a command that never started.
+  // is a scored, charged outcome (testbud#416), not a command that never started.
   if (out.timedOut === true) return null;
   if (reachedModel(out.stdout) || isRateLimited(out)) return null;
   const said = (out.stderr ?? "").trim().split("\n").slice(-5).join("\n");
@@ -1040,7 +1040,7 @@ function spawnAgentRaw(a: AgentRunArgs): Promise<RunOut> {
 /**
  * The {@link RunOut} of a finished child process. A process a signal ended has
  * no exit code: it reads as -1 with the signal named, never as 0 — `code ?? 0`
- * once turned every run the timeout killed into a clean exit (vigiles#416).
+ * once turned every run the timeout killed into a clean exit (testbud#416).
  */
 export function closedRun(c: {
   readonly code: number | null;
@@ -1263,7 +1263,7 @@ interface ShellAt {
  * A trial's `ctx.sh`. A confined trial's runs in its sandbox, since the
  * command may execute what the agent wrote. Anywhere else it would run on the
  * host, so it throws unless the eval passed `unconfinedSh`; a container
- * trial's throws under `VIGILES_EXPECT_SANDBOX=1` either way, since that
+ * trial's throws under `TESTBUD_EXPECT_SANDBOX=1` either way, since that
  * promise is that no model-written code runs unconfined.
  */
 function shellFor(
@@ -1297,8 +1297,8 @@ function containerShell(
 
 const CONTAINER_SH_REFUSED =
   "ctx.sh: a container trial's check runs on the host, outside the container, and " +
-  "VIGILES_EXPECT_SANDBOX=1 promises that nothing the agent wrote runs unconfined. " +
-  "Read the files with ctx.file, or unset VIGILES_EXPECT_SANDBOX for this run";
+  "TESTBUD_EXPECT_SANDBOX=1 promises that nothing the agent wrote runs unconfined. " +
+  "Read the files with ctx.file, or unset TESTBUD_EXPECT_SANDBOX for this run";
 
 /**
  * The set of skills that RESOLVED (the `Skill` tool fired without error) in a run,
@@ -1477,8 +1477,8 @@ interface TrialObservations {
 }
 
 /**
- * The `vigiles hook-runtime intercept-tool` command, as an absolute `node <cli> …`
- * invocation — the eval runs in a throwaway cwd where `npx vigiles` wouldn't
+ * The `testbud hook-runtime intercept-tool` command, as an absolute `node <cli> …`
+ * invocation — the eval runs in a throwaway cwd where `npx testbud` wouldn't
  * resolve, so the auto-wired PreToolUse hook must point at this CLI's own `cli.js`
  * (resolved from `__dirname`, the same way `run-hook.ts`/`sandbox.ts` locate their
  * entries).
@@ -1491,8 +1491,8 @@ const INTERCEPT_TOOL_HOOK_CLI =
 /** This node binary — what every command the eval writes for a child calls back into. */
 const NODE_BIN = process.execPath;
 /**
- * How the intercept hook and a stub shim reach vigiles on the host: this node
- * and `cli.js`, since `npx vigiles` does not resolve from a throwaway dir. The
+ * How the intercept hook and a stub shim reach testbud on the host: this node
+ * and `cli.js`, since `npx testbud` does not resolve from a throwaway dir. The
  * hook runs `cli.js hook-runtime intercept-tool` (`interceptCommand`), a shim
  * `cli.js hook-runtime stub`. A container attempt uses the image's own pair.
  */
@@ -1602,7 +1602,7 @@ registerAgentVersion(spawnAgent, rawHarnessVersion);
 /* v8 ignore stop */
 
 /**
- * A sandbox a test gives the runner it registers. vigiles's own runner gets
+ * A sandbox a test gives the runner it registers. testbud's own runner gets
  * the machine's from the host port (`ownSandbox`); a runner passed in starts
  * its own agent, so it has none and its runs say so.
  */
@@ -1619,7 +1619,7 @@ export function registerAgentSandbox(
 /** Warn (once per run) that replaying/recording a cache on a floating alias hides drift. */
 function warnFloatingModel(model: string): void {
   const msg =
-    `vigiles: eval cache is on but the model "${model}" is a floating alias — ` +
+    `testbud: eval cache is on but the model "${model}" is a floating alias — ` +
     `a replay can serve a result computed against a since-changed model, hiding ` +
     `drift. Pin a dated id (e.g. ...-20251001) for honest replay.`;
   if (process.env.GITHUB_ACTIONS) console.log(`::warning::${msg}`);
@@ -1630,7 +1630,7 @@ function warnFloatingModel(model: string): void {
  * Merge the tool-intercept PreToolUse hook into an arm's resolved settings
  * (appending to any existing `PreToolUse` list). Returns the settings unchanged
  * when there are no intercepts. The intercept list itself rides the
- * `VIGILES_INTERCEPT_TOOLS` env, not the settings — see {@link executeTrial}.
+ * `TESTBUD_INTERCEPT_TOOLS` env, not the settings — see {@link executeTrial}.
  */
 function withInterceptToolHook(
   settings: unknown,
@@ -1680,7 +1680,7 @@ function withInterceptToolHook(
  * @param base  the source environment to filter (usually `process.env`).
  * @param opts  where the run lives and what else passes through.
  * @param opts.home  the throwaway dir to set as `HOME`/`TMPDIR`.
- * @param opts.allow  extra var NAMES to pass through (e.g. the `VIGILES_*` keys
+ * @param opts.allow  extra var NAMES to pass through (e.g. the `TESTBUD_*` keys
  *   the eval already injects). Layered ON TOP of the harness's `keep`; a
  *   session-identity name is dropped even when listed here.
  */
@@ -1848,7 +1848,7 @@ interface TrialEnv {
  * the trial cwd — never in it, or a cache snapshot of the cwd would carry the
  * credentials and the seed), seeded (the seed first, then the harness's own
  * auth file), and a scrubbed allowlist env — the eval's injected keys
- * (`VIGILES_INTERCEPT_TOOLS`) allowlisted through so interception works.
+ * (`TESTBUD_INTERCEPT_TOOLS`) allowlisted through so interception works.
  * `inherit: "all"`: an overlay on the caller's env. The stub bin dir, when
  * there is one, goes first on PATH; in a container the host's PATH is dropped
  * (`containerPath`).
@@ -2001,21 +2001,21 @@ async function executeTrial(
     interceptCommand(launcher),
   );
   const settingsFile = writeSettingsBeside(world, settings);
-  // The trial's world decides what its first request must carry (vigiles#416).
+  // The trial's world decides what its first request must carry (testbud#416).
   const observed = startContextCapture({
     runtime: EVAL_RUNTIME,
     world: textFilesUnder(cwd),
     enabled: spec.experimental_contextCheck !== false,
   });
   // Tool stubs (rung R2): a shim per stub in a temp dir BESIDE the work dir —
-  // not in it, so the agent does not find vigiles plumbing in its project.
+  // not in it, so the agent does not find testbud plumbing in its project.
   const stubs = spec.stubs;
   const stubDir = stubs.length > 0 ? writeStubDir(stubs, launcher) : undefined;
   // The trial's base record: a git dir beside the work dir (never in it, so
   // the agent's own git cannot reach it), removed with it.
   const baseDir = plan.workspace === undefined ? undefined : makeTmpDir("base");
   try {
-    // The eval-injected overlay (VIGILES_INTERCEPT_TOOLS), if any.
+    // The eval-injected overlay (TESTBUD_INTERCEPT_TOOLS), if any.
     const overlay =
       intercepts.length > 0
         ? { [INTERCEPT_TOOLS_ENV]: serializeIntercepts(intercepts) }
@@ -2510,7 +2510,7 @@ function aggregateArms(
       (r): r is DoneResult => !r.skipped && r.armName === armName,
     );
     // A trial whose instruction files never reached the model is not a sample
-    // of this arm: it ran and it cost, but it is not scored (vigiles#416); nor
+    // of this arm: it ran and it cost, but it is not scored (testbud#416); nor
     // is a case trial whose tree could not be scored as the agent left it.
     const rows = scoredOf(done).flatMap((d) =>
       d.score.kind === "row" ? [d.score.row] : [],
@@ -2565,7 +2565,7 @@ function resolveLock(over?: EvalLockOptions): ResolvedLock {
   };
 }
 
-/** Emit a vigiles message (GitHub annotation under Actions, else stderr/stdout). */
+/** Emit a testbud message (GitHub annotation under Actions, else stderr/stdout). */
 function emitLockMessage(msg: string, warn: boolean): void {
   if (process.env.GITHUB_ACTIONS)
     console.log(`::${warn ? "warning" : "notice"}::${msg}`);
@@ -2605,13 +2605,13 @@ async function withEvalLock<R>(
     // `update` (local, model available) keeps producing: the eval just isn't gated.
     if (lock.mode === "check") {
       throw new Error(
-        `vigiles eval --check: an unnamed eval cannot run in CI — it has no ` +
+        `testbud eval --check: an unnamed eval cannot run in CI — it has no ` +
           `committed lock to replay, and running it would call the model. Add a ` +
           `\`name\` to the spec to gate it, or exclude it from the --check run.`,
       );
     }
     emitLockMessage(
-      `vigiles eval --${lock.mode}: skipped the lock for an unnamed eval — set ` +
+      `testbud eval --${lock.mode}: skipped the lock for an unnamed eval — set ` +
         `\`name\` on the spec to enable the staleness gate for it.`,
       true,
     );
@@ -2639,7 +2639,7 @@ async function withEvalLock<R>(
   const refusal = args.refuse?.(report);
   if (refusal !== undefined) {
     emitLockMessage(
-      `vigiles eval --${lock.mode}: the lock for "${args.name}" was NOT written — ${refusal}`,
+      `testbud eval --${lock.mode}: the lock for "${args.name}" was NOT written — ${refusal}`,
       true,
     );
     return report;
@@ -2884,7 +2884,7 @@ type ParsedEvalSpec = Omit<
  * `runEval` with its author-facing output, over any runner — so the real one and
  * a test's fake share one path. Besides the run it prints, to stderr, what the
  * caller must not miss: a skill arm that never activates, a stub call no rule
- * answered (the same text `vigiles eval` fails with — a script that calls
+ * answered (the same text `testbud eval` fails with — a script that calls
  * `runEval` itself, as the `experimental_startServices` examples do, gets the report back and
  * nothing else, so the library is not silent about it either), and what the
  * run spent.
@@ -2914,7 +2914,7 @@ export async function runEvalReporting<M extends Metrics>(
 export async function runEvalWith<M extends Metrics>(
   given: EvalSpec<M>,
   runner: AgentRunner,
-  /** The machine side of `experimental_workspace` and the cases; the `vigiles/eval` entry wires it. */
+  /** The machine side of `experimental_workspace` and the cases; the `testbud/eval` entry wires it. */
   host?: EvalHost,
 ): Promise<EvalReport> {
   // First: the spec's own fields only, so an `env`, `sandbox` or
@@ -3111,7 +3111,7 @@ function attemptRunner(
   }
 }
 
-/** A runner vigiles starts, under the same guards the real spawn has. */
+/** A runner testbud starts, under the same guards the real spawn has. */
 function guarded(run: AgentRunner): AgentRunner {
   return withEffortGuard(withStartGuard(run));
 }
@@ -3153,7 +3153,7 @@ function definedEnv(
  * mounts, so a mount the engine refuses fails before any trial.
  */
 /**
- * The real runner refuses at its spawn door outside a vigiles runner, so a
+ * The real runner refuses at its spawn door outside a testbud runner, so a
  * host run there skips the login check: the caller reads that refusal, not a
  * cure for a login the run would never have reached.
  */
@@ -3162,15 +3162,15 @@ function readyOrDeferred(
   runner: AgentRunner,
   machine: () => ReadyMachine,
 ): Promise<TrialExecution> {
-  if (plan.kind === "host" && runner === spawnAgent && !inVigilesRunner())
+  if (plan.kind === "host" && runner === spawnAgent && !inTestbudRunner())
     return Promise.resolve({ kind: "host", why: DEFERRED });
   return readyExecution(plan, machine());
 }
 
-/** Outside a vigiles runner the real runner refuses before it starts anything. */
+/** Outside a testbud runner the real runner refuses before it starts anything. */
 const DEFERRED = {
   kind: "opted-out",
-  reason: "outside a vigiles runner the agent is never started",
+  reason: "outside a testbud runner the agent is never started",
 } as const;
 
 function readyMachine(spec: ParsedEvalSpec, runner: AgentRunner): ReadyMachine {
@@ -3299,7 +3299,7 @@ export function placedRunner(
 }
 
 /** Marks a runner {@link placedConfinedRunner} built; only it can mint one. */
-const CONFINED_RUNNER: unique symbol = Symbol("vigiles.confined-runner");
+const CONFINED_RUNNER: unique symbol = Symbol("testbud.confined-runner");
 
 /**
  * A runner whose every call starts the agent in the sandbox: built only from
@@ -3328,8 +3328,8 @@ export function placedConfinedRunner(
 
 /**
  * Whether the sandbox can start `runner`'s agent. A confined attempt never
- * calls the runner: it starts the agent binary vigiles drives itself, so only
- * vigiles's own runner (or a test's stand-in with a registered sandbox) can
+ * calls the runner: it starts the agent binary testbud drives itself, so only
+ * testbud's own runner (or a test's stand-in with a registered sandbox) can
  * run there. A runner passed in, such as another harness's, starts its own.
  */
 export function sandboxCanStart(runner: AgentRunner): boolean {
@@ -3344,9 +3344,9 @@ const credentialCopies = (home: string): readonly string[] =>
 
 /**
  * Where the runner's sandbox comes from: one a test registered, the machine's
- * port for the runner vigiles starts, none for a runner passed in, and none
- * for vigiles's runner when no root wired the port (routed as no sandbox,
- * so "strict" and VIGILES_EXPECT_SANDBOX refuse).
+ * port for the runner testbud starts, none for a runner passed in, and none
+ * for testbud's runner when no root wired the port (routed as no sandbox,
+ * so "strict" and TESTBUD_EXPECT_SANDBOX refuse).
  */
 function sandboxSlot(
   runner: AgentRunner,
@@ -3500,7 +3500,7 @@ async function runResolvedEval(
     timeoutMs: spec.timeoutMs ?? 240000,
     cache: spec.cache ?? "off",
     cacheDir:
-      spec.cacheDir ?? resolve(process.cwd(), VIGILES_DIR, EVAL_CACHE_DIR),
+      spec.cacheDir ?? resolve(process.cwd(), TESTBUD_DIR, EVAL_CACHE_DIR),
   };
   if (cfg.cache !== "off" && !isDatedModel(cfg.model)) {
     warnFloatingModel(cfg.model);
@@ -3520,7 +3520,7 @@ async function runResolvedEval(
       );
 
   // What counts against `maxCostUsd`: a reported cost, or — for a run that
-  // reported none, killed by the timeout — the cap it was given (vigiles#416).
+  // reported none, killed by the timeout — the cap it was given (testbud#416).
   let charged = 0;
   // Why no NEW trial starts: the budget cap, or a stub call nobody scripted —
   // the report will be refused, so later trials would only spend. In-flight
@@ -3665,8 +3665,8 @@ function hostFor(host: EvalHost | undefined, key: string): EvalHost {
   if (host !== undefined) return host;
   throw new Error(
     `runEval: ${key} needs the host that copies a repository — ` +
-      "run the eval with `vigiles eval <file>` or pass its description to `paid_runEval` " +
-      "from vigiles/eval (vigiles#586)",
+      "run the eval with `testbud eval <file>` or pass its description to `paid_runEval` " +
+      "from testbud/eval (testbud#586)",
   );
 }
 
@@ -3723,13 +3723,13 @@ function evalReport(spec: ParsedEvalSpec, run: FinishedRun): EvalReport {
 export interface TriggerRateSpec {
   /**
    * A stable name for this trigger eval — required to engage the {@link lock}
-   * (it keys the committed `.vigiles/eval-locks/<name>.lock.json`). Two evals over
+   * (it keys the committed `.testbud/eval-locks/<name>.lock.json`). Two evals over
    * the same skill with different prompts get distinct names. Optional otherwise.
    */
   readonly name?: string;
   /**
    * **The eval LOCK** — the CI staleness gate (see `src/eval-lock.ts`). With
-   * `name` set, `vigiles eval --update` records this trigger-rate report locally
+   * `name` set, `testbud eval --update` records this trigger-rate report locally
    * and `--check` verifies it against the current inputs (skill contents, prompts,
    * model) with NO model call. Mode normally comes from the CLI flags.
    */
@@ -3741,7 +3741,7 @@ export interface TriggerRateSpec {
   readonly pluginDir?: string;
   /**
    * A directory of LOOSE skills (`<skillsDir>/<name>/SKILL.md`, e.g. a repo's
-   * `.claude/skills`) to trigger-test directly. vigiles packages them into a
+   * `.claude/skills`) to trigger-test directly. testbud packages them into a
    * throwaway `--plugin-dir` for you and removes it afterward — the one-liner
    * for repo-local skills that aren't a published plugin. Provide this OR
    * {@link pluginDir}, not both.
@@ -3924,7 +3924,7 @@ export const claudeCodeLiveDriver: HarnessLiveDriver = {
         plugin.name ? `${plugin.name}:${skill}` : skill,
       ),
   // The probe may rebuild the plugin to skills-only stubs: this is the harness
-  // whose plugin shape vigiles packages, so a stubbed rebuild is validated.
+  // whose plugin shape testbud packages, so a stubbed rebuild is validated.
   installsStubs: true,
 };
 
@@ -4047,7 +4047,7 @@ export function stubbedPluginDir(pluginDir: string): string {
 /**
  * Resolve the effective `--plugin-dir` for a trigger run: a caller's `pluginDir`
  * as-is, or a throwaway package built from a loose `skillsDir`. Exactly one must
- * be set. `packaged` is present only when vigiles built it, so the caller knows
+ * be set. `packaged` is present only when testbud built it, so the caller knows
  * to remove it afterward.
  */
 /** The dir holding `<name>/SKILL.md` for a source that may be a plugin (`skills/`
@@ -4160,7 +4160,7 @@ export function packageInstallSet(opts: {
 // ---------------------------------------------------------------------------
 
 /** The plugin name a packaged loose skills dir installs under. */
-const LOOSE_SKILLS_NAMESPACE = "vigiles-loose-skills";
+const LOOSE_SKILLS_NAMESPACE = "testbud-loose-skills";
 
 /** Where the skills come from: a complete plugin, or a loose skills dir. */
 interface SkillSource {
@@ -4172,7 +4172,7 @@ interface SkillSource {
 interface ResolvedInstall {
   /** The dir to install; undefined when the source names nothing. */
   readonly pluginDir?: string;
-  /** Set iff vigiles BUILT `pluginDir` and the caller must remove it. */
+  /** Set iff testbud BUILT `pluginDir` and the caller must remove it. */
   readonly packaged?: string;
   /** The `<namespace>` in the `<namespace>:<skill>` ids the install reports. */
   readonly namespace?: string;
@@ -4433,7 +4433,7 @@ export async function measureTriggerRateWith(
   parse: ModelOutputParser = parseClaudeRun,
   runError?: (out: RunOut) => string | null,
   harness = "claude-code",
-  /** The machine's sandbox port; the `vigiles/eval` entry and the audit wire it. */
+  /** The machine's sandbox port; the `testbud/eval` entry and the audit wire it. */
   host?: EvalHost,
 ): Promise<TriggerRateReport> {
   assertKnownKeys(spec, TRIGGER_RATE_SPEC_KEYS, {
@@ -4563,7 +4563,7 @@ export async function measureTriggerRateWith(
  * Measure a skill/behaviour's real trigger rate across prompts × trials. Defaults
  * to the real `claude` CLI (`claudeEvalDriver`); pass `{ evalDriver }` to drive a
  * second harness — e.g. `measureTriggerRate(spec, { evalDriver: paid_codexEvalDriver })`
- * from `vigiles/harness/codex` (the eval-tier analog of `runHarnessTest`'s `{ adapter }`).
+ * from `testbud/harness/codex` (the eval-tier analog of `runHarnessTest`'s `{ adapter }`).
  * Requires that harness's binary + auth.
  *
  * @public

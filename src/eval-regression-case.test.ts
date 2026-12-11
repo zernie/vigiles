@@ -10,7 +10,7 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CaseScore } from "./core/case-scoring.js";
-import { withVigilesRunner } from "./core/eval-load-phase.js";
+import { withTestbudRunner } from "./core/eval-load-phase.js";
 import { makeTmpDir } from "./core/tmp-root.js";
 import { IDENTITY } from "./host/git-env.io.js";
 import { regressionCaseHost } from "./host/regression-case.io.js";
@@ -120,7 +120,7 @@ const score = (
   agent: (cwd: string) => void,
   host: CaseHost = HOST,
 ): Promise<CaseScore> =>
-  withVigilesRunner("eval-cli", () =>
+  withTestbudRunner("eval-cli", () =>
     caseScorer(host, world)(trial(world, agent)),
   );
 
@@ -264,7 +264,7 @@ describe("scoreTree leaves an untrustworthy tree unscored", () => {
       recursive: true,
       force: true,
     });
-    const got = await withVigilesRunner("eval-cli", () =>
+    const got = await withTestbudRunner("eval-cli", () =>
       caseScorer(HOST, world)(t),
     );
     // Guards: a shadow that cannot read its base yields no score at all.
@@ -306,7 +306,7 @@ describe("caseScorer", () => {
     const scorer = caseScorer(counting, world);
     const a = trial(world, fix);
     const b = trial(world, () => undefined);
-    const both = await withVigilesRunner("eval-cli", () =>
+    const both = await withTestbudRunner("eval-cli", () =>
       Promise.all([scorer(a), scorer(b)]),
     );
     // Guards: the mutex — fixed ports and shared temp paths of a suite are never shared by two runs.
@@ -324,15 +324,15 @@ describe("scoreTree host faults", () => {
     const faulty: CaseHost = {
       ...HOST,
       touchedPaths: () => {
-        throw new TypeError("a vigiles bug");
+        throw new TypeError("a testbud bug");
       },
     };
     // Guards: only a broken base record is unscored; any other throw is loud.
     await expect(
-      withVigilesRunner("eval-cli", () =>
+      withTestbudRunner("eval-cli", () =>
         caseScorer(faulty, world)(trial(world, fix)),
       ),
-    ).rejects.toThrow("a vigiles bug");
+    ).rejects.toThrow("a testbud bug");
   });
 });
 
@@ -348,7 +348,7 @@ describe("caseScorer faults", () => {
       },
     };
     const scorer = caseScorer(flaky, world);
-    const [first, second] = await withVigilesRunner("eval-cli", () =>
+    const [first, second] = await withTestbudRunner("eval-cli", () =>
       Promise.allSettled([
         scorer(trial(world, fix)),
         scorer(trial(world, fix)),
@@ -371,10 +371,10 @@ describe("caseScorer faults", () => {
     const t = trial(world, fix);
     const view = t.experimental_workspace;
     if (view === undefined) throw new Error("fixture has a view");
-    // Guards: the user's build and tests never run outside a vigiles runner (P0 3).
+    // Guards: the user's build and tests never run outside a testbud runner (P0 3).
     await expect(
       scoreTree(HOST, world, { cwd: t.cwd, base: view, armPaths: [] }),
-    ).rejects.toThrow(/outside a vigiles runner/);
+    ).rejects.toThrow(/outside a testbud runner/);
   });
 });
 
@@ -396,7 +396,7 @@ describe("caseScorer cleanup", () => {
     };
     const t = trial(world, fix);
     await expect(
-      withVigilesRunner("eval-cli", () => caseScorer(breaks, world)(t)),
+      withTestbudRunner("eval-cli", () => caseScorer(breaks, world)(t)),
     ).rejects.toThrow("disk full");
     // Guards: acquire/release — a failed scoring never leaves its clone on disk.
     expect(seen.removed).toEqual([seen.cloned]);

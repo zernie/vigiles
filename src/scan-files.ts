@@ -28,7 +28,7 @@ import { scanPlugin, type ScanReport } from "./scan.js";
  * side-effect-free and identical on every machine. Exported so a test can
  * normalize an on-disk report's real absolute root to it before comparing.
  */
-export const BROWSER_ROOT = "/__vigiles_repo__";
+export const BROWSER_ROOT = "/__testbud_repo__";
 
 /**
  * Scan a file map as a snapshot: no run record counts, no stamp is judged, and

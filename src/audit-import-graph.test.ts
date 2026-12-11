@@ -1,5 +1,5 @@
 /**
- * `vigiles audit` is a deterministic READ: it executes nothing, so it must not
+ * `testbud audit` is a deterministic READ: it executes nothing, so it must not
  * load the sandbox runtime either. The sandbox runtime is a regular dependency
  * (every confined run needs it), which makes it one convenient top-level import
  * away from riding along into every `audit`. This pins the module graph of a
@@ -25,7 +25,7 @@ const CLI = resolve(REPO_ROOT, "dist", "cli.js");
 const HOOKS = `import { appendFileSync } from "node:fs";
 export async function resolve(specifier, context, next) {
   const resolved = await next(specifier, context);
-  appendFileSync(process.env.VIGILES_GRAPH_OUT, resolved.url + "\\n");
+  appendFileSync(process.env.TESTBUD_GRAPH_OUT, resolved.url + "\\n");
   return resolved;
 }
 `;
@@ -38,7 +38,7 @@ register(${JSON.stringify(hooks)});
 const cache = createRequire(import.meta.url).cache;
 process.on("exit", () => {
   try {
-    appendFileSync(process.env.VIGILES_GRAPH_OUT, Object.keys(cache).join("\\n") + "\\n");
+    appendFileSync(process.env.TESTBUD_GRAPH_OUT, Object.keys(cache).join("\\n") + "\\n");
   } catch {}
 });
 `;
@@ -87,7 +87,7 @@ function auditRun(): { readonly graph: string[]; readonly stdout: string } {
     {
       cwd: project,
       encoding: "utf-8",
-      env: { ...process.env, VIGILES_GRAPH_OUT: out, CI: "1" },
+      env: { ...process.env, TESTBUD_GRAPH_OUT: out, CI: "1" },
     },
   );
   expect(res.error, "the audit run could not start").toBeUndefined();

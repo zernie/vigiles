@@ -183,9 +183,9 @@ describe("Claude Code reads frontmatter js-yaml rejects (#1108)", () => {
   for (const { shape, md, tools } of LOADED)
     test(`loaded: ${shape}`, () => {
       const verdict = loadFrontmatter(md, claudeCodeDialect);
-      // Guards: Claude Code 2.1.340 loaded this shape, so vigiles must not report its fields as dropped.
+      // Guards: Claude Code 2.1.340 loaded this shape, so testbud must not report its fields as dropped.
       assert.equal(verdict.kind, "loaded-lenient");
-      // Guards: the tools vigiles grades are the ones Claude Code listed.
+      // Guards: the tools testbud grades are the ones Claude Code listed.
       assert.deepEqual(frontmatterList(loadedFields(verdict), "tools"), tools);
     });
 

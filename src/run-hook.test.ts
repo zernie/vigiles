@@ -219,7 +219,7 @@ test("runHook: a guard that exits 2 reports blocked", () => {
 test.skipIf(!confinable)(
   "runHook: a deny-everything guard cannot be told apart from a broken one in the sandbox",
   () => {
-    // It denies the harmless canary too, and vigiles never re-runs it without
+    // It denies the harmless canary too, and testbud never re-runs it without
     // the sandbox to find out why: the case stays undecided.
     const r = runHook("exit 2", FORCE_PUSH);
     // Guards: a canary denied in the sandbox never reads as a block.
@@ -245,7 +245,7 @@ test.skipIf(!confinable)(
     // It writes its audit line to a HOME outside every writable set and fails
     // closed when the write is refused: inside the sandbox it denies the
     // harmless canary too, and without it it lets the canary through.
-    const home = mkdtempSync(join(tmpdir(), "vigiles-failclosed-"));
+    const home = mkdtempSync(join(tmpdir(), "testbud-failclosed-"));
     const r = runHook(
       'cat >/dev/null; echo x >> "$HOME/.audit" || exit 2',
       FORCE_PUSH,
@@ -310,10 +310,10 @@ test("runHook: a JSON permission decision on stdout is parsed", () => {
 
 test("runHook: env is injected so command strings with $VARS resolve", () => {
   const guard =
-    'grep -q force && test "$VIGILES_FLAG" = "1" && exit 2 || exit 0';
+    'grep -q force && test "$TESTBUD_FLAG" = "1" && exit 2 || exit 0';
   const r = runHook(guard, FORCE_PUSH);
   assert.equal(r.blocked, false); // unset → exit 0
-  const r2 = runHook(guard, FORCE_PUSH, { env: { VIGILES_FLAG: "1" } });
+  const r2 = runHook(guard, FORCE_PUSH, { env: { TESTBUD_FLAG: "1" } });
   assert.equal(r2.blocked, true);
 });
 
@@ -620,7 +620,7 @@ test("runHookWith reports the verdict a reader asserts on: blocked, allowed, or 
       usable: true,
       direct: () => spawnRes(),
       sandboxed: (_c, stdin) =>
-        spawnRes({ status: stdin.includes("vigiles canary") ? 0 : status }),
+        spawnRes({ status: stdin.includes("testbud canary") ? 0 : status }),
       egress: () => spawnRes(),
     });
   const pre = { hook_event_name: "PreToolUse", tool_name: "Bash" };
@@ -644,7 +644,7 @@ test("a confined deny counts only when the canary gets through; the canary runs 
       usable: true,
       direct: () => spawnRes(),
       sandboxed: (_c, stdin) => {
-        const isCanary = stdin.includes("vigiles canary");
+        const isCanary = stdin.includes("testbud canary");
         runs.push(isCanary ? "canary" : "case");
         if (!isCanary) return spawnRes({ status: 2 });
         if (canary === "timeout") return spawnRes({ timedOut: true });
@@ -677,7 +677,7 @@ test("a confined deny counts only when the canary gets through; the canary runs 
     usable: true,
     direct: () => spawnRes(),
     sandboxed: (_c, stdin) => {
-      runs.push(stdin.includes("vigiles canary") ? "canary" : "case");
+      runs.push(stdin.includes("testbud canary") ? "canary" : "case");
       return spawnRes();
     },
     egress: () => spawnRes(),
@@ -692,7 +692,7 @@ test("a conditional deny stands when the hook's condition never selects the cana
     usable: true,
     direct: () => spawnRes(),
     sandboxed: (_c, stdin) => {
-      runs.push(stdin.includes("vigiles canary") ? "canary" : "case");
+      runs.push(stdin.includes("testbud canary") ? "canary" : "case");
       return spawnRes({ status: 2 });
     },
     egress: () => spawnRes(),
@@ -837,14 +837,14 @@ test.skipIf(!confinable)(
 //
 // A knowledgeable user hand-rolled an `execFileSync` runner to test 13 helper
 // scripts and hit the same bug three times: `execFileSync` returns stdout ALONE
-// on success, so advisory output — which tools (including vigiles's own compiled
+// on success, so advisory output — which tools (including testbud's own compiled
 // hook `notice()`) write to stderr — vanished, and healthy react hooks were
 // reported dead. `runHook` is the tier for a plain program, and it carries BOTH
 // streams. These pin that promise so a refactor can't quietly invalidate the
 // skill's advice.
 
 test("runHook drives a plain helper script and returns BOTH streams, not just stdout", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-script-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-script-"));
   writeFileSync(
     join(dir, "check-links.sh"),
     'echo "scanning..."\necho "0 broken links" >&2\nexit 0\n',
@@ -858,7 +858,7 @@ test("runHook drives a plain helper script and returns BOTH streams, not just st
 });
 
 test("a failing script still surfaces its stdout AND stderr, not an exception", () => {
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-script-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-script-"));
   writeFileSync(
     join(dir, "fail.sh"),
     'echo "partial output"\necho "boom" >&2\nexit 3\n',
@@ -875,7 +875,7 @@ test("an unconfined run leaves filesWritten UNDEFINED — and a write assertion 
   // GREEN against a run that had just written — success with no evidence
   // inspected. Now the absence of a recording is visible in the data, and the
   // assertion refuses.
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-script-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-script-"));
   writeFileSync(join(dir, "w.sh"), "echo hi > wrote-a-file.txt\n");
   const r = runHook(
     "bash w.sh",
@@ -1004,7 +1004,7 @@ test("a shell that never LAUNCHED the hook records no surface probe", () => {
   //
   // 🔴 REAL SPAWN, NOT A FAKE STATUS, because the numbers are the claim. Fake
   // deps would only assert that I typed 126 in two places.
-  const dir = mkdtempSync(join(tmpdir(), "vigiles-launch-"));
+  const dir = mkdtempSync(join(tmpdir(), "testbud-launch-"));
   writeFileSync(join(dir, "noexec.sh"), "#!/bin/sh\necho ran\n", {
     mode: 0o644,
   });

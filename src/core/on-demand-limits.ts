@@ -24,7 +24,7 @@
  * WHICH LIMIT. The harness publishes one cut per model window; the adapter
  * supplies the cut of the window its DEFAULT models run, so a file over it is
  * cut for every user who did not choose otherwise. A smaller window cuts
- * earlier; a repository that runs one lowers the limit in `.vigilesrc.json`,
+ * earlier; a repository that runs one lowers the limit in `.testbudrc.json`,
  * as an ESLint size rule takes its threshold as an option: one rule, one
  * severity, the threshold configured. Absent on the dialect ⇒ not modelled,
  * said as such.
@@ -110,7 +110,7 @@ export interface OnDemandSubject {
   readonly files: Readonly<Record<string, string>>;
   /** The harness's cut; absent ⇒ not modelled. */
   readonly rule: OnDemandFileLimit | undefined;
-  /** Replaces the harness's floor (`.vigilesrc.json`). */
+  /** Replaces the harness's floor (`.testbudrc.json`). */
   readonly limit: number | undefined;
 }
 

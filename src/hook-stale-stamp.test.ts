@@ -1,6 +1,6 @@
 /**
- * ONLY A HOOK'S OWN DECISION BLOCKS — through the real runtime (`vigiles
- * hook-runtime run-program`) and through the line `vigiles compile` wires, on
+ * ONLY A HOOK'S OWN DECISION BLOCKS — through the real runtime (`testbud
+ * hook-runtime run-program`) and through the line `testbud compile` wires, on
  * both harnesses.
  *
  * The contract (`core/hook-exit.ts`): exit 2 only when the hook's `decide`
@@ -142,12 +142,12 @@ function plantHook(
   source: string,
   stamp: "stale" | "none",
 ): string {
-  const file = join(dir, ".vigiles", "hooks", name);
-  mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
+  const file = join(dir, ".testbud", "hooks", name);
+  mkdirSync(join(dir, ".testbud", "hooks"), { recursive: true });
   writeFileSync(file, source);
   if (stamp === "stale") {
     writeFileSync(
-      join(dir, ".vigiles", "hooks", `${name}.json`),
+      join(dir, ".testbud", "hooks", `${name}.json`),
       JSON.stringify({ file, stamp: "0000000000000000" }) + "\n",
     );
   }
@@ -177,7 +177,7 @@ function runtime(dir: string, file: string | undefined, stdin: string) {
  */
 const OWN = {
   dangerouslyUnsandboxed:
-    "vigiles's own fixture hook; the test reads the runtime's exit code",
+    "testbud's own fixture hook; the test reads the runtime's exit code",
 } as const;
 const CONFINED = "auto";
 const BASH_PAYLOAD = ROLE_FIXTURES["bash-gate"].payload;
@@ -201,7 +201,7 @@ function fire(
 function expectFailureLine(stderr: string, ...mentions: string[]): void {
   const line = stderr
     .split("\n")
-    .find((l) => l.startsWith("vigiles: ") && l.includes(" failed — "));
+    .find((l) => l.startsWith("testbud: ") && l.includes(" failed — "));
   expect(line, stderr).toBeDefined();
   expect(line).toMatch(/\. Fix: .+\.$/);
   for (const m of mentions) expect(line).toContain(m);
@@ -243,7 +243,7 @@ for (const h of HARNESSES) {
         const r = fire(h, dir, file, ROLE_FIXTURES["bash-gate"].payload);
         expect(r.exitCode).toBe(1);
         expect(r.stderr).not.toContain("DANGEROUS-RM");
-        expectFailureLine(r.stderr, file, `vigiles compile ${file}`, "{}");
+        expectFailureLine(r.stderr, file, `testbud compile ${file}`, "{}");
       } finally {
         cleanupTmpDir(dir);
       }
@@ -259,7 +259,7 @@ for (const h of HARNESSES) {
         expect(r.blocked).toBe(false);
         expect(r.stdout).not.toContain("THE-HOOK-BODY-RAN");
         expect(r.stdout.trim()).toBe("");
-        expectFailureLine(r.stderr, file, `vigiles compile ${file}`);
+        expectFailureLine(r.stderr, file, `testbud compile ${file}`);
       } finally {
         cleanupTmpDir(dir);
       }
@@ -291,7 +291,7 @@ const FAILURES: Readonly<
     says: "does not match its compiled stamp",
   }),
   "missing hook file": (dir, role) => ({
-    file: join(dir, ".vigiles", "hooks", `${role}-gone.hook.mjs`),
+    file: join(dir, ".testbud", "hooks", `${role}-gone.hook.mjs`),
     stdin: JSON.stringify({ cwd: dir, ...ROLE_FIXTURES[role].payload }),
   }),
   "module load error": (dir, role) => ({
@@ -446,14 +446,14 @@ for (const h of HARNESSES) {
       plantHarness(dir, h);
       const bash = plantHook(dir, "bash.hook.mjs", BASH_GATE, "stale");
       const files = plantHook(dir, "files.hook.mjs", CONFINE_GATE, "stale");
-      const bashSidecar = ".vigiles/hooks/bash.hook.mjs.json";
-      const filesSidecar = ".vigiles/hooks/files.hook.mjs.json";
+      const bashSidecar = ".testbud/hooks/bash.hook.mjs.json";
+      const filesSidecar = ".testbud/hooks/files.hook.mjs.json";
       // Both ways out are shut by a failure: the recompile in Bash, and a
       // write that is not the file gate's own repair.
       const compile = fire(h, dir, bash, {
         hook_event_name: "PreToolUse",
         tool_name: "Bash",
-        tool_input: { command: `vigiles compile ${files}` },
+        tool_input: { command: `testbud compile ${files}` },
       });
       expect(compile.exitCode).toBe(1);
       expect(fire(h, dir, files, writeEvent(dir, "src/a.ts")).exitCode).toBe(1);
@@ -480,20 +480,20 @@ for (const h of HARNESSES) {
   });
 }
 
-/** A compiled hook may import only `vigiles/hook`, which the link below resolves. */
+/** A compiled hook may import only `testbud/hook`, which the link below resolves. */
 const asConsumer = (source: string): string =>
-  source.replaceAll(`"${HOOK_DIST}"`, '"vigiles/hook"');
+  source.replaceAll(`"${HOOK_DIST}"`, '"testbud/hook"');
 
-/** A consumer repo for `h`: vigiles installed (a link to this build), the hook in `.vigiles/hooks/`, compiled. */
+/** A consumer repo for `h`: testbud installed (a link to this build), the hook in `.testbud/hooks/`, compiled. */
 function consumer(h: Harness, name: string, source: string): string {
   const dir = makeTmpDir();
   plantHarness(dir, h);
   mkdirSync(join(dir, "node_modules"), { recursive: true });
-  symlinkSync(REPO_ROOT, join(dir, "node_modules", "vigiles"));
+  symlinkSync(REPO_ROOT, join(dir, "node_modules", "testbud"));
   writeFileSync(join(dir, "package.json"), '{"name":"t"}\n');
-  mkdirSync(join(dir, ".vigiles", "hooks"), { recursive: true });
-  writeFileSync(join(dir, ".vigiles", "hooks", name), asConsumer(source));
-  const r = spawnSync("node", [CLI, "compile", `.vigiles/hooks/${name}`], {
+  mkdirSync(join(dir, ".testbud", "hooks"), { recursive: true });
+  writeFileSync(join(dir, ".testbud", "hooks", name), asConsumer(source));
+  const r = spawnSync("node", [CLI, "compile", `.testbud/hooks/${name}`], {
     cwd: dir,
     encoding: "utf-8",
   });
@@ -573,7 +573,7 @@ for (const h of HARNESSES) {
       expect(deny.exitCode).toBe(2);
       expect(deny.stderr).toContain("DANGEROUS-RM");
       writeFileSync(
-        join(dir, ".vigiles", "hooks", "gate.hook.mjs"),
+        join(dir, ".testbud", "hooks", "gate.hook.mjs"),
         `${asConsumer(BASH_GATE)}\n// edited\n`,
       );
       const stale = fireWired();

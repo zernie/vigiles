@@ -1,6 +1,6 @@
 # Pylint — Reference
 
-Shared linter reference for vigiles skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom checkers, not yet shipped).
+Shared linter reference for testbud skills. Used by `strengthen` (find existing rules) and the planned rule-synthesis skill (write custom checkers, not yet shipped).
 
 ## Check Existing Plugins First
 
@@ -207,9 +207,9 @@ load-plugins=my_checkers.no_direct_db_query
 
 The module must be importable from `PYTHONPATH`. For a local checker, put it in the project and ensure the path is set.
 
-### vigiles enforce() reference
+### testbud enforce() reference
 
-<!-- vigiles:ignore -->
+<!-- testbud:ignore -->
 
 ```typescript
 enforce(
@@ -218,13 +218,13 @@ enforce(
 );
 ```
 
-vigiles checks `pylint --help-msg=no-direct-db-query` and verifies the message exists and is enabled.
+testbud checks `pylint --help-msg=no-direct-db-query` and verifies the message exists and is enabled.
 
 ## Edge Cases and Gotchas
 
 ### Symbolic names vs message codes
 
-Pylint messages have both a code (`C0114`) and a symbolic name (`missing-module-docstring`). Both work in vigiles:
+Pylint messages have both a code (`C0114`) and a symbolic name (`missing-module-docstring`). Both work in testbud:
 
 ```typescript
 enforce("pylint/C0114", "All modules need docstrings.");
@@ -271,7 +271,7 @@ pylint --list-msgs | grep "C90\|W90\|E90"
 ### Monorepo considerations
 
 - Pylint resolves `pylintrc` / `pyproject.toml` from `cwd`, not from the file being linted. In a monorepo, run Pylint per-package.
-- vigiles checks `pylint --help-msg=<name>` from the project `basePath`. If packages have different plugins loaded, run from each package root.
+- testbud checks `pylint --help-msg=<name>` from the project `basePath`. If packages have different plugins loaded, run from each package root.
 - Custom checkers must be on `PYTHONPATH`. In a monorepo, use relative `load-plugins` paths or install checkers as a development package.
 
 ## Mapping PR Feedback to Checker Strategy

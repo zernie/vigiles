@@ -88,14 +88,14 @@ function store(): BaselineStore {
 
 const snapshot = (): string =>
   JSON.stringify(
-    existsSync(join(dir, ".vigiles"))
-      ? readdirSync(join(dir, ".vigiles"))
+    existsSync(join(dir, ".testbud"))
+      ? readdirSync(join(dir, ".testbud"))
           .sort()
-          .map((f) => [f, readFileSync(join(dir, ".vigiles", f), "utf-8")])
+          .map((f) => [f, readFileSync(join(dir, ".testbud", f), "utf-8")])
       : [],
   );
 
-/** `lint`, asserting it left `.vigiles/` byte-for-byte as it found it. */
+/** `lint`, asserting it left `.testbud/` byte-for-byte as it found it. */
 async function lint(
   extra: readonly string[] = [],
   how: { readonly spawn?: boolean } = {},
@@ -123,7 +123,7 @@ function overTheListingBudget(): void {
 
 beforeEach(() => {
   dir = makeTmpDir("always-loaded-lint-codex");
-  put(".vigilesrc.json", JSON.stringify({ harnesses: { codex: {} } }));
+  put(".testbudrc.json", JSON.stringify({ harnesses: { codex: {} } }));
   put("AGENTS.md", "# Project\n\nUse the npm scripts in package.json.\n");
 });
 afterEach(() => {

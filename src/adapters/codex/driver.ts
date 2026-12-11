@@ -111,7 +111,7 @@ export const codexTurnOf = (t: ModelTurn): CodexTurn =>
 function codexAvailable(): boolean {
   try {
     return (
-      // vigiles:free-tier — availability probe; `--version` prints and exits.
+      // testbud:free-tier — availability probe; `--version` prints and exits.
       spawnSync(codexRuntime.agentBinary, ["--version"], {
         stdio: "ignore",
       }).status === 0
