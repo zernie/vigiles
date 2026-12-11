@@ -56,7 +56,7 @@ if (violations.length > 0) {
   );
   for (const v of violations) console.error(`  - ${v}`);
   console.error(
-    "  A new export goes in its audience's entry under the ceiling, or replaces a grandfathered one; a deliberate raise (a move between entries) records its reason on the row.",
+    "  A new export goes in its audience's entry under the ceiling, or replaces a grandfathered one; a deliberate raise (a move between entries, or a type another entry owns) records its reason on the row.",
   );
   process.exit(1);
 }

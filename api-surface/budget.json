@@ -1,5 +1,5 @@
 {
-  "$comment": "Plan for each grandfathered name: zernie/vigiles#518. Function budget per public entry: a ceiling on STABLE RUNTIME function/const exports (a name starting with `experimental_` is opt-in and outside the budget) (the members of the root's `check` count, spelled `check.tool`). `grandfathered` names sit above the ceiling today and may only be REMOVED from this list, never added; a ceiling may only fall, unless its row records the raise as `raise: { from, to, reason }` (for a move between entries); scripts/export-gates.test.ts enforces it. See STABILITY.md and the `public-exports-are-opt-in` rule.",
+  "$comment": "Plan for each grandfathered name: zernie/vigiles#518. Function budget per public entry: a ceiling on STABLE RUNTIME function/const exports (a name starting with `experimental_` is opt-in and outside the budget) (the members of the root's `check` count, spelled `check.tool`). `grandfathered` names sit above the ceiling today and may only be REMOVED from this list, never added; a ceiling may only fall, unless its row records the raise as `raise: { from, to, reason }` (for a move between entries); `unnameable` (types a signature uses but no entry exports) may only fall, unless its row records the rise as `unnameableRaise: { from, to, reason }` (for a type another entry owns); scripts/export-gates.test.ts and scripts/check-budget-shrink.mjs enforce it. See STABILITY.md and the `public-exports-are-opt-in` rule.",
   "entries": {
     ".": {
       "ceiling": 29,
@@ -29,7 +29,12 @@
     "./hook/testing": {
       "ceiling": 5,
       "grandfathered": [],
-      "unnameable": 10
+      "unnameable": 10,
+      "unnameableRaise": {
+        "from": 9,
+        "to": 10,
+        "reason": "GuardrailRunResult names Confinement, which the root entry owns; a name may be exported from one entry only"
+      }
     },
     "./fixtures": {
       "ceiling": 2,
