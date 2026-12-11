@@ -6,7 +6,7 @@
     "name": "zernie",
     "url": "https://github.com/zernie"
   },
-  "homepage": "https://vigiles.sh",
+  "homepage": "https://testbud.dev",
   "repository": "https://github.com/zernie/testbud",
   "license": "MIT",
   "keywords": ["linting", "claude-md", "agents-md", "feedback-loops", "harness"]

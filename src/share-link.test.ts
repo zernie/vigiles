@@ -67,9 +67,9 @@ describe("parseGitHubRemote", () => {
 });
 
 describe("githubShareLink", () => {
-  it("builds the vigiles.sh deep-link", () => {
+  it("builds the testbud.dev deep-link", () => {
     expect(githubShareLink({ owner: "zernie", repo: "testbud" })).toBe(
-      "https://vigiles.sh/?repo=zernie/testbud",
+      "https://testbud.dev/?repo=zernie/testbud",
     );
   });
 });
@@ -77,7 +77,7 @@ describe("githubShareLink", () => {
 describe("shareLinkForRemote", () => {
   it("returns the link for a GitHub remote", () => {
     expect(shareLinkForRemote("git@github.com:zernie/testbud.git")).toBe(
-      "https://vigiles.sh/?repo=zernie/testbud",
+      "https://testbud.dev/?repo=zernie/testbud",
     );
   });
 

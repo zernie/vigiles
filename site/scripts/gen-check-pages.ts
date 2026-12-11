@@ -43,7 +43,7 @@ const page = (slug: string, title: string, gist: string): string => {
     <meta property="og:title" content="${esc(pageTitle)}" />
     <meta property="og:description" content="${esc(gist)}" />
     <meta property="og:type" content="article" />
-    <link rel="canonical" href="https://vigiles.sh/checks/${esc(slug)}/" />
+    <link rel="canonical" href="https://testbud.dev/checks/${esc(slug)}/" />
   </head>
   <body>
     <div id="root"></div>
@@ -70,7 +70,7 @@ const comparison = `<!doctype html>
     <meta property="og:title" content="What breaks in an agent harness — and what notices" />
     <meta property="og:description" content="${esc(COMPARISON_GIST)}" />
     <meta property="og:type" content="article" />
-    <link rel="canonical" href="https://vigiles.sh/comparison/" />
+    <link rel="canonical" href="https://testbud.dev/comparison/" />
   </head>
   <body>
     <div id="root"></div>

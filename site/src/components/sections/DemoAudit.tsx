@@ -601,7 +601,7 @@ function cachedAtOf(v: View): number | undefined {
 }
 
 /** The viral loop — a graded result is a shareable PUBLIC link
- *  (vigiles.sh/?repo=owner/repo, which auto-runs on load). Make sharing a one-tap
+ *  (testbud.dev/?repo=owner/repo, which auto-runs on load). Make sharing a one-tap
  *  action: the native share sheet on mobile, copy-to-clipboard elsewhere. This is
  *  how a grade spreads — people share a repo's report, not a landing page. */
 function ShareRow({ slug }: { slug: string }) {

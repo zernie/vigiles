@@ -6,7 +6,7 @@
  * touches `site/`, and a contributor asking to "shorten the hero" would never think
  * to name it. That is the case for staying model-invocable, and the case is only
  * honest if the description is measured: fires on any edit / design / copy /
- * review request scoped to `site/` (vigiles.sh), quiet on docs/, README, the audit
+ * review request scoped to `site/` (testbud.dev), quiet on docs/, README, the audit
  * report (`report/`, `packages/report-view/`), and the library itself — the
  * description says "Not for docs/ or the app itself" in so many words.
  *
@@ -40,7 +40,7 @@ export default defineEval({
     // "Add a section" is deliberately in the recall bank: the skill should fire
     // and THEN argue for subtraction; not firing is the failure.
     prompts: [
-      "Make the hero on vigiles.sh shorter — the CTA is below the fold on a phone.",
+      "Make the hero on testbud.dev shorter — the CTA is below the fold on a phone.",
       "Add a testimonials section to site/.",
       "Rewrite the headline on the landing page; 'Valid is not true' reads cryptic.",
       "Review the FAQ block in site/src for copy that plants doubt.",

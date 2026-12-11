@@ -44,7 +44,7 @@ export default defineEval({
       "Take desktop and mobile captures of the local dev server on port 5173.",
       "Show me what the report page looks like at 390px wide.",
       "Render dist/audit-report.template.html filled with a sample report and capture it.",
-      "I want to see the below-the-fold cards on vigiles.sh — capture the full page.",
+      "I want to see the below-the-fold cards on testbud.dev — capture the full page.",
       "Grab a full-page image of the built site so I can check the spacing.",
       "Serve the site/dist folder and screenshot it before I commit.",
       "Can you render this local HTML file and send me a picture of it?",

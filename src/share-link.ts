@@ -1,5 +1,5 @@
 /**
- * Turn a git remote URL into a `vigiles.sh` share deep-link.
+ * Turn a git remote URL into a `testbud.dev` share deep-link.
  *
  * The in-browser demo re-runs the audit LIVE for whoever opens the link, so a
  * local CLI result is shareable with zero upload and zero backend — the exact gap
@@ -43,9 +43,9 @@ export function parseGitHubRemote(remoteUrl: string): GitHubSlug | null {
   return { owner, repo };
 }
 
-/** The vigiles.sh deep-link that re-runs the audit live for a recipient. */
+/** The testbud.dev deep-link that re-runs the audit live for a recipient. */
 export function githubShareLink(slug: GitHubSlug): string {
-  return `https://vigiles.sh/?repo=${slug.owner}/${slug.repo}`;
+  return `https://testbud.dev/?repo=${slug.owner}/${slug.repo}`;
 }
 
 /**

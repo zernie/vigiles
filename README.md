@@ -70,7 +70,7 @@
   docs/compiled-hooks.md §disler battery + src/hook-dogfood.test.ts) — reachable
   evidence under the Lighthouse umbrella, not the hero, not the brand.
 
-  WEBSITE (added 2026-07-22): vigiles.sh is the LIVE interactive demo (grade any
+  WEBSITE (added 2026-07-22): testbud.dev is the LIVE interactive demo (grade any
   repo in the browser). The README is the AGENT's install door + the GitHub/npm
   landing — it LINKS to the site prominently (hero line + badge + the catches CTA
   + quick-start + docs) rather than re-embedding the whole proof. The 4 detailed
@@ -106,7 +106,7 @@
 </p>
 
 <p align="center">
-  <a href="https://vigiles.sh"><strong>▶ Grade any public repo live at vigiles.sh</strong></a>, in your browser with nothing to install.
+  <a href="https://testbud.dev"><strong>▶ Grade any public repo live at testbud.dev</strong></a>, in your browser with nothing to install.
 </p>
 
 <p align="center">
@@ -160,11 +160,11 @@ A subagent can read your files, read web pages, and send data out. One poisoned 
 
 ---
 
-**[▶ Try it on any repo at vigiles.sh](https://vigiles.sh)** · **[Everything it checks →](docs/what-testbud-catches.md)** · the six report categories are in **[the audit guide](docs/audit.md#the-six-rings)**.
+**[▶ Try it on any repo at testbud.dev](https://testbud.dev)** · **[Everything it checks →](docs/what-testbud-catches.md)** · the six report categories are in **[the audit guide](docs/audit.md#the-six-rings)**.
 
 ## Quick start
 
-**1. See what's wrong.** This only reads your files and needs no setup. You can also try it in your browser at **[vigiles.sh](https://vigiles.sh)**.
+**1. See what's wrong.** This only reads your files and needs no setup. You can also try it in your browser at **[testbud.dev](https://testbud.dev)**.
 
 ```bash
 npx testbud audit

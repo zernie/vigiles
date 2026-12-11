@@ -10,7 +10,7 @@ import { checkBySlug, ruleDocUrl, type CheckDoc } from "./checks";
  *
  * Links use `../../`-relative hrefs (this page lives two levels deep) so they stay
  * correct under Vite's `base: "./"` — the same relative-base contract the landing
- * uses, whether served at the vigiles.sh apex or a github.io subpath.
+ * uses, whether served at the testbud.dev apex or a github.io subpath.
  */
 
 function Section({
@@ -64,7 +64,7 @@ export function CheckPage({ slug }: { slug: string }) {
           href="../../"
           className="mt-6 inline-block text-accent hover:underline"
         >
-          ← Back to vigiles.sh
+          ← Back to testbud.dev
         </a>
       </main>
     );
@@ -119,7 +119,7 @@ export function CheckPage({ slug }: { slug: string }) {
         </code>
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <a href="../../" className="text-accent no-underline hover:underline">
-            ← Back to vigiles.sh
+            ← Back to testbud.dev
           </a>
           <a
             href={ruleDocUrl(check.slug)}

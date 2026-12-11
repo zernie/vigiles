@@ -1,7 +1,7 @@
 # Documentation index
 
 **New here? Start with the [README](../README.md)** for the pitch and a 5-minute
-quick start, or try the **[live demo at vigiles.sh](https://vigiles.sh)**: grade
+quick start, or try the **[live demo at testbud.dev](https://testbud.dev)**: grade
 any repo in your browser.
 
 New words? See the [glossary](#glossary). On Codex? Support is WIP (work in progress), and some gaps are silent: see [what works on Codex](harnesses.md#what-works-on-codex). An AI agent? See [the agent path](#for-ai-agents-install-testbud-and-test-my-skills). Publishing a plugin? See [`for-plugin-authors.md`](for-plugin-authors.md): scan a draft, fix what it flags, make your skills fire, rank against a marketplace, gate it in CI.
