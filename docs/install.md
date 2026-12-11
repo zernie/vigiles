@@ -426,7 +426,7 @@ On a repo with no `package.json`, `init` creates the private `package.json` desc
 
 ### Linter cross-referencing for JVM / Go
 
-The "rules → enforced" feature verifies that a prose rule (e.g. "always use `===`" → the `eqeqeq` rule) exists **and** is enabled in your linter config. It supports native JVM and Go linters, not just the JS/Python ones:
+The "rules → enforced" feature verifies that a rule your instructions name (e.g. "always use `eqeqeq`") exists **and** is enabled in your linter config. It supports native JVM and Go linters, not just the JS/Python ones:
 
 | Ecosystem | Linters        | Rule prefix            |
 | --------- | -------------- | ---------------------- |
