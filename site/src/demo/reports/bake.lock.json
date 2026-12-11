@@ -15,12 +15,12 @@
     "tree": "test/dogfood/madappgang-frontend@6097ad4",
     "name": "frontend",
     "harness": "claude-code",
-    "sha256": "b278903f97a73585d63857dbe0557be6488611831c1f00e5643cc09d6b99a555"
+    "sha256": "d42d9c29be12b5761735968fbcf74f2247b4a2724bff35b9562786f33de713ec"
   },
   "superpowers.json": {
     "tree": "test/dogfood/superpowers@6fd4507",
     "name": "superpowers",
     "harness": "claude-code",
-    "sha256": "15cdc5065936302cfc091a28d6e810625ac863070b942b40525f81f5ee67865e"
+    "sha256": "59b4e082bfd8f943c1ff6b16307335ed305f2a8e01fdc055ff3776c8dfa10b9a"
   }
 }

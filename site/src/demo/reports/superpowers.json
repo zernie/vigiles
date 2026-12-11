@@ -114,18 +114,5 @@
         }
       ]
     }
-  },
-  "adoptable": {
-    "surfaces": [
-      {
-        "path": "superpowers/skills/systematic-debugging/SKILL.md",
-        "command": "npx vigiles init --target=superpowers/skills/systematic-debugging/SKILL.md"
-      },
-      {
-        "path": "superpowers/skills/test-driven-development/SKILL.md",
-        "command": "npx vigiles init --target=superpowers/skills/test-driven-development/SKILL.md"
-      }
-    ],
-    "createAllCommand": "npx vigiles init"
   }
 }
