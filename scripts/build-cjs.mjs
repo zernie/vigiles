@@ -115,7 +115,7 @@ const moduleRelativeMeta = (outfile) => ({
  * The ES-module-only dependencies a module of vigiles imports STATICALLY. Jest
  * would `require` them from the bundle and fail, so each is inlined; every
  * other package stays external. Only the subpath: `effect` itself is loaded by
- * dynamic `import()` (`src/effect-run.ts` says why), and inlining it would put
+ * dynamic `import()` (`src/core/effect-run.ts` says why), and inlining it would put
  * the whole library into every bundle.
  */
 const INLINED = ["effect/Result"];

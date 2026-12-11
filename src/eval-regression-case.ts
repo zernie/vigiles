@@ -33,7 +33,7 @@ import {
 import { refuseCommandOutsideRunner } from "./core/eval-load-phase.js";
 import type { Source } from "./core/regression-case.js";
 import { makeTmpDir } from "./core/tmp-root.js";
-import { runEffect } from "./effect-run.js";
+import { runEffect } from "./core/effect-run.js";
 import {
   ShadowUnhealthyError,
   type RepoTemplate,
@@ -243,7 +243,7 @@ export type ScoringLock = <T>(fn: () => Promise<T>) => Promise<T>;
 
 /**
  * Run each `fn` holding the one permit of a semaphore, so two suites never
- * run at once. `effect` loads lazily (see `src/effect-run.ts`), so the
+ * run at once. `effect` loads lazily (see `src/core/effect-run.ts`), so the
  * semaphore is made on the first import, once per lock.
  */
 export function scoringLock(): ScoringLock {
