@@ -12,7 +12,7 @@ import {
   workflowRunsLegacy,
   workflowUsesLegacyAction,
 } from "./core/legacy-commands.js";
-import { LEGACY_ACTION_REPO, LEGACY_NAME } from "./core/legacy-names.js";
+import { LEGACY_REPO, LEGACY_NAME } from "./core/legacy-names.js";
 import {
   jsonOf,
   todo,
@@ -103,7 +103,7 @@ export function reportWorkflows(ctx: MigrateContext): readonly MigrateLine[] {
         ...when(
           workflowUsesLegacyAction(text),
           todo(
-            `.github/workflows/${name} uses the \`${LEGACY_ACTION_REPO}\` Action: change it to \`zernie/testbud\`, keeping the ref; GitHub does not redirect an Action to a renamed repository.`,
+            `.github/workflows/${name} uses the \`${LEGACY_REPO}\` Action: change it to \`zernie/testbud\`, keeping the ref; GitHub does not redirect an Action to a renamed repository.`,
           ),
         ),
       ];

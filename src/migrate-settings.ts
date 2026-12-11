@@ -14,6 +14,7 @@ import {
   LEGACY_MARKETPLACE_NAME,
   LEGACY_NAME,
   LEGACY_PLUGIN_ID,
+  LEGACY_REPO,
 } from "./core/legacy-names.js";
 import {
   changed,
@@ -32,6 +33,7 @@ import { renderSettings } from "./core/settings-codec.js";
 import { diskHookScan } from "./hook-inventory.js";
 import { installHookCheck } from "./hook-check-install.js";
 import {
+  TESTBUD_MARKETPLACE_ENTRY,
   TESTBUD_MARKETPLACE_NAME,
   TESTBUD_PLUGIN_ID,
 } from "./plugin-declaration.js";
@@ -90,21 +92,48 @@ function renameKey(
   return { ...settings, [key.parent]: moved };
 }
 
+/** The marketplace entry an old `init` wrote, naming the old repository. */
+const LEGACY_MARKETPLACE_ENTRY = {
+  source: { source: "github", repo: LEGACY_REPO },
+} as const;
+
+/**
+ * The marketplace entry re-pointed at the renamed repository, only when it is
+ * exactly the one an old `init` wrote: an entry pointed at a fork is the user's.
+ */
+function repointedMarketplace(
+  settings: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  const child = recordAt(settings["extraKnownMarketplaces"]);
+  const entry = child?.[TESTBUD_MARKETPLACE_NAME];
+  if (JSON.stringify(entry) !== JSON.stringify(LEGACY_MARKETPLACE_ENTRY))
+    return settings;
+  return {
+    ...settings,
+    extraKnownMarketplaces: {
+      ...child,
+      [TESTBUD_MARKETPLACE_NAME]: TESTBUD_MARKETPLACE_ENTRY,
+    },
+  };
+}
+
 /** The plugin declaration an old `init` wrote, under the testbud plugin id. */
 const renamedDeclaration = (
   settings: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> =>
-  renameKey(
-    renameKey(settings, {
-      parent: "enabledPlugins",
-      from: LEGACY_PLUGIN_ID,
-      to: TESTBUD_PLUGIN_ID,
-    }),
-    {
-      parent: "extraKnownMarketplaces",
-      from: LEGACY_MARKETPLACE_NAME,
-      to: TESTBUD_MARKETPLACE_NAME,
-    },
+  repointedMarketplace(
+    renameKey(
+      renameKey(settings, {
+        parent: "enabledPlugins",
+        from: LEGACY_PLUGIN_ID,
+        to: TESTBUD_PLUGIN_ID,
+      }),
+      {
+        parent: "extraKnownMarketplaces",
+        from: LEGACY_MARKETPLACE_NAME,
+        to: TESTBUD_MARKETPLACE_NAME,
+      },
+    ),
   );
 
 /** What renaming one settings file reports. */

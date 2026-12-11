@@ -16,8 +16,8 @@
 /** The old package, binary, marker and directory name. */
 export const LEGACY_NAME = "vigiles";
 
-/** The old GitHub repository, whose Action a workflow may still name in `uses:`. */
-export const LEGACY_ACTION_REPO = `zernie/${LEGACY_NAME}`;
+/** The old GitHub repository: a workflow's `uses:` and an old plugin declaration may still name it. */
+export const LEGACY_REPO = `zernie/${LEGACY_NAME}`;
 
 /** The old config file. */
 export const LEGACY_CONFIG_FILE = ".vigilesrc.json";

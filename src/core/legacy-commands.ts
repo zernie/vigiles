@@ -7,7 +7,7 @@
 import { load } from "js-yaml";
 import { z } from "zod";
 
-import { LEGACY_ACTION_REPO, LEGACY_NAME } from "./legacy-names.js";
+import { LEGACY_REPO, LEGACY_NAME } from "./legacy-names.js";
 
 /**
  * Whether one word of a command runs the old package: `vigiles`,
@@ -78,6 +78,6 @@ export function workflowRunsLegacy(text: string): boolean {
  */
 export function workflowUsesLegacyAction(text: string): boolean {
   return stepsOf(text).some(
-    (step) => step.uses?.startsWith(`${LEGACY_ACTION_REPO}@`) === true,
+    (step) => step.uses?.startsWith(`${LEGACY_REPO}@`) === true,
   );
 }

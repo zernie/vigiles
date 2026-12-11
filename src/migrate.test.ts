@@ -56,7 +56,10 @@ import {
   tree,
   type Scratch,
 } from "./host/install-e2e.io.js";
-import { TESTBUD_PLUGIN_ID } from "./plugin-declaration.js";
+import {
+  TESTBUD_MARKETPLACE_ENTRY,
+  TESTBUD_PLUGIN_ID,
+} from "./plugin-declaration.js";
 import { SHIPPED_SKILLS } from "./setup-plan.js";
 
 const REPO = resolve(import.meta.dirname, "..");
@@ -201,6 +204,9 @@ describe("testbud migrate: stamps, package, and the binary afterwards", () => {
     // Guards: the plugin declared under the id the new plugin does not answer to.
     expect(declared).not.toContain(`"${LEGACY_PLUGIN_ID}"`);
     expect(declared).toContain(`"${TESTBUD_PLUGIN_ID}"`);
+    // Guards: the marketplace left naming the old repository, so a later `init`
+    // no longer recognises the declaration it wrote and leaves it in place.
+    expect(declared).toContain(JSON.stringify(TESTBUD_MARKETPLACE_ENTRY));
   });
 
   it("re-stamps the compiled hook and files, and renames markers", () => {
