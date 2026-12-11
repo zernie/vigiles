@@ -18,6 +18,7 @@ import { createServer, type Server } from "node:http";
 import { delimiter, join } from "node:path";
 import { text } from "node:stream/consumers";
 import { Schema } from "effect";
+import { uniqueBy } from "remeda";
 
 /** Where every package but the served one comes from. */
 const UPSTREAM = "https://registry.npmjs.org";
@@ -201,12 +202,16 @@ export const typed = (argv: readonly string[]): string =>
 export function pathWithout(dir: string, hidden: string): string {
   mkdirSync(dir);
   const dirs = (process.env.PATH ?? "").split(delimiter).filter(existsSync);
-  dirs
-    .flatMap((d) => readdirSync(d).map((name) => ({ d, name })))
+  // The first PATH entry of a name wins, as in a shell lookup. Deduping by name, not by
+  // existsSync on the link: existsSync follows a link, so a dangling one (a /bin entry
+  // whose target is gone) reads as absent and the second link of that name throws EEXIST.
+  uniqueBy(
+    dirs.flatMap((d) => readdirSync(d).map((name) => ({ d, name }))),
+    ({ name }) => name,
+  )
     .filter(({ name }) => name !== hidden)
     .forEach(({ d, name }) => {
-      if (!existsSync(join(dir, name)))
-        symlinkSync(join(d, name), join(dir, name));
+      symlinkSync(join(d, name), join(dir, name));
     });
   return dir;
 }
