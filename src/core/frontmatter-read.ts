@@ -106,6 +106,12 @@ export type YamlBlock =
  * `frontmatter-read.differential.test.ts` holds the cases, each with Bun's
  * recorded outcome.
  *
+ * This is an approximation, not the harness's parser: Claude Code parses
+ * frontmatter with Bun.YAML, and js-yaml is a different implementation. The
+ * differential test pins every difference measured so far; a shape outside it
+ * may still be read differently. TODO(#1186): close the gap so a drift cannot
+ * pass silently.
+ *
  * Found from js-yaml's own parse events, never a pattern over the text; the
  * refusal is a `YAMLException` with 4.1's reason and line.
  */

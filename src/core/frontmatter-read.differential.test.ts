@@ -5,6 +5,10 @@
  * 'console.log(JSON.stringify(Bun.YAML.parse(block)))'`). CI does not run Bun:
  * the outcomes are frozen here, so a new Bun is re-recorded by hand.
  *
+ * TODO(#1186): these answers stand in for the harness's own parser and go stale
+ * when it moves. Claude Code 2.1.345 bundles Bun 1.4.6, which is not on npm, so
+ * they were recorded one Bun release behind it.
+ *
  * js-yaml 4.3 loads the value-position shape `key: &x a: b` as a mapping where
  * js-yaml 4.1 and Bun throw; `loadYaml` refuses it. The same property at the
  * top level, on a sequence item or after an explicit `:` is one 4.3 now loads
