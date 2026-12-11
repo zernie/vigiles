@@ -1994,9 +1994,11 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         existsSync(join(dir, "AGENTS.md.spec.ts")),
         "init adopted the instruction file",
       );
-      assert.ok(
+      // Guards: #1161 init writing a skill spec, attesting its purity for the user.
+      assert.equal(
         existsSync(join(dir, "skills", "greeter", "SKILL.md.spec.ts")),
-        "init adopted the skill",
+        false,
+        "init leaves the skill hand-written",
       );
 
       // THE STEP THAT USED TO FAIL. With no node_modules/vigiles and no
@@ -2017,11 +2019,6 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         readFileSync(join(dir, "AGENTS.md"), "utf-8"),
         /vigiles:sha256:/,
         "compile stamped the integrity header",
-      );
-      assert.match(
-        readFileSync(join(dir, "skills", "greeter", "SKILL.md"), "utf-8"),
-        /vigiles:sha256:/,
-        "the skill compiled too (a subpath import, not the bare root)",
       );
 
       // lint must then VERIFY what compile wrote. No assertion touches a ruff
@@ -2158,61 +2155,34 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
     }
   });
 
-  it("adopts an existing SKILL.md into a skill() spec via init --target", async () => {
+  it("init --target on a skill or subagent writes no spec and keeps the file (#1161)", async () => {
     const dir = freshProject();
     try {
+      const skill =
+        "---\nname: greet\ndescription: Greet warmly\n---\n\nSay hi.\n";
+      const agent =
+        "---\nname: reviewer\ndescription: Reviews code\ntools: Read, Bash\n---\n\nYou review code.\n";
       mkdirSync(join(dir, "skills", "greet"), { recursive: true });
-      writeFileSync(
-        join(dir, "skills", "greet", "SKILL.md"),
-        "---\nname: greet\ndescription: Greet warmly\n---\n\n# Greet\n\nSay hi.\n",
-      );
-      const { stdout } = await run("init --target=skills/greet/SKILL.md", dir);
-      assert.match(stdout, /Adopted skill/);
-      const spec = readFileSync(
-        join(dir, "skills", "greet", "SKILL.md.spec.ts"),
-        "utf-8",
-      );
-      assert.ok(
-        spec.includes("experimental_skill({"),
-        "experimental_skill() spec written",
-      );
-      assert.ok(spec.includes('name: "greet"'));
-      assert.ok(spec.includes("Say hi."), "body captured verbatim");
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("adopts an existing subagent into an experimental_agent() spec (unmapped key noted)", async () => {
-    const dir = freshProject();
-    try {
+      writeFileSync(join(dir, "skills", "greet", "SKILL.md"), skill);
       mkdirSync(join(dir, "agents"), { recursive: true });
-      writeFileSync(
-        join(dir, "agents", "reviewer.md"),
-        "---\nname: reviewer\ndescription: Reviews code\nmodel: sonnet\nlevel: 3\n---\n\nYou review code.\n\n## Method\n\nRead the diff.\n",
-      );
-      const { stdout } = await run("init --target=agents/reviewer.md", dir);
-      assert.match(stdout, /Adopted subagent/);
-      const spec = readFileSync(
-        join(dir, "agents", "reviewer.md.spec.ts"),
-        "utf-8",
-      );
-      assert.ok(
-        spec.includes("experimental_agent({"),
-        "experimental_agent() spec written",
-      );
-      assert.ok(spec.includes('name: "reviewer"'));
-      assert.ok(spec.includes("Read the diff."), "## section captured");
-      assert.ok(
-        spec.includes("NOTE:") && spec.includes("level"),
-        "unmapped frontmatter key surfaced, not dropped",
-      );
+      writeFileSync(join(dir, "agents", "reviewer.md"), agent);
+      for (const [target, text] of [
+        ["skills/greet/SKILL.md", skill],
+        ["agents/reviewer.md", agent],
+      ] as const) {
+        const { exitCode } = await run(`init --target=${target}`, dir);
+        // Guards: #1161 init writing a spec (and its purity attestation) for the user.
+        assert.equal(existsSync(join(dir, `${target}.spec.ts`)), false, target);
+        assert.equal(readFileSync(join(dir, target), "utf-8"), text, target);
+        // Guards: a refused request never reads as done.
+        assert.notEqual(exitCode, 0, target);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("bare init adopts every skill + subagent surface, not just the instruction file", async () => {
+  it("bare init adopts the instruction file and leaves skills and subagents hand-written (#1161)", async () => {
     const dir = freshProject();
     try {
       writeFileSync(join(dir, "CLAUDE.md"), "# CLAUDE.md\n\n## Notes\n\nHi.\n");
@@ -2226,16 +2196,18 @@ describe("CLI: vigiles init — both pillars + workflow", () => {
         join(dir, "agents", "reviewer.md"),
         "---\nname: reviewer\ndescription: Reviews code\n---\n\nYou review code.\n",
       );
-      const { stdout } = await run("init --lint --no-plugin --no-gha", dir);
-      assert.match(stdout, /Adopted skill/);
-      assert.match(stdout, /Adopted subagent/);
-      assert.ok(
+      await run("init --lint --no-plugin --no-gha", dir);
+      assert.ok(existsSync(join(dir, "CLAUDE.md.spec.ts")), "instruction spec");
+      // Guards: #1161 bare init attesting purity on every skill and subagent it adopted.
+      assert.equal(
         existsSync(join(dir, "skills", "greet", "SKILL.md.spec.ts")),
-        "skill spec created",
+        false,
+        "no skill spec",
       );
-      assert.ok(
+      assert.equal(
         existsSync(join(dir, "agents", "reviewer.md.spec.ts")),
-        "subagent spec created",
+        false,
+        "no subagent spec",
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });

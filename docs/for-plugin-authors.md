@@ -22,7 +22,7 @@ vigiles turns "I have a markdown plugin" into "I have a verified harness" in fou
 | Step | Command          | What it does                                                                                                                                                                  |
 | ---- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | **`audit`**      | Read-only report: what you ship, what's broken, what surfaces aren't spec-managed yet. Writes nothing.                                                                        |
-| 2    | **`init`**       | Turns your existing `CLAUDE.md` / skills / subagents into typed `.spec.ts` specs, faithfully and non-destructively (`eject` reverses).                                        |
+| 2    | **`init`**       | Turns your existing `CLAUDE.md` into a typed `.spec.ts` spec, faithfully and non-destructively (`eject` reverses). Skills and subagents stay hand-written.                    |
 | 3    | **`strengthen`** | _(Optional)_ A skill your agent invokes that upgrades prose guidance into enforced linter rules, so lint can verify your references are real _and enabled_, not just present. |
 | 4    | **`lint`**       | CI gate: every path, script, rule, and tool contract must resolve. The deterministic guardrail.                                                                               |
 

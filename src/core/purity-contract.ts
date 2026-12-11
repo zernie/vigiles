@@ -199,18 +199,29 @@ export function narrowestPurity(
   );
 }
 
-/** The refusal for a unit compiled to a file without `purity`. */
+/**
+ * The refusal for a unit compiled to a file without `purity` (#1161).
+ *
+ * 🔴 THE ATTESTATION IS NOT THE EASY FIX. The narrowest level that compiles, or
+ * a way to keep the file hand-written, comes first; `dangerously-unrestricted`
+ * comes last, named as the owner's own attestation, so an agent reading this
+ * asks instead of pasting the one line that always compiles.
+ */
 export function purityRequiredMessage(
   unit: PurityUnit,
   context: PurityContext,
 ): string {
   const narrow = narrowestPurity(unit, context);
-  const suggestion =
+  const first =
     narrow === null
-      ? ""
-      : `\nIts declared tools also fit a narrower level:\n  purity: "${narrow}",`;
+      ? `No narrower level compiles with its tools: narrow its \`tools\`, or keep the ` +
+        `${unit.kind} hand-written (delete this spec; \`lint\` still checks the file).`
+      : `Its declared tools fit this level, the narrowest that compiles:\n` +
+        `  purity: "${narrow}",`;
   return (
-    `A ${unit.kind} compiled to a file must declare \`purity\`. To keep how it ` +
-    `runs today, add to the spec:\n  ${UNRESTRICTED_PURITY_LINE}${suggestion}`
+    `A ${unit.kind} compiled to a file must declare \`purity\`; vigiles never ` +
+    `chooses it for you.\n${first}\n` +
+    `Keeping how it runs today is an attestation only the ${unit.kind}'s owner ` +
+    `makes (an agent asks them first):\n  ${UNRESTRICTED_PURITY_LINE}`
   );
 }

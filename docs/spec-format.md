@@ -232,18 +232,20 @@ tools; it is not dropped and read as "inherit all".
 ### Required on a compiled file
 
 A skill or subagent spec that compiles to a file must declare `purity`. Without
-it, `vigiles compile` exits `1`, writes nothing, and prints the line that keeps
-how the unit runs today:
+it, `vigiles compile` exits `1`, writes nothing, and prints the choices, the
+narrowest first:
 
 ```
-A skill compiled to a file must declare `purity`. To keep how it runs today, add to the spec:
-  purity: "dangerously-unrestricted",
-Its declared tools also fit a narrower level:
+A skill compiled to a file must declare `purity`; vigiles never chooses it for you.
+Its declared tools fit this level, the narrowest that compiles:
   purity: "pure",
+Keeping how it runs today is an attestation only the skill's owner makes (an agent asks them first):
+  purity: "dangerously-unrestricted",
 ```
 
-The second half is a suggestion only: the narrowest level the declared `tools`
-would compile at, shown when one exists.
+The narrowest level is a suggestion only: the level the declared `tools` would
+compile at, shown when one exists. When none fits, the message says to narrow
+the `tools` or keep the file hand-written instead.
 
 **Why.** An undeclared level used to mean "no promise, and nothing says so". A
 compiled file now ends in one of three states: it lints and audits clean, it
@@ -256,8 +258,12 @@ The requirement follows the harness, not the spec: it applies where the selected
 harness reads that kind of file. Codex reads no subagent files, so a subagent
 spec compiled for Codex is not held to it. Agents declared inline in a pipeline
 compile to no file of their own and are not held to it either.
-When `vigiles init` adopts a hand-written skill or subagent into a spec, it writes
-`purity: "dangerously-unrestricted"`, so the adopted unit compiles as it ran before.
+`vigiles init` writes no spec for a hand-written skill or subagent, neither on a
+bare run nor with `--target=`: the spec would need a `purity`, and the
+`dangerously-unrestricted` opt-out is the author's to write, never vigiles's.
+The file stays hand-written, and `lint` and `audit` keep reporting the trifecta
+it holds. To manage it as a spec, write the spec yourself with the `purity` you
+choose.
 
 ### A level the trifecta defeats
 

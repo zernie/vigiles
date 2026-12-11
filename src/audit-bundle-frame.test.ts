@@ -56,12 +56,16 @@ beforeEach(() => {
     // the harness is declared: audit never guesses one (#1025).
     JSON.stringify({
       harnesses: { [MD_HARNESS]: {} },
-      exclude: ["plugins/p/skills/vendored"],
+      exclude: ["plugins/p/skills/vendored", "plugins/p/vendored"],
     }),
   );
   put("plugins/p/.claude-plugin/plugin.json", JSON.stringify({ name: "p" }));
   put("plugins/p/skills/kept/SKILL.md", skillMd("kept"));
   put("plugins/p/skills/vendored/SKILL.md", skillMd("vendored"));
+  // Adoption offers instruction files only (a skill's spec needs a purity its
+  // author chooses, #1161), so the frame is read off two hand-written ones.
+  put("plugins/p/CLAUDE.md", "# p\n\nHand-written.\n");
+  put("plugins/p/vendored/CLAUDE.md", "# vendored\n\nHand-written.\n");
 });
 afterEach(() => {
   cleanupTmpDir(dir);
@@ -77,11 +81,11 @@ it("an excluded skill is neither graded NOR counted untested (one answer, not tw
   );
 });
 
-it("adoption paths and commands are in the repo frame, and skip the excluded skill", () => {
+it("adoption paths and commands are in the repo frame, and skip the excluded file", () => {
   const surfaces = audit("plugins/p").adoptable?.surfaces ?? [];
   assert.deepEqual(
     surfaces.map((s) => s.path),
-    ["plugins/p/skills/kept/SKILL.md"],
+    ["plugins/p/CLAUDE.md"],
   );
   for (const s of surfaces) {
     assert.ok(existsSync(join(dir, s.path)), `${s.path} missing from cwd`);
@@ -91,7 +95,7 @@ it("adoption paths and commands are in the repo frame, and skip the excluded ski
 
 it("the control: auditing the repo root itself is unchanged", () => {
   // With the target AT the root the two frames coincide, so nothing may move.
-  put("skills/top/SKILL.md", skillMd("top"));
+  put("CLAUDE.md", "# top\n\nHand-written.\n");
   const paths = (audit(".").adoptable?.surfaces ?? []).map((s) => s.path);
-  assert.ok(paths.includes("skills/top/SKILL.md"), JSON.stringify(paths));
+  assert.ok(paths.includes("CLAUDE.md"), JSON.stringify(paths));
 });

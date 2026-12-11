@@ -82,6 +82,17 @@ test("a skill or agent compiled to a file without `purity` is refused, printing 
   assert.ok(a[0]?.message.includes('purity: "pure",'));
 });
 
+test("the refusal offers the narrowest level before the attestation (#1161)", async () => {
+  const a = await agentErrors(agent({ tools: ["Read", "Grep"] }));
+  const message = a[0]?.message ?? "";
+  // Guards: #1161 the refusal handing an agent the attestation as the first, easy fix.
+  const narrow = message.indexOf('purity: "pure",');
+  assert.ok(
+    narrow >= 0 && narrow < message.indexOf(UNRESTRICTED_LINE),
+    message,
+  );
+});
+
 test("the suggestion never names a level compile would refuse", async () => {
   const a = await agentErrors(agent({ tools: ["Read", "WebFetch", "Write"] }));
   // Guards: a `bounded` agent holding all three legs is refused, so it is not suggested.
