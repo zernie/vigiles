@@ -132,22 +132,6 @@
       {
         "path": "claude-code-hooks-mastery/CLAUDE.md",
         "command": "npx testbud init --target=claude-code-hooks-mastery/CLAUDE.md"
-      },
-      {
-        "path": "claude-code-hooks-mastery/.claude/agents/hello-world-agent.md",
-        "command": "npx testbud init --target=claude-code-hooks-mastery/.claude/agents/hello-world-agent.md"
-      },
-      {
-        "path": "claude-code-hooks-mastery/.claude/agents/llm-ai-agents-and-eng-research.md",
-        "command": "npx testbud init --target=claude-code-hooks-mastery/.claude/agents/llm-ai-agents-and-eng-research.md"
-      },
-      {
-        "path": "claude-code-hooks-mastery/.claude/agents/meta-agent.md",
-        "command": "npx testbud init --target=claude-code-hooks-mastery/.claude/agents/meta-agent.md"
-      },
-      {
-        "path": "claude-code-hooks-mastery/.claude/agents/work-completion-summary.md",
-        "command": "npx testbud init --target=claude-code-hooks-mastery/.claude/agents/work-completion-summary.md"
       }
     ],
     "createAllCommand": "npx testbud init"

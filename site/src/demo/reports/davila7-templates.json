@@ -42,21 +42,21 @@
         "score": 86,
         "weight": 1,
         "findings": [
-          "6 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
-          "agent-expert, command-expert, mcp-expert: frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited → fix the YAML",
-          "catalog-generator, deployer, linear-tracker: no `tools:` line, so every session tool is inherited → list the tools it needs in `tools:`, leaving out one leg",
+          "agent-expert, catalog-generator, command-expert, deployer, linear-tracker +1 more: no `tools:` line, so every session tool is inherited (6 skills or subagents, counted as one finding) → list the tools it needs in `tools:`, leaving out one leg",
           "2 of 15 units can read data, reach the web, and run commands — the \"lethal trifecta\", so a prompt injection could exfiltrate secrets"
         ],
         "groups": [
           {
-            "problem": "frontmatter is not valid YAML, so `tools:` is unread and every tool is inherited",
-            "edit": "fix the YAML",
-            "names": ["agent-expert", "command-expert", "mcp-expert"]
-          },
-          {
-            "problem": "no `tools:` line, so every session tool is inherited",
+            "problem": "no `tools:` line, so every session tool is inherited (6 skills or subagents, counted as one finding)",
             "edit": "list the tools it needs in `tools:`, leaving out one leg",
-            "names": ["catalog-generator", "deployer", "linear-tracker"]
+            "names": [
+              "agent-expert",
+              "catalog-generator",
+              "command-expert",
+              "deployer",
+              "linear-tracker",
+              "mcp-expert"
+            ]
           }
         ]
       },
@@ -89,7 +89,7 @@
     "sentence": "C — 6 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\"); fixing everything testbud can fix still leaves it below a B.",
     "headline": "6 skills or subagents with all three tools open",
     "detail": "Their tool settings leave reading files, reaching the web and running commands all open (the \"lethal trifecta\"). Fixing everything testbud can fix still leaves it below a B.",
-    "lead": "6 skills or subagents whose tool settings leave all three open: read files, reach the web, run commands (the \"lethal trifecta\")",
+    "lead": "agent-expert, catalog-generator, command-expert, deployer, linear-tracker +1 more: no `tools:` line, so every session tool is inherited (6 skills or subagents, counted as one finding) → list the tools it needs in `tools:`, leaving out one leg",
     "grade": "C",
     "pointsToNextGrade": 4,
     "fixesToNextGrade": null,
@@ -179,66 +179,6 @@
       {
         "path": "claude-code-templates/docs/CLAUDE.md",
         "command": "npx testbud init --target=claude-code-templates/docs/CLAUDE.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/agent-expert.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/agent-expert.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/blog-writer.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/blog-writer.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/build-checker.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/build-checker.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/catalog-generator.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/catalog-generator.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/cli-ui-designer.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/cli-ui-designer.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/command-expert.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/command-expert.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/component-improver.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/component-improver.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/component-migrator.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/component-migrator.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/component-researcher.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/component-researcher.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/component-reviewer.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/component-reviewer.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/deployer.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/deployer.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/docusaurus-expert.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/docusaurus-expert.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/frontend-developer.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/frontend-developer.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/linear-tracker.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/linear-tracker.md"
-      },
-      {
-        "path": "claude-code-templates/.claude/agents/mcp-expert.md",
-        "command": "npx testbud init --target=claude-code-templates/.claude/agents/mcp-expert.md"
       }
     ],
     "createAllCommand": "npx testbud init"
