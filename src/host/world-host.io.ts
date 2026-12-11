@@ -1,6 +1,7 @@
 /**
  * The disk and process half of core's `WorldHost` port: the run directory,
- * the binary's `--version`, file writes, and the two snapshots.
+ * the binary's `--version`, the agent's own run, file writes, and the two
+ * snapshots.
  */
 import { realEnvRouteFacts } from "./env-route-facts.io.js";
 import { spawnSync } from "node:child_process";
@@ -10,6 +11,7 @@ import { dirname, join } from "node:path";
 import { hookDiskOf } from "../core/file-view.js";
 import { makeTmpDir } from "../core/tmp-root.js";
 import type { WorldHost } from "../core/world-host.js";
+import { runChild } from "./child-run.io.js";
 import { diskView } from "./disk-view.io.js";
 import { realConfiner, realRouteFacts } from "./real-confiner.io.js";
 import { snapshotExtension, snapshotProject } from "./snapshot.io.js";
@@ -31,6 +33,7 @@ export const worldHost: WorldHost = {
     const out = spawnSync(binary, ["--version"], { encoding: "utf-8" });
     return typeof out.stdout === "string" ? out.stdout.trim() : "";
   },
+  runChild,
   runDir: () => makeTmpDir("harness"),
   remove: (dir) => {
     rmSync(dir, { recursive: true, force: true });

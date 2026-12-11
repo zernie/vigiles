@@ -26,13 +26,15 @@
  * trigger (PreCompact / Notification / SessionEnd / SubagentStop) belong to the
  * `runHook` unit tier.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
 import * as Result from "effect/Result";
 
 import type { HarnessAdapter } from "./core/adapter.js";
+import { terminationOfReport } from "./core/child-run.js";
+import type { Termination } from "./core/confinement.js";
 import type {
   HarnessTestDriver,
   HarnessDriverContext,
@@ -139,7 +141,19 @@ export interface HarnessTestSubject {
  * @public
  */
 export interface HarnessTestResult extends Trace {
+  /**
+   * The agent's exit status; `-1` when it did not exit (the timeout killed it,
+   * or a signal did), never `0`. Read {@link HarnessTestResult.termination} to
+   * tell why.
+   */
   readonly exitCode: number;
+  /**
+   * How the agent ended: `exited` with its code, `signalled`, or `timed-out`
+   * when `timeoutMs` passed and vigiles killed it. Assert
+   * `r.termination?.kind === "exited"` to know the run finished. Always set by
+   * `runHarnessTest`; optional only so a hand-built result still compiles.
+   */
+  readonly termination?: Termination;
   readonly stdout: string;
   /** Hook block messages and diagnostics land here. */
   readonly stderr: string;
@@ -668,57 +682,6 @@ export function claudeAvailable(): boolean {
   }
 }
 
-interface RunOut {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-/**
- * Spawn the agent binary against the mock. The mock-wiring *args* are already in
- * `args` (the driver placed `wireMock(url).args` at the correct argv position
- * via `ctx.mockArgs`); here the env is {@link harnessSpawnEnv} of the caller's,
- * with `wireMock(url).env` on top. Driver-agnostic at the transport seam.
- */
-function spawnAgent(
-  runtime: HarnessTestDriver["runtime"],
-  args: readonly string[],
-  run: {
-    readonly cwd: string;
-    readonly baseUrl: string;
-    readonly timeoutMs: number;
-    readonly homeDir: string;
-    readonly env: Readonly<Record<string, string>>;
-  },
-): Promise<RunOut> {
-  const { cwd, baseUrl, timeoutMs, homeDir } = run;
-  const wired = runtime.wireMock(baseUrl);
-  return new Promise((resolvePromise) => {
-    // vigiles:free-tier — the deterministic harness tier. `runtime.wireMock`
-    // points the binary at the LOCAL scripted mock (base-URL env + dummy key),
-    // so no real model is reached and nothing is billed. That is the whole
-    // reason this tier is free and runs on every push.
-    // TODO(#743): no 'error' listener; a spawn failure crashes the process.
-    const child = spawn(runtime.agentBinary, [...args], {
-      cwd,
-      // Any key works — the mock ignores auth. wireMock supplies the overlay
-      // env (base-URL var + dummy key for CC; the dummy key for Codex).
-      env: harnessSpawnEnv({ ...run.env, ...wired.env }, homeDir),
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (d: Buffer) => (stdout += d.toString()));
-    child.stderr.on("data", (d: Buffer) => (stderr += d.toString()));
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      // TODO(#743): a timeout-killed run has code null and reads as exit 0.
-      resolvePromise({ code: code ?? 0, stdout, stderr });
-    });
-  });
-}
-
 /**
  * The Claude Code transport half of its `HarnessTestDriver`: argv, mock, parse.
  * The adapter adds the world half (`prepareWorld`, `declaredExtensions`,
@@ -812,11 +775,30 @@ interface RunnableSpec {
 
 /** One finished agent process, before it is read into a result. */
 interface FinishedRun {
-  readonly out: { code: number; stdout: string; stderr?: string };
+  readonly out: {
+    readonly termination: Termination;
+    readonly stdout: string;
+    readonly stderr?: string;
+  };
   readonly turns: number;
   readonly modelRequests: readonly ModelRequest[];
   /** The mock's record of the tool calls, for a driver whose output lacks them. */
   readonly toolCalls?: readonly ToolCall[];
+}
+
+/**
+ * The exit code a result reports: the agent's own, or `-1` when it did not
+ * exit, so a killed run can never read as `0` (vigiles#743). `-1` is no exit
+ * status a process can return. Pure.
+ */
+function exitCodeOf(t: Termination): number {
+  switch (t.kind) {
+    case "exited":
+      return t.code;
+    case "signalled":
+    case "timed-out":
+      return -1;
+  }
 }
 
 /* v8 ignore start -- spawns the real agent CLI + filesystem; exercised by the
@@ -857,7 +839,8 @@ function makeResult(
   });
   const cwd = world.projectDir;
   return {
-    exitCode: out.code,
+    exitCode: exitCodeOf(out.termination),
+    termination: out.termination,
     stdout: out.stdout,
     stderr,
     cwd,
@@ -1046,7 +1029,7 @@ async function runIn(
   execution.lines.forEach((line) => {
     console.error(line);
   });
-  return runDirect(driver, spec, world);
+  return runDirect(host, run);
 }
 
 /** Remove a run's directory and fail it: no result is handed back to clean it. */
@@ -1106,7 +1089,11 @@ function confinedResult(
   const { driver, spec, world } = run;
   const { mock } = done;
   const requests = [...mock.requests];
-  const where = { runDir: world.runDir, backend: done.backend };
+  const where = {
+    runDir: world.runDir,
+    backend: done.backend,
+    timeoutMs: spec.timeoutMs,
+  };
   const reached = {
     requests,
     stoppedByHook: (ran: {
@@ -1154,10 +1141,14 @@ interface ModelReach {
 
 /** The run's exit, or a failure when the sandbox never launched it or it never reached the model. */
 function confinedOutcome(
-  run: { readonly runDir: string; readonly backend: string },
+  run: {
+    readonly runDir: string;
+    readonly backend: string;
+    readonly timeoutMs: number;
+  },
   res: ConfineResult,
   reached: ModelReach,
-): { readonly code: number; readonly stdout: string; readonly stderr: string } {
+): FinishedRun["out"] & { readonly stderr: string } {
   const { runDir, backend } = run;
   if (!res.launched) {
     return failRun(
@@ -1174,9 +1165,28 @@ function confinedOutcome(
         `exit ${String(res.status)}, signal ${String(res.signal)}, stderr: ${res.stderr.trim().slice(-2000)}`,
     );
   }
-  // TODO(#743): a run killed by the timeout has no status; it reads as exit 1
-  // here, never as a pass.
-  return { code: res.status ?? 1, stdout: res.stdout, stderr: res.stderr };
+  return {
+    termination: confinedTermination(runDir, res, run.timeoutMs),
+    stdout: res.stdout,
+    stderr: res.stderr,
+  };
+}
+
+/**
+ * How a launched confined run ended. The backend's timer wins over its exit
+ * status, which is the sandbox's own once it was stopped; a launch with no
+ * status and no signal fails the run.
+ */
+function confinedTermination(
+  runDir: string,
+  res: Extract<ConfineResult, { readonly launched: true }>,
+  timeoutMs: number,
+): Termination {
+  try {
+    return terminationOfReport(res, timeoutMs);
+  } catch (e) {
+    return failRun(runDir, e instanceof Error ? e.message : String(e));
+  }
 }
 
 /** Whether a hook the run observed blocked: the run ended by design, not by a broken route. */
@@ -1195,25 +1205,13 @@ function hookStoppedRun(
 
 /** Direct path: the mock runs in this process; the agent reaches it over localhost. */
 async function runDirect(
-  driver: HarnessTestDriver,
-  spec: RunnableSpec,
-  world: BuiltWorld,
+  host: WorldHost,
+  run: WorldRun,
 ): Promise<HarnessTestResult> {
+  const { driver, spec, world } = run;
   const mock = await driver.startMock(spec.model);
   try {
-    const wired = driver.runtime.wireMock(mock.url).args;
-    const args = argsFor(
-      driver,
-      driverContext(spec, world, wired),
-      world.runDir,
-    );
-    const out = await spawnAgent(driver.runtime, args, {
-      cwd: world.projectDir,
-      baseUrl: mock.url,
-      timeoutMs: spec.timeoutMs,
-      homeDir: world.homeDir,
-      env: world.env,
-    });
+    const out = await agentRun(host, run, mock.url);
     warnUnconsumed(mock.count, mock.sideChannelCount ?? 0);
     const requests = [...mock.requests];
     assertRunSound(world.runDir, { stderr: out.stderr, requests }, spec);
@@ -1221,6 +1219,42 @@ async function runDirect(
   } finally {
     await mock.close();
   }
+}
+
+/**
+ * Run the agent binary against the mock at `mockUrl`: the driver places
+ * `wireMock(url).args` in the argv (via `ctx.mockArgs`), and the env is
+ * {@link harnessSpawnEnv} of the world's with `wireMock(url).env` on top. A
+ * binary that cannot start fails the run with its path and the spawn's error
+ * code, its directory removed.
+ */
+async function agentRun(
+  host: WorldHost,
+  run: WorldRun,
+  mockUrl: string,
+): Promise<FinishedRun["out"] & { readonly stderr: string }> {
+  const { driver, spec, world } = run;
+  const wired = driver.runtime.wireMock(mockUrl);
+  const ctx = driverContext(spec, world, wired.args);
+  // vigiles:free-tier — the deterministic harness tier. `runtime.wireMock`
+  // points the binary at the LOCAL scripted mock (base-URL env + dummy key),
+  // so no real model is reached and nothing is billed. That is the whole
+  // reason this tier is free and runs on every push.
+  const ran = await host.runChild({
+    binary: driver.runtime.agentBinary,
+    args: argsFor(driver, ctx, world.runDir),
+    cwd: world.projectDir,
+    // Any key works — the mock ignores auth. wireMock supplies the overlay
+    // env (base-URL var + dummy key for CC; the dummy key for Codex).
+    env: harnessSpawnEnv({ ...world.env, ...wired.env }, world.homeDir),
+    timeoutMs: spec.timeoutMs,
+  });
+  if (ran.kind === "not-started")
+    return failRun(
+      world.runDir,
+      `the agent binary ${ran.binary} could not start (${ran.code}): ${ran.message}`,
+    );
+  return ran;
 }
 
 /** The files and user-layer settings a run adds, and the check its result must pass. */

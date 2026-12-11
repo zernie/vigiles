@@ -412,6 +412,19 @@ The result is a `Trace`, the observable record of the run (`toolCalls`, `hooks`,
 [the `Trace` model](api/README.md#the-trace-model). The check vocabulary is on
 [the `vigiles` page](api/vigiles.md#the-members-of-check).
 
+**Did the run finish?** `exitCode` is the agent's own exit status. A run the
+`timeoutMs` deadline killed, or a signal did, never reads `0`: its `exitCode`
+is `-1`, and `termination` says how it ended (`exited` with its `code`,
+`signalled`, or `timed-out`). To assert the agent finished on its own:
+
+```ts
+assert.equal(r.termination?.kind, "exited");
+assert.equal(r.exitCode, 0);
+```
+
+An agent binary that cannot start at all rejects the run with its path and the
+error code (`ENOENT`, `EACCES`), and the run's directory is removed.
+
 ## Assert a subagent's typed outcome (railway / Result)
 
 "Did the subagent succeed, with the right result?" is normally a job for a model

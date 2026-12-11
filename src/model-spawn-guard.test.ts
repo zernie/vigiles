@@ -17,6 +17,10 @@
  * knowing `foo` exists. The two binaries currently spawned by literal name are
  * covered too.
  *
+ * The host's child-process primitive counts as a spawn: `runChild({ binary:
+ * runtime.agentBinary, ... })` starts the same binary, so moving a spawn behind
+ * it never takes the site out of this scan.
+ *
  * A site passes by CALLING the guard in the same function, or by carrying a
  * free-tier marker with a reason. An unclassified spawn fails: silence is not an
  * option.
@@ -44,6 +48,10 @@ const GUARD = "refuseUnderForeignRunner(";
  */
 const MODEL_SPAWN =
   /\bspawn(?:Sync)?\(\s*(?:(?:[A-Za-z_$][\w.]*\.)?agentBinary|["'](?:claude|codex)["'])/g;
+
+/** A run through the host's child-process primitive whose binary is an agent's. */
+const PRIMITIVE_SPAWN =
+  /\brunChild\(\s*\{\s*binary:\s*(?:[A-Za-z_$][\w.]*\.)?agentBinary/g;
 
 /**
  * Blank a comment line to SPACES OF THE SAME LENGTH.
@@ -76,28 +84,38 @@ function enclosing(text: string, at: number): string {
   return text.slice(Math.max(a, b, 0), at);
 }
 
+interface SpawnSite {
+  where: string;
+  context: string;
+}
+
+/**
+ * Each match of `pattern` in the file `rel`. Comments are blanked to FIND a
+ * site (this file's own prose names them); the RAW text is what the
+ * guard/marker lookup reads, because the free-tier marker is itself a comment
+ * — searching the blanked copy would erase exactly what it looks for. The
+ * first draft did, and three real sites reported as unguarded.
+ */
+function sitesIn(rel: string, raw: string, pattern: RegExp): SpawnSite[] {
+  const code = blankComments(raw);
+  // `matchAll` works on a copy of the global pattern, so no `lastIndex` carries over.
+  return [...code.matchAll(pattern)].map((m) => ({
+    where: `${rel}:${String(code.slice(0, m.index).split("\n").length)}`,
+    context: enclosing(raw, m.index) + raw.slice(m.index, m.index + 400),
+  }));
+}
+
 /** Every model-spawn site in the source, with the text around it. */
-function spawnSites(): { where: string; context: string }[] {
-  const out: { where: string; context: string }[] = [];
-  for (const rel of globSync("src/**/*.ts", { cwd: ROOT })
+function spawnSites(): SpawnSite[] {
+  return globSync("src/**/*.ts", { cwd: ROOT })
     .filter((p) => !p.endsWith(".test.ts"))
-    .sort()) {
-    const raw = readFileSync(join(ROOT, rel), "utf-8");
-    // Comments blanked to FIND a site (this file's own prose names them); the
-    // RAW text is what the guard/marker lookup reads, because the free-tier
-    // marker is itself a comment — searching the blanked copy would erase
-    // exactly what it looks for. The first draft did, and three real sites
-    // reported as unguarded.
-    const code = blankComments(raw);
-    MODEL_SPAWN.lastIndex = 0;
-    for (let m = MODEL_SPAWN.exec(code); m; m = MODEL_SPAWN.exec(code)) {
-      out.push({
-        where: `${rel}:${String(code.slice(0, m.index).split("\n").length)}`,
-        context: enclosing(raw, m.index) + raw.slice(m.index, m.index + 400),
-      });
-    }
-  }
-  return out;
+    .sort()
+    .flatMap((rel) => {
+      const raw = readFileSync(join(ROOT, rel), "utf-8");
+      return [MODEL_SPAWN, PRIMITIVE_SPAWN].flatMap((p) =>
+        sitesIn(rel, raw, p),
+      );
+    });
 }
 
 test("every real-model spawn calls the foreign-runner guard, or declares itself free", () => {

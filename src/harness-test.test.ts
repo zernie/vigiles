@@ -11,7 +11,7 @@
 import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { omit } from "remeda";
 
 import type {
@@ -297,6 +297,34 @@ async function confinerThrowFailsRun(adapter: TestableAdapter): Promise<void> {
       e.message.includes("no CA"),
   );
   assert.equal(existsSync(seen[0]?.cwd ?? ""), false);
+}
+
+async function confinedTimeoutReadsTimedOut(
+  adapter: TestableAdapter,
+): Promise<void> {
+  // The sandbox exits 0 on the SIGTERM that stops it, so its status says
+  // nothing once its own timer fired.
+  const { confiner } = fakeConfiner(async (req) => {
+    await callModel(req, true);
+    return { ...ran(), status: 0, timedOut: true };
+  });
+  const r = await runWithConfiner(
+    {
+      sandbox: "strict",
+      model: scriptModel([{ text: "ok" }]),
+      timeoutMs: 1234,
+    },
+    () => confiner,
+    adapter,
+  );
+  try {
+    // Guards: vigiles#743 — a confined run the timeout stopped never reads as
+    // a finished run, whatever status the sandbox exited with.
+    assert.deepEqual(r.termination, { kind: "timed-out", afterMs: 1234 });
+    assert.equal(r.exitCode, -1);
+  } finally {
+    r.cleanup();
+  }
 }
 
 async function neverReachedModel(adapter: TestableAdapter): Promise<void> {
@@ -1805,6 +1833,129 @@ test("firedHooks throws when the run could not show hooks, naming the harness an
   );
 });
 
+// --- how a direct run ended, through a fake agent binary --------------------
+//
+// The fake stands in for the agent on the direct route: a `sh` script that
+// exits, hangs or kills itself. The host's `--version` answer and the
+// runtime's version check are stand-ins too, so no real agent is needed and
+// nothing reaches the mock. POSIX `sh` only, so it runs on macOS and Linux.
+
+/** An executable `sh` script with `body`, in a fresh directory. */
+function fakeAgent(body: string): string {
+  const path = join(makeTmpDir("fake-agent"), "agent");
+  writeFileSync(path, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  return path;
+}
+
+/** `adapter` with its driver's agent swapped for `binary`, any version accepted. */
+function onFakeAgent(
+  adapter: TestableAdapter,
+  binary: string,
+): TestableAdapter {
+  return {
+    ...adapter,
+    harnessTestDriver: async () => {
+      const driver = await adapter.harnessTestDriver();
+      return {
+        ...driver,
+        runtime: {
+          ...driver.runtime,
+          agentBinary: binary,
+          versionCheck: () => ({ kind: "supported", version: "999.0.0" }),
+        },
+      };
+    },
+  };
+}
+
+/** A direct run of `adapter` on the fake agent `binary`; each run dir lands in `dirs`. */
+function runOnFakeAgent(
+  adapter: TestableAdapter,
+  binary: string,
+  opts: { readonly timeoutMs: number; readonly dirs?: string[] },
+): ReturnType<typeof runHarnessTestOn> {
+  const host = {
+    ...worldHost,
+    // The fake would run `--version` as its body; the version is a stand-in.
+    agentVersion: () => "999.0.0",
+    runDir: () => {
+      const dir = worldHost.runDir();
+      opts.dirs?.push(dir);
+      return dir;
+    },
+  };
+  return runHarnessTestOn(host, onFakeAgent(adapter, binary), {
+    project: { files: {} },
+    model: scriptModel([{ text: "ok" }]),
+    sandbox: { dangerouslyUnsandboxed: "a fake agent binary" },
+    timeoutMs: opts.timeoutMs,
+  });
+}
+
+async function timeoutKilledRun(adapter: TestableAdapter): Promise<void> {
+  // `exec`, so the kill reaches the process that holds the pipes (#1190).
+  const r = await runOnFakeAgent(adapter, fakeAgent("exec sleep 30"), {
+    timeoutMs: 500,
+  });
+  try {
+    // Guards: vigiles#743 — a run the timeout killed has no exit code, and
+    // reads as killed, never as `exitCode: 0`.
+    assert.deepEqual(r.termination, { kind: "timed-out", afterMs: 500 });
+    assert.equal(r.exitCode, -1);
+  } finally {
+    r.cleanup();
+  }
+}
+
+async function exitedRuns(adapter: TestableAdapter): Promise<void> {
+  for (const code of [0, 3]) {
+    const r = await runOnFakeAgent(adapter, fakeAgent(`exit ${String(code)}`), {
+      timeoutMs: 30_000,
+    });
+    try {
+      // Guards: the silent-on-correct side: a run that finished reads as
+      // finished, with its own code, never as killed.
+      assert.deepEqual(r.termination, { kind: "exited", code });
+      assert.equal(r.exitCode, code);
+    } finally {
+      r.cleanup();
+    }
+  }
+}
+
+async function signalledRun(adapter: TestableAdapter): Promise<void> {
+  // The direct route only: under the confined route a shell stands between
+  // the runner and the agent, and reports the agent's death as an exit code.
+  const r = await runOnFakeAgent(adapter, fakeAgent("kill -9 $$"), {
+    timeoutMs: 30_000,
+  });
+  try {
+    // Guards: a signal the runner did not send reads `signalled`, not
+    // `timed-out` and not exit 0.
+    assert.deepEqual(r.termination, { kind: "signalled", signal: "SIGKILL" });
+    assert.equal(r.exitCode, -1);
+  } finally {
+    r.cleanup();
+  }
+}
+
+async function missingBinaryRejects(adapter: TestableAdapter): Promise<void> {
+  const missing = join(makeTmpDir("no-agent"), "no-such-agent");
+  const dirs: string[] = [];
+  await assert.rejects(
+    runOnFakeAgent(adapter, missing, { timeoutMs: 30_000, dirs }),
+    // Guards: vigiles#743 — a binary that cannot start rejects the run with
+    // its name and the spawn's code; it never crashes the process.
+    (e: unknown) =>
+      e instanceof Error &&
+      e.message.includes(missing) &&
+      e.message.includes("ENOENT"),
+  );
+  // Guards: the rejected run leaves no copy or HOME behind.
+  assert.equal(dirs.length, 1);
+  assert.equal(existsSync(dirs[0] ?? ""), false);
+}
+
 // --- registration: every harness-facing test above runs on every harness ----
 //
 // A cell marked `notYet("#<issue>")` is a test the harness cannot run yet
@@ -1839,6 +1990,8 @@ suite("the confined path, through a fake confiner", {
       confinerThrowFailsRun(adapter));
     test("a confined run that never reached the model throws and removes its directory", () =>
       neverReachedModel(adapter));
+    test("a confined run the timeout stopped reads timed-out, though the sandbox exited 0", () =>
+      confinedTimeoutReadsTimedOut(adapter));
     test("a confined run a hook stopped before the model is a result, not a broken route", () =>
       hookStoppedBeforeModel(adapter));
     test("a confiner that never launched the agent throws with the backend's stderr", () =>
@@ -1865,6 +2018,20 @@ suite("runHarnessTest refuses a bad tools list before anything runs", {
   },
   codex: notYet("#1019"),
 });
+
+sharedSuite(
+  "how a direct run ended, through a fake agent binary",
+  (adapter) => {
+    test("a run the timeout kills reads timed-out and exit -1, never 0", () =>
+      timeoutKilledRun(adapter));
+    test("a run that exits reads exited with its own code, 0 and 3 alike", () =>
+      exitedRuns(adapter));
+    test("an agent a signal kills reads signalled and exit -1", () =>
+      signalledRun(adapter));
+    test("a missing agent binary rejects naming it and its code, and removes the run dir", () =>
+      missingBinaryRejects(adapter));
+  },
+);
 
 sharedSuite("a scripted run on the real agent binary", (adapter) => {
   onBinary(

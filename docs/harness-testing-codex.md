@@ -73,7 +73,7 @@ const r = await runHarnessTest(codexAdapter, {
 });
 
 r.output.includes("HELLO_CODEX"); // the scripted reply reached the output
-r.exitCode === 0;
+r.termination?.kind === "exited" && r.exitCode === 0; // it finished on its own
 r.modelRequests.length >= 1; // …and the mock recorded the request
 // the prompt reached the model:
 r.modelRequests.flatMap((q) => q.messages.map((m) => m.text)).join("\n");

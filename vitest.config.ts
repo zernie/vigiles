@@ -90,6 +90,8 @@ export default defineConfig({
       provider: "v8",
       include: [
         "src/harness-test.ts",
+        "src/core/child-run.ts",
+        "src/host/child-run.io.ts",
         "src/harness-route.ts",
         "src/harness-assert.ts",
         "src/eval.ts",
@@ -152,8 +154,7 @@ export default defineConfig({
       ],
       // 100% lines/functions/statements. Branches floor at 90: the remainder
       // are defensive fallbacks that can't be hit deterministically — `?? ""` on
-      // already-typed CLI output, `n > 0 ? … : 0` on non-empty arrays, a
-      // signal-kill exit code (`res.status ?? (res.signal ? 1 : 0)`). Gaming
+      // already-typed CLI output, `n > 0 ? … : 0` on non-empty arrays. Gaming
       // those with ignores would only lower the signal.
       thresholds: {
         lines: 100,
