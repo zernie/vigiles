@@ -138,11 +138,18 @@ export async function runStep(
   pm: Readonly<PackageManager>,
   dir: string,
 ): Promise<InstallOutcome> {
-  const [command, args] = await stepArgv(step, pm, dir);
+  return runArgv(await stepArgv(step, pm, dir), dir);
+}
+
+/** Run one composed command in `dir`, its output on the terminal (see {@link runStep}). */
+async function runArgv(
+  [command, args]: readonly [string, readonly string[]],
+  dir: string,
+): Promise<InstallOutcome> {
   const { x } = await import("tinyexec");
   const stdin = process.stdin.isTTY ? "inherit" : "ignore";
   try {
-    await x(command, args, {
+    await x(command, [...args], {
       nodePath: false,
       throwOnError: true,
       nodeOptions: { cwd: dir, stdio: [stdin, "inherit", "inherit"] },
@@ -153,4 +160,32 @@ export async function runStep(
     const why = `\`${[command, ...args].join(" ")}\` failed: ${cause}`;
     return { kind: "failed", why };
   }
+}
+
+/**
+ * `testbud migrate`'s package swap: add `testbud@<spec>` in the same dependency
+ * kind, then remove `vigiles`, through the repo's own manager (composed by nypm,
+ * run as {@link runStep} runs). Adding first means a failed run leaves the old
+ * package in place, never neither.
+ */
+export async function swapLegacyPackage(
+  pm: Readonly<PackageManager>,
+  dir: string,
+  want: Readonly<{ spec: string; dev: boolean; legacyName: string }>,
+): Promise<InstallOutcome> {
+  const nypm = await import("nypm");
+  const options = { cwd: dir, packageManager: pm, corepack: false, dry: true };
+  const argv = (r: Readonly<Awaited<ReturnType<typeof nypm.addDependency>>>) =>
+    r.exec === undefined ? null : ([r.exec.command, r.exec.args] as const);
+  const add = argv(
+    await nypm.addDependency(`testbud@${want.spec}`, {
+      ...options,
+      dev: want.dev,
+    }),
+  );
+  const remove = argv(await nypm.removeDependency(want.legacyName, options));
+  if (add === null || remove === null)
+    return { kind: "failed", why: `nypm composed no command for ${pm.name}` };
+  const added = await runArgv(add, dir);
+  return added.kind === "done" ? runArgv(remove, dir) : added;
 }

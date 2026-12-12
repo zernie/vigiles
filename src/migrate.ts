@@ -8,10 +8,12 @@
  * What it changes, in order: `.vigilesrc.json` → `.testbudrc.json` (and its
  * presets), `.vigiles/` → `.testbud/` (re-stamping each compiled hook whose
  * stamp still verified), every module specifier and marker in the repository
- * walk, the skill links, hook lines and plugin declaration of each harness.
- * What it leaves to the user, with one `!` line each: the dependency in
- * `package.json`, and any script, workflow step or hook line that still says
- * vigiles but is not one testbud wrote.
+ * walk, the skill links, hook lines and plugin declaration of each harness,
+ * the scripts and workflow steps that run vigiles or use its Action, and the
+ * dependency (swapped by the repository's package manager). What it leaves to
+ * the user, with one `!` line each: whatever of those it could not change
+ * safely, and any hook line that still says vigiles but is not one testbud
+ * wrote.
  *
  * Idempotent: a second run finds nothing to change and writes nothing.
  */
@@ -45,9 +47,10 @@ import {
 } from "./migrate-files.js";
 import { migrateHarnesses, reinstallHookCheck } from "./migrate-settings.js";
 import {
-  reportPackage,
-  reportWorkflows,
+  migratePackage,
+  migrateWorkflows,
   type PackageCommands,
+  type SwapPackage,
 } from "./migrate-report.js";
 
 const CONFIG_FILE = ".testbudrc.json";
@@ -62,6 +65,8 @@ export interface MigrateInput {
   /** The repository walk's ignore globs, read AFTER the config file moved. */
   readonly globIgnore: () => IgnoreTest;
   readonly packageCommands: () => Promise<PackageCommands>;
+  /** Swap the old package for testbud with the repository's package manager (an effect). */
+  readonly swapPackage: SwapPackage;
   /** Each line, as its step finishes. */
   readonly out: (line: MigrateLine) => void;
 }
@@ -138,8 +143,12 @@ const stepsOf = (input: MigrateInput, ctx: MigrateContext): readonly Step[] => [
   () => migrateRepositoryFiles(ctx, input.globIgnore()),
   () => migrateHarnesses(ctx, input.adapters),
   (before) => reinstallHookCheck(ctx, input.adapters, before),
-  () => reportPackage(ctx, input.packageCommands),
-  () => reportWorkflows(ctx),
+  () =>
+    migratePackage(ctx, {
+      swap: input.swapPackage,
+      commands: input.packageCommands,
+    }),
+  () => migrateWorkflows(ctx),
 ];
 
 /** Run the steps in order, handing each one's lines to `out` as it finishes. */

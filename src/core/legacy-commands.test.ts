@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { LEGACY_NAME } from "./legacy-names.js";
 import {
+  migrateWorkflow,
   runsLegacy,
   workflowRunsLegacy,
   workflowUsesLegacyAction,
@@ -73,5 +74,38 @@ describe("workflowUsesLegacyAction", () => {
       false,
     );
     expect(workflowUsesLegacyAction("jobs: [")).toBe(false);
+  });
+});
+
+describe("migrateWorkflow", () => {
+  it("renames the Action and the run words in place, keeping every other byte, and a second pass changes nothing", () => {
+    const before = [
+      "# CI for zernie/" + OLD + "@v1 users",
+      "jobs:",
+      "  lint:",
+      "    strategy:",
+      "      matrix: { node: [20, 22] }",
+      "    steps:",
+      "      - uses: actions/checkout@v4",
+      `      - uses: "zernie/${OLD}@v55.0.1" # pinned`,
+      `      - run: npx ${OLD} lint && ./my-${OLD}-x`,
+      "      - run: |",
+      `          node_modules/.bin/${OLD} audit`,
+      "",
+    ].join("\n");
+    const after = migrateWorkflow(before);
+    // Guards: a workflow left naming the old Action or binary, or rewritten beyond the exact tokens.
+    expect(after).toEqual({
+      kind: "rewritten",
+      text: before
+        .replace(`"zernie/${OLD}@v55.0.1"`, '"zernie/testbud@v55.0.1"')
+        .replace(`npx ${OLD} lint`, "npx testbud lint")
+        .replace(`.bin/${OLD} audit`, ".bin/testbud audit"),
+    });
+    const text = after.kind === "rewritten" ? after.text : "";
+    // Guards: a second run that edits the file again (not idempotent).
+    expect(migrateWorkflow(text)).toEqual({ kind: "unchanged" });
+    // Guards: an unparsable file reported as rewritten instead of left alone.
+    expect(migrateWorkflow("jobs: [\n").kind).toBe("not-yaml");
   });
 });
