@@ -1,0 +1,20 @@
+# One-off: mark the old `vigiles` package as renamed. Runs only on a push to this branch.
+name: Deprecate vigiles
+on:
+  push:
+    branches: [claude/deprecate-vigiles]
+permissions:
+  contents: read
+jobs:
+  deprecate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm deprecate vigiles "Renamed to testbud: run npx testbud@latest migrate"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm view vigiles deprecated
