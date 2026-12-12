@@ -1,12 +1,14 @@
-# One-off: mark the old `vigiles` package as renamed. Runs only on a push to this branch.
+# One-off: mark the old `vigiles` package as renamed. Runs only on the draft PR of this branch,
+# which is closed unmerged afterwards.
 name: Deprecate vigiles
 on:
-  push:
-    branches: [claude/deprecate-vigiles]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
   deprecate:
+    if: github.head_ref == 'claude/deprecate-vigiles'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
