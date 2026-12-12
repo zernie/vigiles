@@ -10,8 +10,6 @@ Everything it writes lives **in your repository**, and you commit it. Nothing go
 
 Want to see it first? `npx testbud init --dry-run` prints every file it would create or change and writes nothing.
 
-A repository set up with vigiles, testbud's former name, runs `npx testbud migrate` instead: [what it changes](cli.md#migrate-moving-a-repo-from-vigiles-to-testbud).
-
 ## What `init` writes
 
 For every repository:
