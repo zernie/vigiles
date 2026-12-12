@@ -87,7 +87,7 @@ describe("migrateWorkflow", () => {
       "      matrix: { node: [20, 22] }",
       "    steps:",
       "      - uses: actions/checkout@v4",
-      `      - uses: "zernie/${OLD}@v3" # pinned`,
+      `      - uses: "zernie/${OLD}@v55.0.1" # pinned`,
       `      - run: npx ${OLD} lint && ./my-${OLD}-x`,
       "      - run: |",
       `          node_modules/.bin/${OLD} audit`,
@@ -98,7 +98,7 @@ describe("migrateWorkflow", () => {
     expect(after).toEqual({
       kind: "rewritten",
       text: before
-        .replace(`"zernie/${OLD}@v3"`, '"zernie/testbud@v3"')
+        .replace(`"zernie/${OLD}@v55.0.1"`, '"zernie/testbud@v55.0.1"')
         .replace(`npx ${OLD} lint`, "npx testbud lint")
         .replace(`.bin/${OLD} audit`, ".bin/testbud audit"),
     });
