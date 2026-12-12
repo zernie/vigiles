@@ -12,7 +12,7 @@
  * - each renamed hook line still runs: the compiled gate denies through the line in each harness;
  * - the user's own hook lines are left byte-equal, a look-alike of a line testbud wrote included;
  * - a second run writes nothing;
- * - the dependency in package.json is left to the package manager, with its exact command;
+ * - the dependency is swapped by the package manager (a fake `npm` here), never edited by testbud;
  * - every other command names `npx testbud migrate` once while the old names are there.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -93,7 +93,7 @@ function oldSkillLink(dir: string, home: string, name: string): void {
 
 /** The fixture in a fresh git repo, testbud installed, the old skill links in every harness. */
 function eraRepo(label: string): Scratch {
-  const s = scratch(work, label, ["claude"]);
+  const s = scratch(work, label, ["claude", "npm"]);
   cpSync(FIXTURE, s.dir, { recursive: true });
   mkdirSync(join(s.dir, "node_modules"), { recursive: true });
   symlinkSync(REPO, join(s.dir, "node_modules", "testbud"));
@@ -237,12 +237,17 @@ describe("testbud migrate: stamps, package, and the binary afterwards", () => {
     expect(provider).not.toContain(`from "${LEGACY_NAME}/hook"`);
   });
 
-  it("leaves the dependency to the package manager and names its command", () => {
-    // Guards: the dependency rewritten behind the package manager's back, or not named at all.
+  it("swaps the dependency through the package manager, not by editing package.json", () => {
+    // Guards: the dependency rewritten behind the package manager's back.
     expect(readFileSync(join(full.dir, "package.json"), "utf-8")).toContain(
       `"${LEGACY_NAME}"`,
     );
-    expect(migrated).toContain(removeLegacyPackageCommand("npm"));
+    const npm = calls(full, "npm");
+    // Guards: testbud not added, or vigiles removed before testbud was in place.
+    expect(npm.findIndex((c) => c.includes("testbud@"))).toBe(0);
+    expect(npm.some((c) => c.endsWith(` ${LEGACY_NAME}`))).toBe(true);
+    // Guards: a swap that ran but still left a `!` with the manual command.
+    expect(migrated).not.toContain(removeLegacyPackageCommand("npm"));
     // Guards: migrate reaching for the machine's global plugin install.
     expect(calls(full, "claude")).toEqual([]);
   });
@@ -263,6 +268,11 @@ describe("testbud migrate, run again and refused", () => {
   it("a second run writes nothing and reports no change", () => {
     const s = eraRepo("twice");
     expect(testbud(s, "migrate").status).toBe(0);
+    // What the real package manager writes for the swap the fake npm was asked for.
+    writeFileSync(
+      join(s.dir, "package.json"),
+      `${JSON.stringify({ name: "era-fixture", private: true, devDependencies: { testbud: "^71.0.0" } }, null, 2)}\n`,
+    );
     const first = tree(s.dir, [".git"]);
     const again = testbud(s, "migrate");
     expect(again.status, said(again)).toBe(0);

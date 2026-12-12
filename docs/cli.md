@@ -546,6 +546,9 @@ What it changes, one `✓` line each:
 | the hook lines vigiles wrote, in each harness's settings | the lines testbud writes for the same hooks                            |
 | the skill links into `node_modules/vigiles/skills/`      | links into `node_modules/testbud/skills/`                              |
 | the `vigiles@vigiles` plugin declaration                 | `testbud@testbud` (reinstall the plugin)                               |
+| workflow steps with `uses: zernie/vigiles@…`             | `uses: zernie/testbud@…`, same ref                                     |
+| `npx vigiles …` in workflow `run:` steps and npm scripts | `npx testbud …` (only the word that runs the package)                  |
+| `vigiles` in `dependencies` or `devDependencies`         | `testbud`, same kind, swapped by your package manager                  |
 
 A hook line is renamed only when it is exactly the line vigiles wrote for a
 hook this repo has. Your own lines are left as they are, and a line that still
@@ -553,15 +556,18 @@ says vigiles is printed with a `!` so you can change it yourself. A compiled
 file edited by hand since its last compile keeps its old hash, so `lint` still
 reports the edit.
 
+Workflow and `package.json` edits replace only the old token: comments,
+quoting and indentation stay. An edit is written only if the file then parses
+to exactly the expected result; otherwise the file is left as it is, with a
+`!` line. GitHub does not redirect an Action to a renamed repository, so an
+old `uses:` line fails with "repository not found".
+
 What it leaves to you, one `!` line each:
 
-- **The package.** `migrate` does not edit `package.json`: your package manager
-  owns it together with the lockfile. It prints the exact command, for example
-  `npm uninstall vigiles && npm install --save-dev testbud@latest`.
-- **Scripts and workflows** that run `vigiles`.
-- **Workflow steps** with `uses: zernie/vigiles@…`: change them to
-  `zernie/testbud@…` with the same ref. GitHub does not redirect an Action to a
-  renamed repository, so the old line fails with "repository not found".
+- **Anything it could not change safely**: a file that does not parse, an edit
+  that does not read back as expected, a pinned `vigiles@<version>` in a
+  command, or a failed package-manager run (it prints the exact command, for
+  example `npm uninstall vigiles && npm install --save-dev testbud@latest`).
 - **`.testbud/schema.json`**, if it describes `vigiles:` frontmatter: run
   `npx testbud generate schema`.
 

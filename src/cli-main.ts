@@ -284,8 +284,11 @@ import {
   managerFacts,
   runStep,
   stepCommand,
+  swapLegacyPackage,
   type RunnableStep,
 } from "./host/package-manager.io.js";
+import type { SwapOutcome } from "./migrate-report.js";
+import { LEGACY_NAME } from "./core/legacy-names.js";
 import { installDependenciesCommand, type PackageManager } from "nypm";
 import { warnTrackedLocalFiles } from "./local-files-tracked.js";
 import {
@@ -12104,6 +12107,7 @@ async function runMigrate(args: readonly string[]): Promise<void> {
     globIgnore: () =>
       excludeSet(root, loadRunConfig(root, args).exclude).globIgnore,
     packageCommands: () => migratePackageCommands(root),
+    swapPackage: (dev) => migrateSwapPackage(root, dev),
     out: printMigrateLine,
   });
   if (outcome.kind === "refused") {
@@ -12124,6 +12128,20 @@ async function migratePackageCommands(
     managerFacts(pm, root, false),
   );
   return { remove: removeLegacyPackageCommand(pm.name), add };
+}
+
+/** Swap vigiles for testbud with this repository's package manager. */
+async function migrateSwapPackage(
+  root: string,
+  dev: boolean,
+): Promise<SwapOutcome> {
+  const pm = await detectManager(root);
+  const outcome = await swapLegacyPackage(pm, root, {
+    spec: testbudDepSpec(),
+    dev,
+    legacyName: LEGACY_NAME,
+  });
+  return outcome.kind === "done" ? { kind: "done", manager: pm.name } : outcome;
 }
 
 /** One line of a migrate run: `✓` a change, `!` something left for the user. */
