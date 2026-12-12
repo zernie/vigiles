@@ -214,7 +214,7 @@ check `src/parse.ts`: a missed finding, never a wrong one.
 - **A template is known by five marks only**: `template`, `example`, `sample`,
   `dist`, `tmpl` (`<stem>.<mark>.<ext>` or `<name>.<mark>`). A template under
   another name, or in another directory, does not silence the file.
-- **In the browser** (the vigiles.sh demo) the repository is the set of files the page
+- **In the browser** (the testbud.dev demo) the repository is the set of files the page
   fetched, so a file it did not fetch looks missing, and `.testbudrc.json#exclude`
   is not applied.
 

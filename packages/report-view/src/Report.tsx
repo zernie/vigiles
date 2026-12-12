@@ -19,7 +19,7 @@ import { AlwaysLoaded } from "./components/AlwaysLoaded";
 import { band, ringBand, type Band as Tone, TEXT } from "./lib/band";
 import { cn } from "./lib/utils";
 
-/** The audit checks that have a dedicated explainer page at vigiles.sh/checks/<slug>/.
+/** The audit checks that have a dedicated explainer page at testbud.dev/checks/<slug>/.
  *  Mirrors the slugs in site/src/checks/checks.ts — a finding whose detector is here
  *  links to its plain-language page. ABSOLUTE url so the link also works from the CLI's
  *  local HTML report (opened as a file://), not just the hosted site. */
@@ -35,7 +35,7 @@ const CHECK_PAGE_SLUGS: ReadonlySet<string> = new Set([
 ]);
 
 function checkUrl(slug: string): string {
-  return `https://vigiles.sh/checks/${slug}/`;
+  return `https://testbud.dev/checks/${slug}/`;
 }
 
 /** Render a check slug as a link to its explainer page when one exists, else plain. */

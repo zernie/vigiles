@@ -1,12 +1,12 @@
 ---
 name: landing-site
-description: The purpose, UX flow, and modern-minimalist design bar for the vigiles.sh landing site (site/). Use whenever designing, editing, adding to, or reviewing any site/ component, hero, section, or marketing copy, and for any mock-up, sketch or prototype of vigiles.sh made anywhere (a scratch HTML file, an artifact) — read it BEFORE drawing, and hold every change against it. Not for docs/ or the app itself.
+description: The purpose, UX flow, and modern-minimalist design bar for the testbud.dev landing site (site/). Use whenever designing, editing, adding to, or reviewing any site/ component, hero, section, or marketing copy, and for any mock-up, sketch or prototype of testbud.dev made anywhere (a scratch HTML file, an artifact) — read it BEFORE drawing, and hold every change against it. Not for docs/ or the app itself.
 ---
 
 # Landing site — purpose, UX, and design bar
 
 The front door is `site/` (Vite + React + Tailwind, light-only: warm paper, no dark palette and no `prefers-color-scheme` switch; only code blocks stay dark), deployed to
-**vigiles.sh**. This skill is the standard every change is held to. The recurring
+**testbud.dev**. This skill is the standard every change is held to. The recurring
 failure it exists to stop: **adding elements instead of removing them**, which
 makes the page feel crowded and template-y ("tilda-like") instead of modern.
 
@@ -62,7 +62,7 @@ caption, a second button, or a reassurance line is suspect until proven necessar
   reports instantly.
 - **EVERY RESULT SURFACE CARRIES A SHARE AFFORDANCE AND A STABLE LINK.** A grade a
   reader can't hand to a teammate is a dead end, so: (1) every completed grade is a
-  copyable deep-link (`vigiles.sh/?repo=owner/repo#try`) that AUTO-RUNS the audit on
+  copyable deep-link (`testbud.dev/?repo=owner/repo#try`) that AUTO-RUNS the audit on
   load — the URL IS the share unit; (2) any result gets a one-tap share (native share
   sheet on mobile, copy-link elsewhere — the `ShareRow` in `DemoAudit`); (3) the
   deep-link is the same slug the input/chips use, so a shared link, a typed repo and a
@@ -204,7 +204,7 @@ INVARIANTS to preserve, not future direction.
 - **In-browser, NOT hosted.** The audit compute runs entirely CLIENT-SIDE in the
   visitor's browser (fetch the repo's files via the GitHub API, run the pure
   detectors in JS) → reinforces "nothing leaves your machine"; zero backend/cost.
-  The only "hosting" is static file serving on vigiles.sh, like the current site.
+  The only "hosting" is static file serving on testbud.dev, like the current site.
   A cached-serverless backend is explicitly NOT the plan.
 - **Deterministic-only compute.** Run the model-free rings (Truthfulness / Structure /
   Safety-via-lethal-trifecta / description-overlap). Skip the model-gated

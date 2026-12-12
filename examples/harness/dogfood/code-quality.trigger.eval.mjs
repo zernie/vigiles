@@ -58,7 +58,7 @@ export default defineEval({
       "Add a regression test for the compound git push bypass.",
       "Find the bug: audit reports a hook script missing that exists on disk.",
       "Update the README badge to point at the new CI workflow.",
-      "Make the hero on vigiles.sh shorter, it pushes the CTA below the fold.",
+      "Make the hero on testbud.dev shorter, it pushes the CTA below the fold.",
       "Rebase this branch onto main and resolve the conflict in package-lock.json.",
       "Which CI jobs does npm run check not cover?",
       "Screenshot the audit report at 390px and tell me if the rings overflow.",

@@ -173,7 +173,7 @@ export function ReportPage() {
           href="../#try"
           className="inline-flex items-center gap-1.5 text-muted-foreground no-underline hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden /> vigiles.sh
+          <ArrowLeft className="h-4 w-4" aria-hidden /> testbud.dev
         </a>
         {slug && (
           <span className="flex min-w-0 items-center gap-3">

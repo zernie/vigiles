@@ -70,7 +70,7 @@ Work in this order — each step's gate tells you the next is needed.
    The conformance test set-matches the table against the registry, so a missing
    row fails CI.
 
-6. **The site updates itself** — the vigiles.sh chip strip (`Wedge.tsx`) DERIVES
+6. **The site updates itself** — the testbud.dev chip strip (`Wedge.tsx`) DERIVES
    from `BUILTIN_LINTERS`, so a new linter appears automatically; there's no array
    to edit. Optionally add a display label to `LINTER_LABELS` in `Wedge.tsx` if it
    needs special casing (e.g. `ESLint`, `RuboCop`); with no entry it renders under
